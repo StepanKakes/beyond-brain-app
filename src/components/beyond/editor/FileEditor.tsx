@@ -9,6 +9,8 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 
 import { dirname, fetchFile, reviseFile, saveFile, SaveConflict, type FilePayload } from '../files/api';
+import { classifyFile } from '../beyondFilePaths';
+
 import { CommentMarks, commentsPrompt, findQuote, type NoteComment, type Revision } from './comments';
 import { PROSE } from './MarkdownDoc';
 
@@ -304,7 +306,9 @@ export default function FileEditor({
     });
   };
 
-  // Cmd/Ctrl click follows a link; a plain click just puts the cursor in it.
+  // A link to another brain file opens on a plain click: notes in the reader,
+  // images, PDFs and media in the preview sheet (the reader only shows text).
+  // A web link needs Cmd/Ctrl click, a plain click just puts the cursor in it.
   const onClickCapture = (e: React.MouseEvent) => {
     const rb = (e.target as HTMLElement).closest('[data-rev]') as HTMLElement | null;
     if (rb) { e.preventDefault(); resolveRev(rb.dataset.rev || '', rb.dataset.act === 'ok'); return; }
@@ -316,10 +320,16 @@ export default function FileEditor({
     const a = (e.target as HTMLElement).closest('a');
     if (!a) return;
     const href = a.getAttribute('href') || '';
-    if (editable && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); return; }
+    const external = /^[a-z][a-z0-9+.-]*:/i.test(href);
+    const local = Boolean(href) && !external && !href.startsWith('#');
+    if (editable && !local && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); return; }
     e.preventDefault();
-    if (/^[a-z][a-z0-9+.-]*:/i.test(href)) { window.open(href, '_blank', 'noopener,noreferrer'); return; }
-    if (href && !href.startsWith('#') && onOpenPath) onOpenPath(resolveRelative(dirname(path), href.split('#')[0]));
+    if (external) { window.open(href, '_blank', 'noopener,noreferrer'); return; }
+    if (!local) return;
+    const target = resolveRelative(dirname(path), href.split('#')[0]);
+    const kind = classifyFile(target);
+    if ((kind === 'markdown' || kind === 'text') && onOpenPath) onOpenPath(target);
+    else window.dispatchEvent(new CustomEvent('beyond:open-file', { detail: { path: target } }));
   };
 
   const setLink = () => {
