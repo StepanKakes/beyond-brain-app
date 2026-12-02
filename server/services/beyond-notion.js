@@ -259,7 +259,9 @@ export async function readClientTaskState({ tasksDbId, dashboardId }) {
   if (dashboardId) {
     const top = await notion('GET', `/blocks/${dashboardId}/children?page_size=100`);
     for (const b of top.results || []) {
-      if (b.type !== 'callout' || !/úkol/i.test(plainText(b.callout?.rich_text))) continue;
+      // The red callout is called "Priority na teď" / "Priority na týden" on
+      // current dashboards, "Týdenní úkoly" on older ones.
+      if (b.type !== 'callout' || !/priorit|úkol/i.test(plainText(b.callout?.rich_text))) continue;
       const kids = await notion('GET', `/blocks/${b.id}/children?page_size=100`);
       weekly = {
         blockId: b.id,
@@ -274,61 +276,35 @@ export async function readClientTaskState({ tasksDbId, dashboardId }) {
 }
 
 /**
- * Apply what the planner decided: the week's checklist on the dashboard is
- * replaced by the new one, and only genuinely new pieces of work become rows
- * in the Úkoly database, with the longer description as the page body.
+ * Apply what the planner decided. Tasks from a call go only into the red
+ * priority checklist on the client's dashboard, never into the Úkoly
+ * database (Tim 2.12.2026: the database is for assigned task bundles, not
+ * call to-dos). Ticked items are cleared, unticked ones stay (a mentor may
+ * have written them by hand), new ones are appended unless already there.
  */
-export async function applyTaskPlan({ tasksDbId, dashboardId, weekly, plan, week = null, dateIso = null }) {
+export async function applyTaskPlan({ weekly, plan }) {
   const out = { weekly: 0, created: [], note: null };
-
-  if (weekly?.blockId && Array.isArray(plan.tydenni) && plan.tydenni.length) {
-    for (const item of weekly.items) {
-      await notion('DELETE', `/blocks/${item.id}`).catch(() => {});
-    }
-    await notion('PATCH', `/blocks/${weekly.blockId}/children`, {
-      children: plan.tydenni.slice(0, 6).map((t) => ({
-        object: 'block',
-        type: 'to_do',
-        to_do: { rich_text: richText(String(t).trim()), checked: false },
-      })),
-    });
-    out.weekly = Math.min(plan.tydenni.length, 6);
-  }
-
-  if (!tasksDbId) {
-    out.note = 'klient nemá Úkoly DB';
+  const items = Array.isArray(plan.tydenni) ? plan.tydenni.map((t) => String(t).trim()).filter(Boolean) : [];
+  if (!items.length) return out;
+  if (!weekly?.blockId) {
+    out.note = 'dashboard nemá callout Priority, úkoly nezapsány (do databáze se nepíšou)';
     return out;
   }
-  // An older dashboard has no weekly checklist; there the week's short list
-  // is what goes into the database, minus what is already a row there.
-  const rows = [...(plan.nove || [])];
-  if (!weekly?.blockId) {
-    const have = new Set((plan.existujici || []).map((n) => String(n).toLowerCase().trim()));
-    for (const t of plan.tydenni || []) {
-      if (!have.has(String(t).toLowerCase().trim())) rows.push({ nazev: t });
-    }
+  const norm = (s) => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+  for (const item of weekly.items) {
+    if (item.checked) await notion('DELETE', `/blocks/${item.id}`).catch(() => {});
   }
-  for (const u of rows.slice(0, 5)) {
-    const name = String(u.nazev || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-    if (!name) continue;
-    const properties = {
-      'Název': { title: title(name) },
-      'Project Status': { select: { name: TASK_STATUS_NEW } },
-      'Typ - Hodnota': { select: { name: TASK_TYPE } },
-    };
-    if (dashboardId) properties.Klient = { relation: [{ id: dashboardId }] };
-    if (week) properties['Týden'] = { select: { name: week } };
-    if (dateIso) properties.Date = { date: { start: dateIso } };
-    const children = u.popis ? markdownToBlocks(String(u.popis)).slice(0, 50) : [];
-    try {
-      await notion('POST', '/pages', { parent: { database_id: tasksDbId }, properties, children });
-    } catch (err) {
-      // A week option the DB does not have is the likely cause; retry without it.
-      if (!week || !/Týden|select/i.test(err?.message || '')) throw err;
-      delete properties['Týden'];
-      await notion('POST', '/pages', { parent: { database_id: tasksDbId }, properties, children });
-    }
-    out.created.push(name);
+  const have = new Set(weekly.items.filter((i) => !i.checked).map((i) => norm(i.text)));
+  const fresh = items.filter((t) => !have.has(norm(t))).slice(0, 8);
+  if (fresh.length) {
+    await notion('PATCH', `/blocks/${weekly.blockId}/children`, {
+      children: fresh.map((t) => ({
+        object: 'block',
+        type: 'to_do',
+        to_do: { rich_text: richText(t), checked: false },
+      })),
+    });
   }
+  out.weekly = fresh.length;
   return out;
 }

@@ -632,15 +632,12 @@ async function writeupAndNotion(call, log) {
   }
   notes.push(`Notion Coaching Calls ${page.created ? 'založeno' : 'doplněno'}`);
 
-  const week = client?.programWeek ? `W${String(client.programWeek).padStart(2, '0')}` : null;
   try {
     const state = await readClientTaskState({ tasksDbId: reg.tasksDbId, dashboardId: reg.dashboardId || null });
     const plan = await planClientTasks(call, clientTasks, state, log);
     if (plan) {
-      const made = await applyTaskPlan({ tasksDbId: reg.tasksDbId, dashboardId: reg.dashboardId || null, weekly: state.weekly, plan, week });
-      const parts = [];
-      if (made.weekly) parts.push(`týdenní úkoly na dashboardu: ${made.weekly}`);
-      parts.push(made.note || `nové úkoly v databázi: ${made.created.length}${made.created.length ? ` (${made.created.join(', ')})` : ''}`);
+      const made = await applyTaskPlan({ weekly: state.weekly, plan });
+      const parts = [made.note || `priority na dashboardu: ${made.weekly} nových`];
       if (plan.vynechano?.length) parts.push(`vynecháno ${plan.vynechano.length}, už existuje nebo to není úkol`);
       notes.push(parts.join(', '));
     } else {
@@ -656,15 +653,13 @@ async function writeupAndNotion(call, log) {
 }
 
 /**
- * Decide what of the call's to-do list goes where. The write-up keeps every
- * item (the client reads it on the call page); the dashboard gets this week's
- * short checklist; the Úkoly database only gets a new, named piece of work the
- * client does not have yet. Habits and advice ("post fewer stories") are not
- * tasks, and "fill in the Brainstorming template" is the existing
- * "Brainstorming obsahu Beyond" row, not a new one.
+ * Decide what of the call's to-do list goes onto the dashboard. The write-up
+ * keeps every item (the client reads it on the call page); the red priority
+ * checklist on the dashboard gets what is new; the Úkoly database gets nothing
+ * (Tim 2.12.2026). Habits and advice ("post fewer stories") are not tasks.
  */
 export async function planClientTasks(call, candidates, state, log) {
-  if (!candidates.length) return { tydenni: [], nove: [], vynechano: [] };
+  if (!candidates.length) return { tydenni: [], vynechano: [] };
   const r = await runAgent(
     [
       `Po callu s klientem \`${call.slug}\` (${call.dateIso}) rozhoduješ, kam patří jeho úkoly. Nic nečti ani nepiš, všechno máš tady.`,
@@ -676,22 +671,20 @@ export async function planClientTasks(call, candidates, state, log) {
       ...(state.rows.length ? state.rows.slice(0, 60).map((x) => `- ${x.nazev} | ${x.stav || '?'} | ${x.tyden || ''}`) : ['- nic']),
       '',
       state.weekly
-        ? `Týdenní úkoly na dashboardu teď: ${state.weekly.items.map((i) => `${i.checked ? '[x]' : '[ ]'} ${i.text}`).join('; ') || 'prázdné'}`
-        : 'Dashboard nemá seznam Týdenní úkoly, body z "tydenni" proto půjdou jako řádky do databáze: nedávej tam nic, co v ní už je.',
+        ? `Priority na dashboardu teď (nesplněné tam zůstanou, splněné se smažou): ${state.weekly.items.map((i) => `${i.checked ? '[x]' : '[ ]'} ${i.text}`).join('; ') || 'prázdné'}`
+        : 'Dashboard nemá callout Priority, nic se nezapíše, vrať prázdné "tydenni".',
       '',
       'Pravidla:',
-      '1. "tydenni": co má klient udělat do dalšího callu, 3 až 5 bodů, nejdůležitější první. Krátce, infinitiv, do 70 znaků',
-      '   (vzor: "Vyplnit šablonu Brainstorming obsahu Beyond", "Upravit bio na Instagramu podle zápisu"). Nesplněný bod',
-      '   ze stávajícího seznamu, který pořád platí, můžeš nechat. Rady a návyky ("omezit stories se značkami", "dát si pauzu")',
+      '1. "tydenni": co má klient udělat do dalšího callu, jen body, které v prioritách na dashboardu ještě NEJSOU ani',
+      '   jinými slovy (mentor tam mohl něco dopsat ručně, to neopakuj) a nejsou ani v databázi výš. Nejvýš 7,',
+      '   nejdůležitější první. Krátce, infinitiv, do 90 znaků (vzor: "natočit 10 až 13 videí k testu",',
+      '   "upravit bio na Instagramu podle zápisu"). Rady a návyky ("omezit stories se značkami", "dát si pauzu")',
       '   sem nepatří, ty zůstávají v zápisu.',
-      '2. "nove": jen větší pojmenovaný výstup, který klient odevzdá ke kontrole a v databázi ještě NENÍ, ani pod jiným',
-      '   názvem (vyplnit Brainstorming = existující "Brainstorming obsahu Beyond", přepracovat sérii = existující "Série o typech dětí").',
-      '   Nula je běžná odpověď, nejvýš dva. Název 2 až 5 slov jako ostatní řádky ("Landing page", "Sestavení nabídky"),',
-      '   "popis" jedna až tři věty, co přesně odevzdat.',
-      '3. "vynechano": zbylé body ze zápisu a proč (existuje / rada / drobnost).',
+      '2. Do databáze Úkoly se z callu nezakládá nic, žádné nové řádky.',
+      '3. "vynechano": zbylé body ze zápisu a proč (už je v prioritách / rada / drobnost).',
       '',
       'Odpověz jen jedním řádkem JSON:',
-      '{"tydenni": ["..."], "nove": [{"nazev": "...", "popis": "..."}], "vynechano": [{"text": "...", "proc": "..."}]}',
+      '{"tydenni": ["..."], "vynechano": [{"text": "...", "proc": "..."}]}',
     ].join('\n'),
     { model: 'sonnet', mcp: [], timeoutMs: 4 * 60 * 1000 },
   );
@@ -700,8 +693,6 @@ export async function planClientTasks(call, candidates, state, log) {
     const plan = JSON.parse(line);
     return {
       tydenni: Array.isArray(plan.tydenni) ? plan.tydenni.filter((t) => typeof t === 'string' && t.trim()) : [],
-      existujici: state.rows.map((x) => x.nazev),
-      nove: Array.isArray(plan.nove) ? plan.nove.filter((u) => u?.nazev) : [],
       vynechano: Array.isArray(plan.vynechano) ? plan.vynechano : [],
     };
   } catch {
