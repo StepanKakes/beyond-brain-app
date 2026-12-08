@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import MobileApp from './MobileApp';
 import '../styles/tokens.css';
 import './mobile.css';
+import './sklo.css';
 
 // Motiv stejně jako na desktopu: uložená volba, jinak podle systému.
 const root = document.documentElement;
