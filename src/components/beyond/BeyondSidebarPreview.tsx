@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Search, Plus, Trash2, Plug,
   PanelLeftClose, Settings, Sun, Moon,
-  Gauge, Users, CalendarDays, MessageSquare, Bot, FolderTree, Clapperboard, Images, ChevronsUpDown, TrendingUp, CalendarClock,
+  Gauge, Users, CalendarDays, MessageSquare, Bot, FolderTree, Clapperboard, Images, ChevronDown, ChevronsUpDown, TrendingUp, CalendarClock,
 } from './icons';
 import BeyondBrainMark from './BeyondBrainMark';
 import { useBeyondClients } from './useBeyondClients';
@@ -49,6 +49,15 @@ type Props = {
   onCollapse?: () => void;
 };
 
+const MORE_KEY = 'beyond:menu-dalsi';
+const readMore = () => {
+  try {
+    return localStorage.getItem(MORE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export default function BeyondSidebarPreview({
   section,
   onOpenSettings,
@@ -72,6 +81,16 @@ export default function BeyondSidebarPreview({
   const { user } = useAuth();
   const counts = useBeyondCounts();
   const [query, setQuery] = useState('');
+  // Obrazovky, které se nepoužívají denně. Volba, jestli je rozbalit, se pamatuje.
+  const [moreOpen, setMoreOpen] = useState(readMore);
+  const toggleMore = () => {
+    setMoreOpen(!moreOpen);
+    try {
+      localStorage.setItem(MORE_KEY, moreOpen ? '0' : '1');
+    } catch {
+      /* volba vydrží do obnovení stránky */
+    }
+  };
   const displayName = user?.username ? user.username.charAt(0).toUpperCase() + user.username.slice(1) : 'Beyond';
   const initial = displayName.charAt(0).toUpperCase();
 
@@ -129,17 +148,32 @@ export default function BeyondSidebarPreview({
 
       {/* Body — scrolling */}
       <nav className="bb-side__body">
-        {onOpenUniversalChat && <NavRow icon={Plus} label="Nový chat" on={false} onClick={onOpenUniversalChat} />}
         {onGoHome && <NavRow icon={Gauge} label="Velín" on={section === 'velin'} count={counts?.velin} onClick={onGoHome} />}
         {onOpenBoard && <NavRow icon={Users} label="Klienti" on={section === 'board' || section === 'client'} count={counts?.klienti} onClick={onOpenBoard} />}
         {onOpenCalls && <NavRow icon={CalendarDays} label="Hovory" on={section === 'calls'} onClick={onOpenCalls} />}
-        {onOpenKpi && <NavRow icon={TrendingUp} label="KPI" on={section === 'kpi'} onClick={onOpenKpi} />}
-        {onOpenRutiny && <NavRow icon={CalendarClock} label="Rutiny" on={section === 'rutiny'} onClick={onOpenRutiny} />}
         {onOpenObsah && <NavRow icon={Clapperboard} label="Obsah" on={section === 'obsah'} count={counts?.obsah} onClick={onOpenObsah} />}
-        {onOpenStudio && <NavRow icon={Images} label="Stories" on={section === 'studio'} onClick={onOpenStudio} />}
-        {onOpenAgent && <NavRow icon={Bot} label="Agent" on={section === 'agent'} onClick={onOpenAgent} />}
-        {onOpenFiles && <NavRow icon={FolderTree} label="Soubory" on={section === 'files'} onClick={onOpenFiles} />}
-        {onOpenUniversalChat && <NavRow icon={MessageSquare} label="Chat" on={section === 'chat'} onClick={onReturnToChat || onOpenUniversalChat} />}
+        {onOpenUniversalChat && (
+          <div className="bb-rowplus">
+            <NavRow icon={MessageSquare} label="Chat" on={section === 'chat'} onClick={onReturnToChat || onOpenUniversalChat} />
+            <button type="button" className="bb-rowplus__b" title="Nový chat" aria-label="Nový chat" onClick={onOpenUniversalChat}>
+              <Plus size={15} strokeWidth={1.8} />
+            </button>
+          </div>
+        )}
+
+        <button type="button" className="bb-row" aria-expanded={moreOpen} onClick={toggleMore}>
+          <ChevronDown size={16} strokeWidth={1.8} className="bb-row__i bb-row__chev" />
+          <span className="bb-row__label">Další</span>
+        </button>
+        {moreOpen && (
+          <div className="bb-more">
+            {onOpenKpi && <NavRow icon={TrendingUp} label="KPI" on={section === 'kpi'} onClick={onOpenKpi} />}
+            {onOpenRutiny && <NavRow icon={CalendarClock} label="Rutiny" on={section === 'rutiny'} onClick={onOpenRutiny} />}
+            {onOpenStudio && <NavRow icon={Images} label="Stories" on={section === 'studio'} onClick={onOpenStudio} />}
+            {onOpenAgent && <NavRow icon={Bot} label="Agent" on={section === 'agent'} onClick={onOpenAgent} />}
+            {onOpenFiles && <NavRow icon={FolderTree} label="Soubory" on={section === 'files'} onClick={onOpenFiles} />}
+          </div>
+        )}
 
         <p className="bb-side__lbl">Nedávné</p>
         {onOpenUniversalChat && <UniversalSessions onSwitch={onSwitchUniversalSession} query={query} openUuid={openSessionUuid ?? null} />}

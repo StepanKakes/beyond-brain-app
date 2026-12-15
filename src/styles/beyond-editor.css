@@ -136,3 +136,14 @@
 .bb-wtab:hover .bb-wtab__x, .bb-wtab[data-on="true"] .bb-wtab__x, .bb-wtab__x:focus-visible { opacity: 1; }
 .bb-wtab__x:hover { background: var(--bb-bg2); color: var(--bb-ink); }
 @media (hover: none) { .bb-wtab__x { opacity: 1; } }
+
+/* --------------------------------------------------------------- levé menu --- */
+.bb-rowplus { position: relative; }
+.bb-rowplus .bb-row { padding-right: 42px; }
+.bb-rowplus__b { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--bb-ink3); transform: translateY(-50%); }
+.bb-rowplus__b:hover { background: var(--bb-panel2); color: var(--bb-ink); }
+.bb-row[aria-current="true"] + .bb-rowplus__b { color: var(--bb-on-accent); }
+.bb-row[aria-current="true"] + .bb-rowplus__b:hover { background: color-mix(in srgb, var(--bb-on-accent) 18%, transparent); }
+.bb-row__chev { transform: rotate(-90deg); transition: transform var(--bb-t-fast) ease; }
+.bb-row[aria-expanded="true"] .bb-row__chev { transform: none; }
+.bb-more { display: flex; flex-direction: column; gap: 1px; padding-left: 12px; }
