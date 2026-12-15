@@ -754,6 +754,18 @@ změn a může rozbít `npm ci` na Windows. Novou závislost do něj dopisuj cí
 
 PWA nemůže mít vlastní widget, proto úkoly na dnešek ukazuje skript `public/brain-widget.js` v appce Scriptable. Návod a klíč jsou v appce (Více > Widget na plochu, `/m/widget`). Klíč je osobní, ukáže se jednou a v `widget_keys` je jen jeho hash. API `/api/widget` umí jen číst, přidat a odškrtnout úkoly dané osoby a stojí mimo přihlášení. Klepnutí na kolečko spustí skript, ten úkol odškrtne a zavře se; widget se překreslí, až mu to dovolí iOS.
 
+## MCP server: úkoly v Claudu a ChatGPT
+
+Adresa `https://brain.growbeyond.cz/mcp` se v Claudu nebo ChatGPT přidá jako vlastní konektor. Každý se přihlásí svým účtem do brainu a appka pak jedná jeho jménem: bez udaného vlastníka čte a zakládá jeho úkoly, úkoly ostatních vidí a upravuje stejně jako ve Velíně. Účet, který není v rosteru (`beyond-people.js`), připojit nejde.
+
+- **Nástroje** (`server/services/beyond-mcp-server.js`): `list_tasks`, `create_task`, `update_task`, `complete_task`, `delete_task`, `team_and_clients`. Všechny jdou přes `beyond-ukoly.js`. Připravené zprávy a návrhy do mozku (`navrh:`, `mozek:`) v nich nejsou, ty se schvalují jen ve Velíně.
+- **Přihlášení** (`server/routes/beyond-mcp-server.js`): OAuth 2.1 s PKCE, appka se registruje sama, souhlas je na `/oauth/authorize`. Tabulky `mcp_oauth_*`, kódy a tokeny jen jako hash, kód platí jednou a 10 minut, přístup 12 hodin, obnova 90 dní a pokaždé se vymění. Vypnutý účet ztrácí přístup hned.
+- **Odpojení**: Konektory, dole Úkoly v Claudu a ChatGPT.
+- `BEYOND_PUBLIC_URL` musí sedět s veřejnou adresou, jinak appky připojení odmítnou.
+- `beyond-mcp.js` je opačný směr: konektory, které používá brain.
+
+Testy: `npx tsx --tsconfig server/tsconfig.json --test server/routes/beyond-mcp-server.test.ts`
+
 ## Co hlídat u klienta
 
 Signály z `brain-signals.js` se počítají z dat, takže se nedají odškrtnout přímo. Člověk o nich rozhoduje: Vyřešeno schová položku, dokud je její `stopa` stejná (sliby, den poslední zprávy), Připomenout za týden ji schová na týden. Rozhodnutí jsou ve `workspace/hlidani.json`, sdílí je tým a respektují je i úlohy, protože `signalsForClient` schované vrací zvlášť v `hidden`. Položky s `actor: agent` se nepočítají do čísla u klienta. Akce s klientem: `POST /client/:slug/signal/:type`, `/slib` (zaškrtne v `_action-items.md`), `/vlajka` (přepíše Stav ve `flags.md`). Zápis do souborů je v `beyond-klient-zapis.js`.

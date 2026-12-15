@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Zap,
 } from './icons';
+import BeyondConnectedApps from './BeyondConnectedApps';
 import { useBeyondConnectors } from './useBeyondConnectors';
 import RubberSegment from './bits/RubberSegment';
 import { HoldToDelete, Spinner } from './ui';
@@ -373,6 +374,8 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
               </ul>
             )}
           </section>
+
+          <BeyondConnectedApps />
         </div>
       </motion.div>
     </motion.div>

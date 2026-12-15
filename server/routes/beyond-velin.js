@@ -17,7 +17,7 @@ import { beginAuthorization, disconnectGoogle, googleStatus, invalidateGoogle } 
 import { usageReport, subscriptionLimits, brainShare } from '../services/beyond-usage.js';
 import { getPeople, personForUser } from '../services/beyond-people.js';
 import { STAGES, stageFor, setStage } from '../services/beyond-pipeline.js';
-import { pushSubscriptionsDb, userDb, widgetKeysDb } from '../modules/database/index.js';
+import { mcpOauthDb, pushSubscriptionsDb, userDb, widgetKeysDb } from '../modules/database/index.js';
 import { BRIEF_ROUTINE, ROUTINE_TEMPLATES, briefDetail, listRoutines, reportRoutineZone, routineDetail, routineView, skipMissedSlot } from '../services/beyond-rutiny.js';
 import { listRuns, setJobEnabled } from '../services/beyond-runs.js';
 import { describeJobs, runJob, schedulerStatus, setPaused } from '../services/beyond-scheduler.js';
@@ -52,6 +52,7 @@ import {
   rejectProposal,
 } from '../services/beyond-proposals.js';
 import { isConfigured as wahaConfigured, sendText } from '../services/beyond-waha.js';
+import { mcpBase } from './beyond-mcp-server.js';
 
 const router = express.Router();
 
@@ -1014,6 +1015,17 @@ router.post('/widget/klic', (req, res) => {
 
 router.delete('/widget/klic', (req, res) => {
   widgetKeysDb.revoke(req.user.id);
+  res.json({ ok: true });
+});
+
+/* ---- apps this person let into the tasks over MCP ---- */
+
+router.get('/aplikace', (req, res) => {
+  res.json({ url: `${mcpBase()}/mcp`, apps: mcpOauthDb.listForUser(req.user.id) });
+});
+
+router.delete('/aplikace/:clientId', (req, res) => {
+  mcpOauthDb.disconnect(req.user.id, req.params.clientId);
   res.json({ ok: true });
 });
 

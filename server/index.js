@@ -75,6 +75,7 @@ import providerRoutes from './modules/providers/provider.routes.js';
 // Beyond Brain — client-focused endpoints (reads ~/Documents/GitHub/beyond-brain)
 import beyondRoutes from './routes/beyond.js';
 import beyondVelinRoutes from './routes/beyond-velin.js';
+import beyondMcpServerRoutes from './routes/beyond-mcp-server.js';
 import beyondWidgetRoutes from './routes/beyond-widget.js';
 import beyondGoogleRoutes from './routes/beyond-google.js';
 import { startScheduler, schedulerStatus } from './services/beyond-scheduler.js';
@@ -189,6 +190,10 @@ app.get('/health', (req, res) => {
         busy
     });
 });
+
+// Beyond Brain as an MCP server: discovery, the login for apps like Claude and
+// the /mcp endpoint. Public paths, each guards itself (see the route).
+app.use(beyondMcpServerRoutes);
 
 // Optional API key validation (if configured)
 app.use('/api', validateApiKey);
