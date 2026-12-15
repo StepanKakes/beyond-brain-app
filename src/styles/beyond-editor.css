@@ -150,12 +150,26 @@
 
 /* ------------------------------------------------------------------ klienti --- */
 .bb-kl td { padding-top: 13px; padding-bottom: 13px; white-space: nowrap; }
-.bb-kl td:last-child { white-space: normal; min-width: 220px; }
 .bb-kl td.who { font-size: 14px; }
 .bb-kl small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--bb-ink3); }
 .bb-kl__stav { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 500; line-height: 1.5; }
 .bb-kl__stav[data-stav="pozornost"] { background: var(--bb-danger-soft); color: var(--bb-danger); }
 .bb-kl__stav[data-stav="pracuje"] { background: color-mix(in srgb, var(--bb-p3) 14%, transparent); color: var(--bb-ink); }
 .bb-kl__stav[data-stav="skvely"] { background: color-mix(in srgb, var(--bb-ok, #2a9d5c) 16%, transparent); color: var(--bb-ok, #2a9d5c); }
+.bb-kl__n { min-width: 32px; padding: 4px 8px; margin: -4px -8px -4px 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.bb-kl__n:hover, .bb-kl__n[aria-expanded="true"] { background: var(--bb-line2); }
+.bb-kl__n:focus-visible { outline: 2px solid var(--bb-accent); }
+.bb-tbl .bb-kl__open, .bb-tbl .bb-kl__open:hover { background: var(--bb-panel2); cursor: default; }
+.bb-kl .bb-kl__open td { padding: 6px 12px 14px; white-space: normal; }
+.bb-kl__debts ul { margin: 0; padding: 0; list-style: none; }
+.bb-kl__debts li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--bb-line2); }
+.bb-kl__debts li:last-child { border-bottom: 0; }
+.bb-kl__debts li > span { flex: 1; min-width: 0; margin-right: 12px; color: var(--bb-ink); font-size: 13.5px; line-height: 1.45; }
+.bb-kl__debts li[data-done] > span { color: var(--bb-ink3); text-decoration: line-through; }
+.bb-kl__debts em { font-style: normal; font-size: 12.5px; color: var(--bb-ink3); }
+.bb-kl__debts p { margin: 8px 0; font-size: 13px; color: var(--bb-ink3); }
+.bb-kl__debts p[role="alert"] { color: var(--bb-danger); }
+.bb-kl__more { padding: 8px 0 0; border: 0; background: none; color: var(--bb-ink3); font: inherit; font-size: 12.5px; cursor: pointer; }
+.bb-kl__more:hover { color: var(--bb-ink); }
 .bb-kl__warn { margin: 0; padding: 10px 14px; border-radius: var(--bb-rs); background: var(--bb-warn-soft); color: var(--bb-warn); font-size: 13px; line-height: 1.4; }
 .bb-kl__done { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

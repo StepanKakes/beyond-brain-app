@@ -201,7 +201,10 @@ a uvede jednou. Bez toho by devět stejných řádků pohřbilo dva skutečné.
 - **Pracuje**: všechno ostatní, míč je u klienta.
 
 Týden programu se počítá od kick-off callu, ne od platby. Dluhy jsou otevřené
-položky z `_action-items.md`. Když poslední běh `wa-raw` skončil chybou nebo
+položky z `_action-items.md`. Návyky a podmíněné věci (`NOT_A_DEBT`
+v `brain-index.js`) se nepočítají. Klik na číslo rozbalí seznam: Hotovo položku
+odškrtne, Blbost ji odškrtne se značkou `(vyřazeno)`, aby ji další sync nenapsal
+znovu, a obojí jde vrátit. Když poslední běh `wa-raw` skončil chybou nebo
 klient nemá napojený chat, ticho se do stavu nepočítá a tabulka to napíše.
 
 Klient s `Stav: Doběhl` negeneruje žádné signály a v mřížce sedí zvlášť. Zůstává

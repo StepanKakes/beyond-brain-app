@@ -18,6 +18,8 @@ const API_BASE = 'https://api.cal.com/v2';
 const API_VERSION = '2024-08-13';
 
 const CACHE_TTL_MS = 60_000;
+/** How far ahead Cal.com is read. One cache serves every window, so it holds the widest. */
+const MAX_DAYS = 60;
 let cache = { at: 0, data: null };
 
 function apiKey() {
@@ -165,7 +167,7 @@ export async function getCalls({ clients = [], people = [], days = 14, force = f
         const raw = await callApi('/bookings', {
           status: 'upcoming',
           afterStart: new Date(from).toISOString(),
-          beforeEnd: new Date(to).toISOString(),
+          beforeEnd: new Date(now + MAX_DAYS * 24 * 60 * 60 * 1000).toISOString(),
           sortStart: 'asc',
           take: 100,
         });
@@ -177,6 +179,8 @@ export async function getCalls({ clients = [], people = [], days = 14, force = f
       }
     }
   }
+
+  calcom = calcom.filter((b) => !(Date.parse(b.start) > to));
 
   // Only the shared calendar: everything we plan lives there, and the invited
   // e-mail says who runs it. The module caches the feed itself.

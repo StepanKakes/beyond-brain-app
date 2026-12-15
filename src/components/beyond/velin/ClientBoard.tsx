@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState, type MouseEvent } from 'react';
 
-import { fetchBoard, type BoardClient } from './api';
+import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './api';
 import { Empty, formatDay, usePolled } from './bits';
 
 /**
@@ -19,8 +19,9 @@ const byStav = (a: BoardClient, b: BoardClient) =>
 
 export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: string) => void }) {
   const load = useCallback(() => fetchBoard(), []);
-  const { data, error, loading } = usePolled(load, 180_000);
+  const { data, error, loading, reload } = usePolled(load, 180_000);
   const [showFinished, setShowFinished] = useState(false);
+  const [open, setOpen] = useState<{ slug: string; side: PromiseSide } | null>(null);
 
   if (!data) {
     return (
@@ -62,6 +63,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
                 <th scope="col">Klient</th>
                 <th scope="col">Týden</th>
                 <th scope="col">Poslední call</th>
+                <th scope="col">Další call</th>
                 <th scope="col">Poslední zpráva</th>
                 <th scope="col" className="num">Dlužíme</th>
                 <th scope="col" className="num">Dluží</th>
@@ -70,7 +72,21 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
             </thead>
             <tbody>
               {clients.map((c) => (
-                <ClientRow key={c.slug} client={c} chatStale={Boolean(data.waOdKdy)} onOpen={() => onOpenClient(c.slug)} />
+                <Fragment key={c.slug}>
+                  <ClientRow
+                    client={c}
+                    openSide={open?.slug === c.slug ? open.side : null}
+                    onOpen={() => onOpenClient(c.slug)}
+                    onSide={(side) => setOpen(open?.slug === c.slug && open.side === side ? null : { slug: c.slug, side })}
+                  />
+                  {open?.slug === c.slug && (
+                    <tr className="bb-kl__open">
+                      <td colSpan={8}>
+                        <Debts key={open.side} client={c} side={open.side} onChanged={reload} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -97,8 +113,28 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
   );
 }
 
-function ClientRow({ client: c, chatStale, onOpen }: { client: BoardClient; chatStale: boolean; onOpen: () => void }) {
+function ClientRow({ client: c, openSide, onOpen, onSide }: {
+  client: BoardClient;
+  openSide: PromiseSide | null;
+  onOpen: () => void;
+  onSide: (side: PromiseSide) => void;
+}) {
   const stav = c.stavKlienta;
+  const count = (side: PromiseSide, n: number, label: string) => (
+    <button
+      type="button"
+      className={`bb-kl__n${side === 'ours' && n > 0 ? ' neg' : ''}`}
+      aria-expanded={openSide === side}
+      aria-label={`${label}: ${n}, ${c.name}`}
+      onClick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onSide(side);
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {n}
+    </button>
+  );
   return (
     <tr
       tabIndex={0}
@@ -123,21 +159,97 @@ function ClientRow({ client: c, chatStale, onOpen }: { client: BoardClient; chat
         )}
       </td>
       <td><When iso={c.lastCallIso} none="zatím žádný" /></td>
-      <td>
-        <When iso={c.lastMessageIso} none="nevíme" />
-        {!c.waNapojeny ? <small>chat není napojený</small> : chatStale ? <small>novější nevíme</small> : null}
-      </td>
-      <td className={`num${c.openOurs > 0 ? ' neg' : ''}`}>{c.openOurs}</td>
-      <td className="num">{c.openTheirs}</td>
-      <td>
-        {stav && (
-          <>
-            <span className="bb-kl__stav" data-stav={stav.key}>{STAV[stav.key]}</span>
-            <small>{[stav.duvod, stav.dalsi].filter(Boolean).join(', ')}</small>
-          </>
-        )}
-      </td>
+      <td><NextCall iso={c.nextCall?.startIso ?? null} /></td>
+      <td><When iso={c.lastMessageIso} none="nenapojeno" /></td>
+      <td className="num">{count('ours', c.openOurs, 'Dlužíme')}</td>
+      <td className="num">{count('theirs', c.openTheirs, 'Dluží')}</td>
+      <td>{stav && <span className="bb-kl__stav" data-stav={stav.key}>{STAV[stav.key]}</span>}</td>
     </tr>
+  );
+}
+
+type Done = { text: string; short: string; akce: 'hotovo' | 'vyradit' };
+
+/**
+ * Otevřené věci jednoho klienta k odklikání: hotovo, nebo nesmysl. Co se
+ * odklikne, zůstane tu přeškrtnuté a jde vrátit, dokud je seznam otevřený.
+ */
+function Debts({ client, side, onChanged }: { client: BoardClient; side: PromiseSide; onChanged: () => void }) {
+  const [done, setDone] = useState<Done[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [showRest, setShowRest] = useState(false);
+
+  const isDone = (text: string) => done.some((d) => d.text === text);
+  const items = client.sliby[side].filter((p) => !isDone(p.text));
+  const ongoing = client.sliby.ongoing.filter((p) => p.side === side && !isDone(p.text));
+  const dropped = client.sliby.dropped.filter((p) => p.side === side && !isDone(p.text));
+  const rest = ongoing.length + dropped.length;
+
+  const move = async (item: { text: string; short: string }, akce: 'hotovo' | 'vyradit' | 'vratit') => {
+    setBusy(item.text);
+    setError(null);
+    try {
+      await movePromise(client.slug, item.text, akce);
+      setDone((list) => {
+        const others = list.filter((d) => d.text !== item.text);
+        return akce === 'vratit' ? others : [...others, { text: item.text, short: item.short, akce }];
+      });
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Nepovedlo se uložit');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const openRow = (p: { text: string; short: string }) => (
+    <li key={p.text}>
+      <span title={p.text}>{p.short}</span>
+      <button type="button" className="bb-pill" disabled={busy !== null} onClick={() => void move(p, 'hotovo')}>Hotovo</button>
+      <button type="button" className="bb-pill" disabled={busy !== null} onClick={() => void move(p, 'vyradit')}>Blbost</button>
+    </li>
+  );
+  const backRow = (p: { text: string; short: string }, label: string) => (
+    <li key={p.text} data-done="true">
+      <span title={p.text}>{p.short}</span>
+      <em>{label}</em>
+      <button type="button" className="bb-pill" disabled={busy !== null} onClick={() => void move(p, 'vratit')}>Vrátit</button>
+    </li>
+  );
+
+  return (
+    <div className="bb-kl__debts">
+      {error && <p role="alert">{error}</p>}
+      {!items.length && !done.length && <p>Nic otevřeného.</p>}
+      <ul>
+        {items.map(openRow)}
+        {done.map((d) => backRow(d, d.akce === 'hotovo' ? 'hotovo' : 'blbost'))}
+      </ul>
+      {rest > 0 && (
+        <button type="button" className="bb-kl__more" aria-expanded={showRest} onClick={() => setShowRest(!showRest)}>
+          {showRest ? 'Skrýt nepočítané' : `Nepočítá se (${rest})`}
+        </button>
+      )}
+      {showRest && (
+        <ul>
+          {ongoing.map(openRow)}
+          {dropped.map((d) => backRow(d, d.reason || 'blbost'))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Datum a hodina dalšího callu z kalendáře. */
+function NextCall({ iso }: { iso: string | null }) {
+  if (!iso) return <span className="neg">nedomluveno</span>;
+  const d = new Date(iso);
+  return (
+    <>
+      {d.toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })}
+      <small>{d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}</small>
+    </>
   );
 }
 

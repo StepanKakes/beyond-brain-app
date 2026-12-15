@@ -105,14 +105,14 @@ export type BoardClient = {
   history: { isoWeek: string; values: MetricValues }[];
   openOurs: number;
   openTheirs: number;
+  sliby: { ours: Promise_[]; theirs: Promise_[]; ongoing: Promise_[]; dropped: DroppedPromise[] };
   openFlags: number;
   lastInboundIso: string | null;
   waBroken: boolean;
   lastCallIso: string | null;
   lastMessageIso: string | null;
-  waNapojeny: boolean;
   beforeStart: boolean;
-  stavKlienta: { key: 'pozornost' | 'pracuje' | 'skvely'; duvod: string; dalsi: string | null; vaha: number } | null;
+  stavKlienta: { key: 'pozornost' | 'pracuje' | 'skvely'; vaha: number } | null;
   nextCall: Call | null;
   score: number;
   worst: Severity | null;
@@ -124,8 +124,15 @@ export type BoardClient = {
   missing: string[];
 };
 
+export type PromiseSide = 'ours' | 'theirs';
+export type DroppedPromise = { side: PromiseSide; text: string; short: string; reason: string | null };
+
 export type Promise_ = {
+  side: PromiseSide;
+  /** The line as it stands in the file, the key for ticking it off. */
   text: string;
+  /** What to do, without the origin and the history. */
+  short: string;
   dueIso: string | null;
   originIso: string | null;
   person: string | null;
@@ -157,7 +164,7 @@ export type ClientDetail = {
     programWeekStale: boolean;
     hladina: string | null;
     measurements: { isoWeek: string; range: string | null; values: MetricValues }[];
-    promises: { ours: Promise_[]; theirs: Promise_[]; signals: string[]; syncedAt: string | null };
+    promises: { ours: Promise_[]; theirs: Promise_[]; ongoing: Promise_[]; signals: string[]; syncedAt: string | null };
     flags: Flag[];
     has: Record<string, boolean>;
     whatsappRaw: { syncedAt: string | null; count: number; syncedButEmpty: boolean; lastInboundIso: string | null } | null;
@@ -278,6 +285,8 @@ const clientPath = (slug: string) => `/client/${encodeURIComponent(slug)}`;
 export const decideSignal = (slug: string, type: string, action: 'vyreseno' | 'odlozit' | 'vratit') =>
   send(`${clientPath(slug)}/signal/${encodeURIComponent(type)}`, 'POST', { action });
 export const closePromise = (slug: string, text: string) => send(`${clientPath(slug)}/slib`, 'POST', { text });
+export const movePromise = (slug: string, text: string, akce: 'hotovo' | 'vyradit' | 'vratit') =>
+  send(`${clientPath(slug)}/slib`, 'POST', { text, akce });
 export const moveFlag = (slug: string, title: string, action: 'uzavrit' | 'trva') =>
   send(`${clientPath(slug)}/vlajka`, 'POST', { title, action });
 export const takeBackTicked = (slug: string, id: string) =>

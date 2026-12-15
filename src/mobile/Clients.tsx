@@ -20,11 +20,9 @@ function clientLine(client: BoardClient): string {
         : `Týden ${client.programWeek}`
       : client.stav;
   const call = client.nextCall
-    ? `hovor ${new Date(client.nextCall.startIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}`
-    : client.lastCallIso
-      ? `poslední hovor ${ago(client.lastCallIso)}`
-      : null;
-  return [week, client.stavKlienta?.duvod || call].filter(Boolean).join(' · ');
+    ? `další hovor ${new Date(client.nextCall.startIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}`
+    : 'další hovor nedomluveno';
+  return [week, client.isActive ? call : null].filter(Boolean).join(' · ');
 }
 
 function ClientRow({ client }: { client: BoardClient }) {
@@ -143,7 +141,7 @@ function Promises({ title, list, onOpen }: { title: string; list: ClientPromise[
     <Section title={title}>
       {list.map((promise) => (
         <button type="button" className="m-row m-row-main" key={`${promise.text}-${promise.dueIso}`} onClick={() => onOpen(promise)}>
-          <span className="m-row-title">{promise.text}</span>
+          <span className="m-row-title">{promise.short || promise.text}</span>
           {promise.dueIso ? (
             <span className="m-row-sub">
               {new Date(promise.dueIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long' })}
@@ -504,7 +502,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
       {openPromise ? (
         <Sheet title="Slib" onClose={() => setOpenPromise(null)}>
           <div className="m-signal-sheet">
-            <p className="m-signal-detail">{openPromise.text}</p>
+            <p className="m-signal-detail">{openPromise.short || openPromise.text}</p>
             <div className="m-signal-actions">
               <Button
                 variant="filled"

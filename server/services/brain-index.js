@@ -74,7 +74,8 @@ export function daysSince(iso, now = Date.now()) {
 /** Read a file, returning null when it is absent. Anything else rethrows. */
 async function readIfExists(file) {
   try {
-    return await fs.readFile(file, 'utf8');
+    // Files edited on Windows carry \r, which the line patterns below trip over.
+    return (await fs.readFile(file, 'utf8')).replace(/\r\n/g, '\n');
   } catch (err) {
     if (err && err.code === 'ENOENT') return null;
     throw err;
@@ -217,7 +218,9 @@ function parseProfile(text, slug) {
     const id = wa.match(/[\w-]+@[cg]\.us/);
     out.waGroupId = id ? id[0] : null;
   }
-  const email = text.match(/^-\s*E-?mail:\s*(\S+@\S+)/mi);
+  const email =
+    text.match(/^-\s*E-?mail:\s*(\S+@\S+)/mi) ||
+    text.match(/^\*\*(?:Kontakt|E-?mail):\*\*\s*([^\s,;]+@[^\s,;]+)/mi);
   if (email) out.email = email[1].trim();
 
   return out;
@@ -303,6 +306,9 @@ function parseMereni(text) {
 /* _action-items.md                                                    */
 /* ------------------------------------------------------------------ */
 
+/** The mark the app leaves on an item thrown out as irrelevant. */
+export const DROPPED_NOTE = /\s*\(vyřazeno(?:: ([^)]*))?\)/;
+
 const US_WORDS = /\btim\b|\bštěpán\b|\bstepan\b|\bkakeš\b/i;
 const THEM_WORDS = /\bklient\b|\boni\b/i;
 
@@ -344,8 +350,34 @@ function personOf(heading) {
   return null;
 }
 
+/**
+ * Not a debt: a habit ("průběžně") or something that only starts when the other
+ * side moves first ("až pošle", "jen když se ozve"). These stay in the file and
+ * on the client's list, but nobody is behind on them, so they are not counted.
+ */
+const NOT_A_DEBT = /průběžně|podmíněn|volitelně|do odvolání|od teď|jen když|(?:až|když) se ozve|, až [^,.—]*(?:pošle|upraví|bude mít)/i;
+
+/** What to do, without the origin, the quote and the history behind it. */
+function shortText(full) {
+  const cut = full.split(/\s+—\s+|\.?\s+Z\s+call[uů]\b|\.?\s+Z\s+WA\b|\s+Termín\b/)[0].replace(/\s*\([^)]*\)/g, '').trim().replace(/[.;,]$/, '');
+  return cut || full;
+}
+
+/** Checklist lines of a section; an indented line continues the item above. */
+function checklist(body) {
+  const items = [];
+  for (const line of body.split('\n')) {
+    const m = line.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.+)$/);
+    if (m) items.push({ done: m[1].toLowerCase() === 'x', text: m[2].trim(), full: m[2].trim() });
+    else if (items.length && /^\s{2,}[^\s\-*]/.test(line)) items.at(-1).full += ` ${line.trim()}`;
+  }
+  return items;
+}
+
 function parseActionItems(text) {
-  const out = { ours: [], theirs: [], signals: [], syncedAt: null };
+  // `ours` and `theirs` are real open debts. `ongoing` are habits and
+  // conditions, `dropped` is what somebody (or the brain) threw out.
+  const out = { ours: [], theirs: [], ongoing: [], dropped: [], signals: [], syncedAt: null };
   if (!text) return out;
 
   const synced = text.match(/Last synced:\s*(\S+)/i);
@@ -367,11 +399,7 @@ function parseActionItems(text) {
   });
 
   for (const sec of parts) {
-    const items = sec.body
-      .split('\n')
-      .map((l) => l.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.+)$/))
-      .filter(Boolean)
-      .map((m) => ({ done: m[1].toLowerCase() === 'x', text: m[2].trim() }));
+    const items = checklist(sec.body);
 
     if (/signál/i.test(sec.heading)) {
       out.signals.push(
@@ -386,8 +414,17 @@ function parseActionItems(text) {
     const debtor = debtorOf(sec.heading);
     if (!debtor) continue;
 
+    const side = debtor === 'us' ? 'ours' : 'theirs';
     for (const item of items) {
-      if (item.done) continue;
+      const full = item.full.replace(/\*\*/g, '');
+      if (item.done) {
+        const note = item.text.match(DROPPED_NOTE);
+        if (note) {
+          const clean = (s) => s.replace(DROPPED_NOTE, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+          out.dropped.push({ side, text: item.text.replace(DROPPED_NOTE, '').replace(/\*\*/g, '').trim(), short: shortText(clean(full)), reason: note[1] || null });
+        }
+        continue;
+      }
       const plain = item.text.replace(/\*\*/g, '');
       // A due date is whatever date the line states; "z callu <date>" is the
       // origin, not a deadline, so it only counts when nothing else is there.
@@ -395,8 +432,11 @@ function parseActionItems(text) {
       const originIso = origin ? findDate(origin[1]) : null;
       const withoutOrigin = origin ? plain.replace(origin[0], '') : plain;
       const dueIso = findDate(withoutOrigin);
-      out[debtor === 'us' ? 'ours' : 'theirs'].push({
+      const ongoing = NOT_A_DEBT.test(full);
+      out[ongoing ? 'ongoing' : side].push({
+        side,
         text: plain,
+        short: shortText(full),
         dueIso,
         originIso,
         person: debtor === 'us' ? personOf(sec.heading) : null,

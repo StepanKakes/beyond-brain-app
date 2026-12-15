@@ -286,7 +286,7 @@ function Timeline({ items }: { items: TimelineItem[] }) {
 }
 
 function Promises({ detail }: { detail: Detail }) {
-  const { ours, theirs, signals } = detail.client.promises;
+  const { ours, theirs, ongoing, signals } = detail.client.promises;
   if (!detail.client.has.actionItems) {
     return (
       <Empty>
@@ -305,6 +305,12 @@ function Promises({ detail }: { detail: Detail }) {
         <SectionHead title="Dluží klient" count={theirs.length} />
         {theirs.length ? <PromiseList items={theirs} /> : <Empty>Nic otevřeného.</Empty>}
       </section>
+      {ongoing.length > 0 && (
+        <section>
+          <SectionHead title="Průběžné a podmíněné" count={ongoing.length} />
+          <PromiseList items={ongoing} />
+        </section>
+      )}
       {signals.length > 0 && (
         <section>
           <SectionHead title="Poznámky ze syncu" />
@@ -332,7 +338,7 @@ function PromiseList({ items }: { items: Promise_[] }) {
               {ref ? ago(ref) : '—'}
             </span>
             <span>
-              {p.text}
+              {p.short}
               {p.person && <span style={{ color: 'var(--bb-ink3)' }}> · {p.person === 'tim' ? 'Tim' : 'Štěpán'}</span>}
             </span>
           </div>

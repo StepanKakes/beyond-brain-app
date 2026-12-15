@@ -128,7 +128,7 @@ export type BoardClient = {
   openTheirs: number;
   openFlags: number;
   lastCallIso: string | null;
-  stavKlienta?: { key: 'pozornost' | 'pracuje' | 'skvely'; duvod: string; dalsi: string | null; vaha: number } | null;
+  stavKlienta?: { key: 'pozornost' | 'pracuje' | 'skvely'; vaha: number } | null;
   nextCall: Call | null;
   score: number;
   worst: Severity | null;
@@ -136,7 +136,7 @@ export type BoardClient = {
   signals: Signal[];
 };
 
-export type ClientPromise = { text: string; dueIso: string | null; person: string | null };
+export type ClientPromise = { text: string; short?: string; dueIso: string | null; person: string | null };
 export type ClientFlag = { severity: 'critical' | 'watch' | 'ok'; title: string; stav: string | null; open: boolean; body: string };
 export type TimelineItem = {
   kind: 'call' | 'whatsapp' | 'fathom' | 'booked';

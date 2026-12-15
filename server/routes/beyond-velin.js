@@ -58,10 +58,10 @@ import { mcpBase } from './beyond-mcp-server.js';
 const router = express.Router();
 
 /** Everything the dashboards need, fetched once. */
-async function load({ force = false } = {}) {
+async function load({ force = false, days } = {}) {
   const index = await getBrainIndex({ force });
   const people = getPeople();
-  const calls = await getCalls({ clients: index.clients, people, force });
+  const calls = await getCalls({ clients: index.clients, people, force, days });
   return { index, people, calls };
 }
 
@@ -92,15 +92,19 @@ function clientCard(client, row, calls, waOdKdy = null) {
     history: client.measurements.slice(0, 8).map((w) => ({ isoWeek: w.isoWeek, values: w.values })),
     openOurs: client.promises.ours.length,
     openTheirs: client.promises.theirs.length,
+    sliby: {
+      ours: client.promises.ours,
+      theirs: client.promises.theirs,
+      ongoing: client.promises.ongoing,
+      dropped: client.promises.dropped,
+    },
     openFlags: client.flags.filter((f) => f.open).length,
     lastInboundIso: client.whatsappRaw?.lastInboundIso || null,
     waBroken: Boolean(client.whatsappRaw?.syncedButEmpty),
     lastCallIso: lastCall(client),
     lastMessageIso: lastMessage(client),
-    /** The chat is connected, so a date in it can be trusted as the last one. */
-    waNapojeny: Boolean(client.whatsappRaw) && !client.whatsappRaw.syncedButEmpty,
     beforeStart: !client.kickoffIso && !client.calls.length,
-    stavKlienta: stavKlienta(client, { nextCall: next, chatKnown: !waOdKdy }),
+    stavKlienta: stavKlienta(client, { chatKnown: !waOdKdy }),
     nextCall: next,
     score: row.score,
     worst: row.worst,
@@ -167,7 +171,8 @@ router.get('/', async (req, res) => {
 /** The client board, already ordered by how much attention each one needs. */
 router.get('/board', async (req, res) => {
   try {
-    const { index, calls } = await load();
+    // Two months ahead, so a call after the holidays does not read as no call.
+    const { index, calls } = await load({ days: 60 });
     const { rows } = inbox(index.clients, { upcomingCalls: calls.calls });
     const waOdKdy = whatsappStoji();
     res.json({
@@ -1075,7 +1080,11 @@ router.post('/client/:slug/slib', async (req, res) => {
   try {
     const found = await clientOf(req, res);
     if (!found) return;
-    await closePromise(found.client.slug, req.body?.text, { by: req.user?.username });
+    const { text, akce = 'hotovo' } = req.body || {};
+    if (!text || !['hotovo', 'vyradit', 'vratit'].includes(akce)) throw new Error('neznámá akce');
+    const by = req.user?.username;
+    if (akce === 'vratit') await reopenPromise(found.client.slug, text, { by });
+    else await closePromise(found.client.slug, text, { dropped: akce === 'vyradit', by });
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ ok: false, error: err?.message || 'slib nešel odškrtnout' });

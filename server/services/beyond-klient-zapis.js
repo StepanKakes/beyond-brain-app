@@ -10,14 +10,14 @@ import path from 'node:path';
 
 import { resolveBrainPath } from '../utils/brain-path.js';
 import { commitBrainLater } from './beyond-git.js';
-import { invalidateBrainIndex } from './brain-index.js';
+import { DROPPED_NOTE, invalidateBrainIndex } from './brain-index.js';
 
 const relFile = (slug, name) => path.join('clients', 'aktivni', slug, name);
 
 async function edit(slug, name, change, message) {
   const rel = relFile(slug, name);
   const abs = path.join(resolveBrainPath(), rel);
-  const before = await fs.readFile(abs, 'utf8');
+  const before = (await fs.readFile(abs, 'utf8')).replace(/\r\n/g, '\n');
   const after = change(before);
   if (after === before) throw new Error('v souboru se to nenašlo, možná se mezitím změnil');
   await fs.writeFile(abs, after, 'utf8');
@@ -26,11 +26,16 @@ async function edit(slug, name, change, message) {
 }
 
 const plain = (text) => String(text).replace(/\*\*/g, '').trim();
-const stripNote = (text) => text.replace(/\s*\(brain: [^)]*\)$/, '');
+const stripNote = (text) => text.replace(/\s*\(brain: [^)]*\)$/, '').replace(DROPPED_NOTE, '');
 
-/** Tick one open promise. `note` says what the brain saw, when it was the brain. */
-export async function closePromise(slug, text, { note = null, by = 'app' } = {}) {
+/**
+ * Tick one open promise. `note` says what the brain saw, when it was the brain.
+ * `dropped` throws it out as irrelevant instead: the line stays, marked, so the
+ * next sync does not write the same thing again.
+ */
+export async function closePromise(slug, text, { note = null, dropped = false, by = 'app' } = {}) {
   const wanted = plain(text);
+  const mark = dropped ? ' (vyřazeno)' : note ? ` (brain: ${note.replace(/[()]/g, '')})` : '';
   await edit(
     slug,
     '_action-items.md',
@@ -42,11 +47,11 @@ export async function closePromise(slug, text, { note = null, by = 'app' } = {})
           const m = !found && line.match(/^(\s*[-*]\s*\[) (\]\s*)(.+)$/);
           if (!m || plain(m[3]) !== wanted) return line;
           found = true;
-          return `${m[1]}x${m[2]}${m[3].trimEnd()}${note ? ` (brain: ${note.replace(/[()]/g, '')})` : ''}`;
+          return `${m[1]}x${m[2]}${m[3].trimEnd()}${mark}`;
         })
         .join('\n');
     },
-    `Slib splněn: ${wanted.slice(0, 60)} (${by})`,
+    `${dropped ? 'Slib vyřazen' : 'Slib splněn'}: ${wanted.slice(0, 60)} (${by})`,
   );
 }
 
