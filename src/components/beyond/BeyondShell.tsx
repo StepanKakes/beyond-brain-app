@@ -48,6 +48,8 @@ type Props = {
   onSwitchUniversalSession?: (uuid: string) => void;
   /** The session the chat has open right now, or null when another screen is in front. */
   openSessionUuid?: string | null;
+  /** Lišta vnitřních karet nad obsahem. */
+  tabs?: ReactNode;
   children?: ReactNode;
   /** Force-open the sidebar on mount (used by preview /__preview/sidebar). */
   defaultOpen?: boolean;
@@ -68,6 +70,7 @@ export default function BeyondShell({
   onReturnToChat,
   onSwitchUniversalSession,
   openSessionUuid,
+  tabs,
   children,
   defaultOpen,
 }: Props) {
@@ -154,7 +157,7 @@ export default function BeyondShell({
       </AnimatePresence>
 
       {/* Main column */}
-      <div className="bb-main">
+      <div className="bb-main" data-side={open ? 'open' : 'closed'}>
         {!open && (
           <button
             type="button"
@@ -166,7 +169,8 @@ export default function BeyondShell({
             <PanelLeft size={18} strokeWidth={1.8} />
           </button>
         )}
-        {children}
+        {tabs}
+        <div className="bb-main__body">{children}</div>
       </div>
     </div>
   );

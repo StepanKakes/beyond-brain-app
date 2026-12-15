@@ -660,6 +660,15 @@ nejsou, a existující nepřepisuje. Do Notionu se nezapisuje nic. Karty s názv
 „Sloučeno, smazat“ bez stavu a prázdné stránky se nepřenáší. Schválený návrh brainu
 (`PATCH /obsah/:id` se `state: schvaleno`) založí kartu právě jednou, podle `obsahId`.
 
+**Skript karty** je `src/planner/ScriptEditor.tsx` (Tiptap): píše se rovnou do stránky, markdown
+není vidět, ale v `text` zůstává. Ukládá se samo a jen po skutečné změně. Detail na webu má adresu
+`/obsah/<id>` a jde roztáhnout na celou plochu (volba v `bb.planner.wide`).
+
+**Vnitřní karty appky** drží `src/components/beyond/useTabs.ts`. Cmd/Ctrl klik na cokoli, co naviguje,
+otevře novou kartu, se Shiftem na pozadí. Adresa je vždy adresa aktivní karty, id karty nese záznam
+historie. Obrazovky na pozadí zůstávají mountované a přes `usePane()` vědí, že nemají načítat ani
+poslouchat klávesy. Chat je mountovaný jen jeden, přepnutí na kartu s jiným chatem ho otevře znovu.
+
 **Vydání na Instagram přes Beo.** Detail karty (mimo YouTube) má blok Instagram
 (`src/planner/Instagram.tsx`): soubory, cover reelu, čas a popisek. Jedno video
 je reel, jedna fotka foto, víc souborů carousel. Prohlížeč si od serveru vezme

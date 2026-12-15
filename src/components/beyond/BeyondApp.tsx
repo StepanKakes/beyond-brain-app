@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import BeyondShell from './BeyondShell';
 import BeyondWelcome from './BeyondWelcome';
@@ -23,6 +23,10 @@ import KpiPage from './velin/KpiPage';
 import RutinyPage from './velin/RutinyPage';
 import { useBeyondClients, type BeyondClient } from './useBeyondClients';
 import { UNIVERSAL_SLUG } from './beyondSessionsApi';
+import { useBeyondSessions } from './useBeyondSessions';
+import { PaneContext } from './PaneContext';
+import { useTabs } from './useTabs';
+import TabBar from './TabBar';
 
 /**
  * Beyond Brain — top-level app surface (v2).
@@ -61,7 +65,7 @@ type View =
   | { kind: 'calls' }
   | { kind: 'agent' }
   | { kind: 'files'; path: string | null }
-  | { kind: 'obsah' }
+  | { kind: 'obsah'; card: string | null }
   | { kind: 'studio' }
   | { kind: 'kpi' }
   | { kind: 'rutiny' }
@@ -73,7 +77,7 @@ function parseView(pathname: string): View {
   if (parts[0] === 'klienti') return { kind: 'board' };
   if (parts[0] === 'hovory') return { kind: 'calls' };
   if (parts[0] === 'agent') return { kind: 'agent' };
-  if (parts[0] === 'obsah') return { kind: 'obsah' };
+  if (parts[0] === 'obsah') return { kind: 'obsah', card: parts[1] ? decodeURIComponent(parts[1]) : null };
   if (parts[0] === 'stories') return { kind: 'studio' };
   if (parts[0] === 'kpi') return { kind: 'kpi' };
   if (parts[0] === 'rutiny') return { kind: 'rutiny' };
@@ -102,8 +106,9 @@ function pathForChat(slug: string, uuid?: string | null): string {
 }
 
 export default function BeyondApp() {
-  const navigate = useNavigate();
   const location = useLocation();
+  const { tabs, activeId, go: navigate, gesture, select, openTab, close, repath, setTitle } = useTabs();
+  const { sessions } = useBeyondSessions(UNIVERSAL_SLUG);
   const { clients } = useBeyondClients();
 
   const view = useMemo(() => parseView(location.pathname), [location.pathname]);
@@ -156,15 +161,23 @@ export default function BeyondApp() {
   // history entry, so coming back to the chat from another screen returns to
   // the one in progress rather than starting over.
   const [freshEpoch, setFreshEpoch] = useState(0);
+  // The inner tab whose chat is mounted.
+  const chatTab = useRef<string | null>(null);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<{ slug?: string; uuid?: string | null }>).detail;
-      if (d && typeof d.slug === 'string') setOpenChat({ slug: d.slug, uuid: d.uuid ?? null });
+      if (!d || typeof d.slug !== 'string') return;
+      setOpenChat({ slug: d.slug, uuid: d.uuid ?? null });
+      // A fresh chat got its id: its tab remembers it, so coming back to the
+      // tab opens this conversation and not an empty one.
+      if (d.slug === UNIVERSAL_SLUG && d.uuid && chatTab.current) {
+        repath(chatTab.current, pathForChat(UNIVERSAL_SLUG), pathForChat(UNIVERSAL_SLUG, d.uuid));
+      }
     };
     window.addEventListener('beyond:chat-open', onOpen);
     return () => window.removeEventListener('beyond:chat-open', onOpen);
-  }, []);
+  }, [repath]);
 
   // Sidebar file tree (and clickable chat paths) dispatch `beyond:open-file`
   // with a repo-relative or absolute path; we surface a slide-in preview sheet.
@@ -249,9 +262,10 @@ export default function BeyondApp() {
     setInitialPrompt(undefined);
     // A brand-new chat: bump the epoch so the key changes and BeyondChat
     // remounts into a clean session, even from /c/new.
-    setFreshEpoch((n) => n + 1);
+    // A new tab has a key of its own, so it starts clean without the bump.
+    if (!gesture.current) setFreshEpoch((n) => n + 1);
     navigate(pathForChat(UNIVERSAL_SLUG));
-  }, [navigate]);
+  }, [navigate, gesture]);
 
   /** The Chat item in the sidebar: back to the chat that is open, not a new one. */
   const handleReturnToChat = useCallback(() => {
@@ -304,16 +318,14 @@ export default function BeyondApp() {
   // clean session, while sending a message mid-chat does not remount it.
   const viewKey =
     view.kind !== 'chat'
-      ? view.kind === 'client'
-        ? `client:${view.slug}`
-        : view.kind
+      ? screenKey(view)
       : !activeClient
         ? 'welcome'
         : activeClient.slug !== UNIVERSAL_SLUG
           ? `chat:${activeClient.slug}`
           : routeUuid
             ? `universal:${routeUuid}`
-            : `universal:fresh:${freshEpoch}`;
+            : `universal:fresh:${activeId}:${freshEpoch}`;
 
   // The chat stays mounted while another screen is open, so a reply that
   // is still arriving keeps arriving and the spinner, the streamed words
@@ -323,6 +335,7 @@ export default function BeyondApp() {
   const [mountedChat, setMountedChat] = useState<{ key: string; client: NonNullable<typeof activeClient>; sessionOverride: typeof sessionOverride; initialPrompt: string | undefined } | null>(null);
   useEffect(() => {
     if (!chatKey || !activeClient) return;
+    chatTab.current = activeId;
     setMountedChat((prev) => {
       if (!prev) return { key: chatKey, client: activeClient, sessionOverride, initialPrompt };
       // The chat already showing this very session stays mounted: a session
@@ -338,7 +351,7 @@ export default function BeyondApp() {
       if (!sameSession) return { key: chatKey, client: activeClient, sessionOverride, initialPrompt };
       return prev.client.name === activeClient.name ? prev : { ...prev, client: activeClient };
     });
-  }, [chatKey, activeClient, sessionOverride, initialPrompt, openChat]);
+  }, [chatKey, activeClient, sessionOverride, initialPrompt, openChat, activeId]);
   const chatVisible = view.kind === 'chat' && Boolean(activeClient);
 
   // Comments sent from a note go into the chat the person is already in, so
@@ -367,6 +380,7 @@ export default function BeyondApp() {
   const openCalls = useCallback(() => navigate('/hovory'), [navigate]);
   const openAgent = useCallback(() => navigate('/agent'), [navigate]);
   const openObsah = useCallback(() => navigate('/obsah'), [navigate]);
+  const openCard = useCallback((id: string | null) => navigate(id ? `/obsah/${encodeURIComponent(id)}` : '/obsah'), [navigate]);
   const openStudio = useCallback(() => navigate('/stories'), [navigate]);
   const openKpi = useCallback(() => navigate('/kpi'), [navigate]);
   const openRutiny = useCallback(() => navigate('/rutiny'), [navigate]);
@@ -375,8 +389,63 @@ export default function BeyondApp() {
     [navigate],
   );
 
+  // A tab's screen is built on its first visit and then kept, so a filter, a
+  // scroll position or a half written text is there when you come back.
+  const seen = useRef(new Set<string>());
+  useEffect(() => { seen.current.add(activeId); }, [activeId]);
+
+  const renderScreen = (shown: View, tabId: string): ReactNode => {
+    switch (shown.kind) {
+      case 'velin':
+        return <VelinPage onOpenClient={openClient} onOpenCalls={openCalls} onOpenChat={handleOpenUniversalChat} />;
+      case 'board':
+        return <ClientBoard onOpenClient={openClient} />;
+      case 'client':
+        return <ClientDetail slug={shown.slug} onBack={openBoard} onOpenChat={handleSelectClient} />;
+      case 'calls':
+        return <CallsPage onOpenClient={openClient} />;
+      case 'agent':
+        return <AgentPage />;
+      case 'files':
+        return <FilesPage path={shown.path} onOpen={openFiles} />;
+      case 'obsah':
+        return <ObsahScreen card={shown.card} tabId={tabId} onCard={openCard} onTitle={setTitle} onOpenStudio={openStudio} onOpenClient={openClient} />;
+      case 'studio':
+        return <StudioPage />;
+      case 'kpi':
+        return <KpiPage />;
+      case 'rutiny':
+        return <RutinyPage />;
+      default:
+        return <BeyondWelcome onSubmit={(message) => handleWelcomePrompt(message)} onNewChat={handleOpenUniversalChat} />;
+    }
+  };
+
+  /** What a tab is called in the bar. */
+  const describe = (path: string, title?: string): { kind: string; label: string } => {
+    const shown = parseView(path);
+    if (shown.kind === 'client') return { kind: 'client', label: clients?.find((c) => c.slug === shown.slug)?.name || prettifySlug(shown.slug) };
+    if (shown.kind === 'files') return { kind: 'files', label: shown.path?.split('/').pop() || 'Soubory' };
+    if (shown.kind === 'obsah') return { kind: 'obsah', label: (shown.card && title) || 'Obsah' };
+    if (shown.kind === 'chat') {
+      const { slug, uuid } = parseBeyondPath(path);
+      if (slug && slug !== UNIVERSAL_SLUG) return { kind: 'chat', label: clients?.find((c) => c.slug === slug)?.name || prettifySlug(slug) };
+      return { kind: 'chat', label: (uuid && sessions.find((x) => x.uuid === uuid)?.title) || 'Nový chat' };
+    }
+    return { kind: shown.kind, label: SCREEN_LABEL[shown.kind] };
+  };
+
   return (
     <BeyondShell
+      tabs={tabs.length > 1 ? (
+        <TabBar
+          tabs={tabs.map((t) => ({ id: t.id, ...describe(t.path, t.title) }))}
+          activeId={activeId}
+          onSelect={select}
+          onClose={close}
+          onNew={() => openTab('/')}
+        />
+      ) : null}
       section={view.kind}
       onGoHome={handleGoHome}
       onOpenBoard={openBoard}
@@ -404,47 +473,11 @@ export default function BeyondApp() {
           </ScreenBoundary>
         </div>
       )}
-      <AnimatePresence mode="wait">
-        {!chatVisible && (
-        <motion.div
-          key={viewKey}
-          initial={{ opacity: 0, filter: 'blur(6px)' }}
-          animate={{ opacity: 1, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, filter: 'blur(6px)' }}
-          transition={{ duration: 0.22, ease: 'easeOut' }}
-          className="h-full w-full"
-        >
-          <ScreenBoundary name={view.kind}>
-          {view.kind === 'velin' ? (
-            <VelinPage onOpenClient={openClient} onOpenCalls={openCalls} onOpenChat={handleOpenUniversalChat} />
-          ) : view.kind === 'board' ? (
-            <ClientBoard onOpenClient={openClient} />
-          ) : view.kind === 'client' ? (
-            <ClientDetail slug={view.slug} onBack={openBoard} onOpenChat={handleSelectClient} />
-          ) : view.kind === 'calls' ? (
-            <CallsPage onOpenClient={openClient} />
-          ) : view.kind === 'agent' ? (
-            <AgentPage />
-          ) : view.kind === 'files' ? (
-            <FilesPage path={view.path} onOpen={openFiles} />
-          ) : view.kind === 'obsah' ? (
-            <PlannerPage onOpenStudio={openStudio} onOpenClient={openClient} />
-          ) : view.kind === 'studio' ? (
-            <StudioPage />
-          ) : view.kind === 'kpi' ? (
-            <KpiPage />
-          ) : view.kind === 'rutiny' ? (
-            <RutinyPage />
-          ) : (
-            <BeyondWelcome
-              onSubmit={(message) => handleWelcomePrompt(message)}
-              onNewChat={handleOpenUniversalChat}
-            />
-          )}
-          </ScreenBoundary>
-        </motion.div>
-        )}
-      </AnimatePresence>
+      {tabs.filter((tab) => tab.id === activeId || seen.current.has(tab.id)).map((tab) => (
+        <TabPane key={tab.id} active={tab.id === activeId} view={parseView(tab.path)} path={tab.path}>
+          {(shown) => renderScreen(shown, tab.id)}
+        </TabPane>
+      ))}
 
       {claudeLogin && (
         <BeyondClaudeLogin onClose={() => setClaudeLogin(false)} />
@@ -484,6 +517,62 @@ export default function BeyondApp() {
       <Toaster />
     </BeyondShell>
   );
+}
+
+const SCREEN_LABEL: Record<Exclude<View['kind'], 'client' | 'files' | 'obsah' | 'chat'>, string> = {
+  velin: 'Velín',
+  board: 'Klienti',
+  calls: 'Hovory',
+  agent: 'Agent',
+  studio: 'Stories',
+  kpi: 'KPI',
+  rutiny: 'Rutiny',
+};
+
+/** Screens with the same key share one mount; a different key fades in. */
+function screenKey(view: View): string {
+  return view.kind === 'client' ? `client:${view.slug}` : view.kind === 'chat' ? 'welcome' : view.kind;
+}
+
+/** One inner tab. The chat is not in here: there is one, kept by BeyondApp. */
+function TabPane({ active, view, path, children }: { active: boolean; view: View; path: string; children: (view: View) => ReactNode }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const pane = useMemo(() => ({ active, el }), [active, el]);
+  const isChat = view.kind === 'chat' && Boolean(parseBeyondPath(path).slug);
+  return (
+    <div className="bb-pane" ref={setEl} hidden={!active || isChat}>
+      <PaneContext.Provider value={pane}>
+        <AnimatePresence mode="wait">
+          {!isChat && (
+            <motion.div
+              key={screenKey(view)}
+              initial={{ opacity: 0, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, filter: 'blur(6px)' }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="h-full w-full"
+            >
+              <ScreenBoundary name={view.kind}>{children(view)}</ScreenBoundary>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </PaneContext.Provider>
+    </div>
+  );
+}
+
+function ObsahScreen({
+  card, tabId, onCard, onTitle, onOpenStudio, onOpenClient,
+}: {
+  card: string | null;
+  tabId: string;
+  onCard: (id: string | null) => void;
+  onTitle: (tabId: string, title: string | undefined) => void;
+  onOpenStudio: () => void;
+  onOpenClient: (slug: string) => void;
+}) {
+  const handleTitle = useCallback((title: string | null) => onTitle(tabId, title ?? undefined), [onTitle, tabId]);
+  return <PlannerPage cardId={card} onCard={onCard} onCardTitle={handleTitle} onOpenStudio={onOpenStudio} onOpenClient={onOpenClient} />;
 }
 
 function prettifySlug(slug: string): string {

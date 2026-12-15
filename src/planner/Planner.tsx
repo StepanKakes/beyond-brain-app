@@ -53,9 +53,15 @@ import './planner.css';
  * a board se srovná pod sebe.
  */
 
-const MarkdownBody = lazy(() => import('../mobile/Markdown'));
+const ScriptEditor = lazy(() => import('./ScriptEditor'));
 
-export type PanelProps = { title?: string; onClose: () => void; children: ReactNode };
+export type PanelProps = {
+  title?: string;
+  onClose: () => void;
+  /** Panel jde roztáhnout na celou obrazovku (na telefonu se to ignoruje). */
+  expandable?: boolean;
+  children: ReactNode;
+};
 
 type View = 'board' | 'kalendar' | 'navrhy';
 type Draft = { stav?: string; datum?: string; platforma?: string };
@@ -338,22 +344,26 @@ function CardDetail({
   onDelete: () => void;
 }) {
   const [title, setTitle] = useState(card.nazev);
-  const [editing, setEditing] = useState(!card.text);
-  const [text, setText] = useState(card.text);
-  const area = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    for (const el of [area.current, titleRef.current]) {
-      if (!el) continue;
+    const el = titleRef.current;
+    if (!el) return undefined;
+    const fit = () => {
       el.style.height = 'auto';
-      el.style.height = `${Math.max(el.scrollHeight, el === area.current ? 160 : 0)}px`;
-    }
-  }, [text, editing, title]);
-
-  const saveText = () => {
-    if (text !== card.text) onPatch({ text });
-  };
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    // Přepnutí na celou obrazovku změní šířku, a tím i počet řádků.
+    let width = el.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [title]);
 
   const youtube = card.platforma === 'Youtube';
 
@@ -375,6 +385,7 @@ function CardDetail({
 
       <Stepper card={card} onStav={(stav) => onPatch({ stav })} />
 
+      <div className="pl-detail-side">
       <Section title="Vydání" hint={youtube ? undefined : 'Hotový střih nahraj sem, Beo ho v daný čas vydá na Instagram'}>
         <div className="pl-fields">
           <DateField label="Den vydání" value={card.datum} onChange={(datum) => onPatch({ datum })} />
@@ -435,36 +446,15 @@ function CardDetail({
         </div>
       </Section>
 
-      <section className="pl-section">
-        <header className="pl-section-head is-row">
+      </div>
+
+      <section className="pl-section pl-detail-script">
+        <header className="pl-section-head">
           <h3>Skript a poznámky</h3>
-          <button
-            type="button"
-            className="pl-btn"
-            onClick={() => {
-              if (editing) saveText();
-              setEditing(!editing);
-            }}
-          >
-            {editing ? 'Hotovo' : 'Upravit'}
-          </button>
         </header>
-        {editing ? (
-          <textarea
-            ref={area}
-            className="pl-script-edit"
-            value={text}
-            placeholder="Stavba, skript, poznámky pro střih"
-            onChange={(event) => setText(event.target.value)}
-            onBlur={saveText}
-          />
-        ) : (
-          <div className="pl-script">
-            <Suspense fallback={<div className="pl-script-plain">{card.text}</div>}>
-              <MarkdownBody text={card.text} />
-            </Suspense>
-          </div>
-        )}
+        <Suspense fallback={<div className="pl-script-plain">{card.text}</div>}>
+          <ScriptEditor text={card.text} placeholder="Stavba, skript, poznámky pro střih" onSave={(text) => onPatch({ text })} />
+        </Suspense>
       </section>
 
       <div className="pl-detail-foot">
@@ -848,6 +838,10 @@ export function Planner({
   Panel,
   proposals,
   proposalCount,
+  active = true,
+  cardId,
+  onCard,
+  onCardTitle,
 }: {
   request: Request;
   /** Tahání karet jen tam, kde je myš. Na telefonu by se pralo se scrollem. */
@@ -856,13 +850,21 @@ export function Planner({
   Panel: ComponentType<PanelProps>;
   proposals: ReactNode;
   proposalCount?: number;
+  /** Na pozadí (v neaktivní kartě appky) se nic nenačítá. */
+  active?: boolean;
+  /** Na webu drží otevřenou kartu adresa. Bez toho si ji Planner pamatuje sám. */
+  cardId?: string | null;
+  onCard?: (id: string | null) => void;
+  onCardTitle?: (title: string | null) => void;
 }) {
   const [data, setData] = useState<PlannerResponse | null>(readCached);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>('board');
   const [platform, setPlatform] = useState<string | null>(null);
   const [person, setPerson] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [localId, setLocalId] = useState<string | null>(null);
+  const openId = onCard ? (cardId ?? null) : localId;
+  const setOpenId = onCard ?? setLocalId;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [navod, setNavod] = useState(false);
   const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -908,6 +910,7 @@ export function Planner({
   }, [igIds, request, load]);
 
   useEffect(() => {
+    if (!active) return undefined;
     void load();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void load();
@@ -920,17 +923,18 @@ export function Planner({
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load]);
+  }, [load, active]);
 
   // Dokud něco čeká na vydání, stav se obnovuje častěji.
   const igBezi = Object.values(ig).some((p) => p.stav === 'ceka' || p.stav === 'zpracovava');
   useEffect(() => {
+    if (!active) return undefined;
     void loadIg();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void loadIg();
     }, igBezi ? 30000 : 120000);
     return () => clearInterval(timer);
-  }, [loadIg, igBezi]);
+  }, [loadIg, igBezi, active]);
 
   useEffect(() => {
     if (!notice) return;
@@ -1038,6 +1042,8 @@ export function Planner({
     [data, platform, person],
   );
   const open = data?.karty.find((card) => card.id === openId) || null;
+  const openTitle = open?.nazev ?? null;
+  useEffect(() => onCardTitle?.(openTitle), [openTitle, onCardTitle]);
   const options = data?.options;
 
   const tabs: { key: View; label: string; count?: number }[] = [
@@ -1174,7 +1180,7 @@ export function Planner({
       )}
 
       {open && options ? (
-        <Panel title={platformLabel(open.platforma) || 'Karta'} onClose={() => setOpenId(null)}>
+        <Panel expandable title={platformLabel(open.platforma) || 'Karta'} onClose={() => setOpenId(null)}>
           <CardDetail
             key={open.id}
             card={open}

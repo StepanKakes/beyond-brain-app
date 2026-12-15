@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { usePane } from '../PaneContext';
 import type { MetricValues, Severity } from './api';
 
 /**
@@ -245,7 +246,10 @@ export function usePolled<T>(load: () => Promise<T>, intervalMs = 120_000) {
   const loadRef = useRef(load);
   loadRef.current = load;
 
+  // V kartě appky na pozadí se neptáme, po návratu do ní se načte hned.
+  const { active } = usePane();
   useEffect(() => {
+    if (!active) return undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -274,7 +278,7 @@ export function usePolled<T>(load: () => Promise<T>, intervalMs = 120_000) {
       if (timer) clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [intervalMs]);
+  }, [intervalMs, active]);
 
   return { data, error, loading, reload: () => loadRef.current().then(setData).catch(() => {}) };
 }

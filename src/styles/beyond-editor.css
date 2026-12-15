@@ -116,3 +116,23 @@
   .bb-app { position: fixed; left: 0; right: 0; top: var(--bb-vt, 0px); height: var(--bb-vh, 100dvh); width: auto; }
   .bb-app textarea, .bb-app input, .bb-app select { font-size: 16px !important; }
 }
+
+/* --------------------------------------------------------- vnitřní karty --- */
+.bb-main__body { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+.bb-pane { position: relative; height: 100%; width: 100%; }
+.bb-pane[hidden] { display: none; }
+.bb-wtabs { flex: none; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--bb-line2); background: var(--bb-panel); }
+.bb-main[data-side="closed"] > .bb-wtabs { padding-left: 54px; }
+.bb-main[data-side="closed"]:has(> .bb-wtabs) > .bb-burger { top: 7px; }
+.bb-wtabs__list { display: flex; gap: 3px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.bb-wtabs__list::-webkit-scrollbar { display: none; }
+.bb-wtab { position: relative; flex: 0 1 200px; width: 200px; min-width: 96px; display: flex; align-items: center; border-radius: 9px; color: var(--bb-ink2); transition: background var(--bb-t-fast) ease, color var(--bb-t-fast) ease; }
+.bb-wtab:hover { background: var(--bb-panel2); color: var(--bb-ink); }
+.bb-wtab[data-on="true"] { background: var(--bb-raise); color: var(--bb-ink); box-shadow: 0 0 0 1px var(--bb-line) inset; }
+.bb-wtab__b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 4px 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; }
+.bb-wtab__b svg { flex: none; }
+.bb-wtab__b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-wtab__x { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--bb-ink3); opacity: 0; }
+.bb-wtab:hover .bb-wtab__x, .bb-wtab[data-on="true"] .bb-wtab__x, .bb-wtab__x:focus-visible { opacity: 1; }
+.bb-wtab__x:hover { background: var(--bb-bg2); color: var(--bb-ink); }
+@media (hover: none) { .bb-wtab__x { opacity: 1; } }
