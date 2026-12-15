@@ -128,6 +128,7 @@ export type BoardClient = {
   openTheirs: number;
   openFlags: number;
   lastCallIso: string | null;
+  stavKlienta?: { key: 'pozornost' | 'pracuje' | 'skvely'; duvod: string; dalsi: string | null; vaha: number } | null;
   nextCall: Call | null;
   score: number;
   worst: Severity | null;

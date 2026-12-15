@@ -1499,7 +1499,7 @@ const scaffoldClients = {
       const result = await runAgent(
         [
           `Klientovi \`${m.client.slug}\` chybí: ${m.missing.join(', ')}.`,
-          'Založ je podle vzoru klienta, který je má (`jakub-bolek` nebo `tobias-beranek`).',
+          'Založ je podle vzoru klienta, který je má (`honza-spilka` nebo `marek-trnka`).',
           '',
           '`mereni.md`: hlavička s páteří metrik. Páteř odvoď z toho, co ten klient',
           `reálně řeší (přečti \`clients/aktivni/${m.client.slug}/profil.md\`),`,

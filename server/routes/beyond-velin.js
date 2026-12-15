@@ -12,6 +12,7 @@ import { getBrainIndex, invalidateBrainIndex, daysSince } from '../services/brai
 import { inbox, signalsForClient } from '../services/brain-signals.js';
 import { getCalls, isConfigured as callsConfigured, invalidateCallsCache } from '../services/beyond-calls.js';
 import { getKpi } from '../services/beyond-kpi.js';
+import { lastCall, lastMessage, stavKlienta } from '../services/beyond-stav-klienta.js';
 import { calendarStatus, invalidateCalendars, testIcsUrl } from '../services/beyond-kalendar.js';
 import { beginAuthorization, disconnectGoogle, googleStatus, invalidateGoogle } from '../services/beyond-google.js';
 import { usageReport, subscriptionLimits, brainShare } from '../services/beyond-usage.js';
@@ -19,7 +20,7 @@ import { getPeople, personForUser } from '../services/beyond-people.js';
 import { STAGES, stageFor, setStage } from '../services/beyond-pipeline.js';
 import { mcpOauthDb, pushSubscriptionsDb, userDb, widgetKeysDb } from '../modules/database/index.js';
 import { BRIEF_ROUTINE, ROUTINE_TEMPLATES, briefDetail, listRoutines, reportRoutineZone, routineDetail, routineView, skipMissedSlot } from '../services/beyond-rutiny.js';
-import { listRuns, setJobEnabled } from '../services/beyond-runs.js';
+import { getJobState, lastOkSummary, listRuns, setJobEnabled } from '../services/beyond-runs.js';
 import { describeJobs, runJob, schedulerStatus, setPaused } from '../services/beyond-scheduler.js';
 import { enqueueInternal, listEvents, listRoutes } from '../services/beyond-events.js';
 import * as mozek from '../services/beyond-mozek.js';
@@ -64,8 +65,14 @@ async function load({ force = false } = {}) {
   return { index, people, calls };
 }
 
+/** When the WhatsApp pull is failing: the day it last worked. Null when it runs. */
+function whatsappStoji() {
+  if (getJobState('wa-raw').lastStatus !== 'error') return null;
+  return lastOkSummary('wa-raw')?.at || 'nikdy';
+}
+
 /** Strip a client down to what a board card renders. */
-function clientCard(client, row, calls) {
+function clientCard(client, row, calls, waOdKdy = null) {
   const next = calls.calls.find((c) => c.clientSlug === client.slug) || null;
   const latest = client.measurements[0] || null;
   return {
@@ -88,7 +95,12 @@ function clientCard(client, row, calls) {
     openFlags: client.flags.filter((f) => f.open).length,
     lastInboundIso: client.whatsappRaw?.lastInboundIso || null,
     waBroken: Boolean(client.whatsappRaw?.syncedButEmpty),
-    lastCallIso: client.calls[0]?.dateIso || null,
+    lastCallIso: lastCall(client),
+    lastMessageIso: lastMessage(client),
+    /** The chat is connected, so a date in it can be trusted as the last one. */
+    waNapojeny: Boolean(client.whatsappRaw) && !client.whatsappRaw.syncedButEmpty,
+    beforeStart: !client.kickoffIso && !client.calls.length,
+    stavKlienta: stavKlienta(client, { nextCall: next, chatKnown: !waOdKdy }),
     nextCall: next,
     score: row.score,
     worst: row.worst,
@@ -157,9 +169,11 @@ router.get('/board', async (req, res) => {
   try {
     const { index, calls } = await load();
     const { rows } = inbox(index.clients, { upcomingCalls: calls.calls });
+    const waOdKdy = whatsappStoji();
     res.json({
       builtAt: index.builtAt,
-      clients: rows.map((row) => clientCard(row.client, row, calls)),
+      waOdKdy,
+      clients: rows.map((row) => clientCard(row.client, row, calls, waOdKdy)),
     });
   } catch (err) {
     console.error('[velin] /board failed', err);
@@ -655,7 +669,7 @@ router.get('/tabule', async (req, res) => {
       tasks: composeTasks(index, todayFor(req)),
       stages: STAGES,
       clients: rows.map((row) => {
-        const card = clientCard(row.client, row, calls);
+        const card = clientCard(row.client, row, calls, whatsappStoji());
         return { ...card, ...stageFor(card) };
       }),
     });

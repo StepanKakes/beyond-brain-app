@@ -24,7 +24,7 @@ function clientLine(client: BoardClient): string {
     : client.lastCallIso
       ? `poslední hovor ${ago(client.lastCallIso)}`
       : null;
-  return [week, call].filter(Boolean).join(' · ');
+  return [week, client.stavKlienta?.duvod || call].filter(Boolean).join(' · ');
 }
 
 function ClientRow({ client }: { client: BoardClient }) {
@@ -59,15 +59,18 @@ export function ClientsScreen() {
   const groups = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('cs');
     const list = (data?.clients || []).filter((c) => !needle || c.name.toLocaleLowerCase('cs').includes(needle));
-    const active = list.filter((c) => c.isActive).sort((a, b) => b.score - a.score);
+    const vaha = (c: BoardClient) => c.stavKlienta?.vaha ?? 0;
+    const active = list.filter((c) => c.isActive).sort((a, b) => vaha(b) - vaha(a) || a.name.localeCompare(b.name, 'cs'));
+    const inState = (key: string) => active.filter((c) => (c.stavKlienta?.key ?? 'pracuje') === key);
     return {
-      attention: active.filter((c) => c.worst),
-      fine: active.filter((c) => !c.worst).sort((a, b) => a.name.localeCompare(b.name, 'cs')),
+      attention: inState('pozornost'),
+      working: inState('pracuje'),
+      great: inState('skvely'),
       done: list.filter((c) => !c.isActive).sort((a, b) => a.name.localeCompare(b.name, 'cs')),
     };
   }, [data, query]);
 
-  const nothing = data && !groups.attention.length && !groups.fine.length && !groups.done.length;
+  const nothing = data && !groups.attention.length && !groups.working.length && !groups.great.length && !groups.done.length;
 
   return (
     <TabScreen title="Klienti">
@@ -78,22 +81,29 @@ export function ClientsScreen() {
       {!data && error ? <Empty title="Klienti se nenačetli">{error}</Empty> : null}
       {nothing ? <Empty title="Nikdo nenalezen">{query ? 'Zkus jiné jméno' : 'Zatím tu nejsou žádní klienti'}</Empty> : null}
       {groups.attention.length ? (
-        <Section title="Potřebují pozornost">
+        <Section title="Pozornost">
           {groups.attention.map((client) => (
             <ClientRow key={client.slug} client={client} />
           ))}
         </Section>
       ) : null}
-      {groups.fine.length ? (
-        <Section title="V pořádku">
-          {groups.fine.map((client) => (
+      {groups.working.length ? (
+        <Section title="Pracují">
+          {groups.working.map((client) => (
+            <ClientRow key={client.slug} client={client} />
+          ))}
+        </Section>
+      ) : null}
+      {groups.great.length ? (
+        <Section title="Skvělí">
+          {groups.great.map((client) => (
             <ClientRow key={client.slug} client={client} />
           ))}
         </Section>
       ) : null}
       {groups.done.length ? (
         <button type="button" className="m-disclosure" onClick={() => setShowDone((v) => !v)}>
-          {showDone ? 'Skrýt ukončené' : `Ukončené (${groups.done.length})`}
+          {showDone ? 'Skrýt vypnuté' : `Vypnutí (${groups.done.length})`}
         </button>
       ) : null}
       {showDone && groups.done.length ? (

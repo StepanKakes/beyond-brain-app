@@ -317,6 +317,8 @@ function debtorOf(heading) {
   const h = heading.toLowerCase();
   if (/splněn|hotov/.test(h)) return null;       // done, not owed
   if (/signál/.test(h)) return null;             // notes, not promises
+  if (/na naší straně/.test(h)) return 'us';
+  if (/na straně klienta/.test(h)) return 'them';
 
   const arrow = heading.match(/\(([^)]*?)(?:→|->)([^)]*)\)/);
   if (arrow) {
@@ -349,7 +351,22 @@ function parseActionItems(text) {
   const synced = text.match(/Last synced:\s*(\S+)/i);
   if (synced) out.syncedAt = synced[1];
 
-  for (const sec of sections(text)) {
+  // "## Z callu 14.11." holding "### Dlužíme my" and "### Dluží Marek": the
+  // inner heading says who owes it, the outer one is only where it came from.
+  const parts = sections(text).flatMap((sec) => {
+    if (/splněn|hotov|signál/i.test(sec.heading)) return [sec];
+    const [own, ...inner] = sec.body.split(/^###\s+/m);
+    return [
+      { heading: sec.heading, body: own },
+      ...inner.map((chunk) => {
+        const [heading, ...lines] = chunk.split('\n');
+        const known = debtorOf(heading) || /splněn|hotov|signál/i.test(heading);
+        return { heading: known ? heading.trim() : sec.heading, body: lines.join('\n') };
+      }),
+    ];
+  });
+
+  for (const sec of parts) {
     const items = sec.body
       .split('\n')
       .map((l) => l.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.+)$/))
@@ -575,7 +592,11 @@ async function readClient(activeDir, slug) {
   // The stated program week goes stale between syncs (one profile still says
   // W09 while the client is in week 17), so derive it from the start date and
   // keep the written one alongside for comparison.
-  const elapsed = daysSince(profile.startIso);
+  // Weeks count from the kick-off call, not from the payment that starts the
+  // program in Notion (Tim, 21. 11. 2026).
+  const calls = parseDatedBlocks(callyText, 'call');
+  const kickoffIso = calls.find((c) => /startovní|kick-?off/i.test(c.title || ''))?.dateIso || null;
+  const elapsed = daysSince(kickoffIso || profile.startIso);
   const programWeek = elapsed == null ? null : Math.floor(elapsed / 7) + 1;
   const daysToEnd = profile.endIso ? -daysSince(profile.endIso) : null;
   // Prefer the real span between the two dates; "3 měsíce" is a label, and
@@ -590,7 +611,6 @@ async function readClient(activeDir, slug) {
   const mereni = parseMereni(mereniText);
   const promises = parseActionItems(actionText);
   const flags = parseFlags(flagsText);
-  const calls = parseDatedBlocks(callyText, 'call');
   const whatsapp = parseDatedBlocks(waText, 'whatsapp');
 
   return {
@@ -605,6 +625,7 @@ async function readClient(activeDir, slug) {
      * noise that teaches people to ignore the screen.
      */
     isActive: !profile.stav || /^aktivní/i.test(profile.stav),
+    kickoffIso,
     programWeek,
     totalWeeks,
     daysElapsed: elapsed,

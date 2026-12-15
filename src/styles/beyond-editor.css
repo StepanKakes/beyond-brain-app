@@ -147,3 +147,15 @@
 .bb-row__chev { transform: rotate(-90deg); transition: transform var(--bb-t-fast) ease; }
 .bb-row[aria-expanded="true"] .bb-row__chev { transform: none; }
 .bb-more { display: flex; flex-direction: column; gap: 1px; padding-left: 12px; }
+
+/* ------------------------------------------------------------------ klienti --- */
+.bb-kl td { padding-top: 13px; padding-bottom: 13px; white-space: nowrap; }
+.bb-kl td:last-child { white-space: normal; min-width: 220px; }
+.bb-kl td.who { font-size: 14px; }
+.bb-kl small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--bb-ink3); }
+.bb-kl__stav { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 500; line-height: 1.5; }
+.bb-kl__stav[data-stav="pozornost"] { background: var(--bb-danger-soft); color: var(--bb-danger); }
+.bb-kl__stav[data-stav="pracuje"] { background: color-mix(in srgb, var(--bb-p3) 14%, transparent); color: var(--bb-ink); }
+.bb-kl__stav[data-stav="skvely"] { background: color-mix(in srgb, var(--bb-ok, #2a9d5c) 16%, transparent); color: var(--bb-ok, #2a9d5c); }
+.bb-kl__warn { margin: 0; padding: 10px 14px; border-radius: var(--bb-rs); background: var(--bb-warn-soft); color: var(--bb-warn); font-size: 13px; line-height: 1.4; }
+.bb-kl__done { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

@@ -102,7 +102,7 @@ Deploy pouští obojí na runneru, takže rozbitý typecheck nenasadí, ale nepr
 
 ```
 /                    Velín: co dnes hoří
-/klienti             mřížka klientů podle naléhavosti
+/klienti             tabulka klientů podle stavu spolupráce
 /klient/<slug>       detail: časová osa, sliby, měření, vlajky
 /hovory              naplánované hovory z Cal.com
 /kpi                 KPI Q4: skutečnost proti cíli týdne, trend 12 týdnů
@@ -193,6 +193,16 @@ Tři pravidla, která parser drží a bez kterých by dashboard lhal:
 
 Signál, který platí pro většinu portfolia, se zvedne mezi systémové stavy
 a uvede jednou. Bez toho by devět stejných řádků pohřbilo dva skutečné.
+
+**Stav na obrazovce Klienti** počítá `beyond-stav-klienta.js`, sdílí ho web i mobil:
+
+- **Pozornost**: něco klientovi dlužíme, od callu uplynulo víc než 7 dní, nebo je v chatu ticho víc než 5 dní.
+- **Skvělý**: nic z toho neplatí a call byl nejvýš před 2 dny.
+- **Pracuje**: všechno ostatní, míč je u klienta.
+
+Týden programu se počítá od kick-off callu, ne od platby. Dluhy jsou otevřené
+položky z `_action-items.md`. Když poslední běh `wa-raw` skončil chybou nebo
+klient nemá napojený chat, ticho se do stavu nepočítá a tabulka to napíše.
 
 Klient s `Stav: Doběhl` negeneruje žádné signály a v mřížce sedí zvlášť. Zůstává
 v `clients/aktivni/` (denní pully tam zapisují a historie se hodí), jen vypadne

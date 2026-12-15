@@ -109,6 +109,10 @@ export type BoardClient = {
   lastInboundIso: string | null;
   waBroken: boolean;
   lastCallIso: string | null;
+  lastMessageIso: string | null;
+  waNapojeny: boolean;
+  beforeStart: boolean;
+  stavKlienta: { key: 'pozornost' | 'pracuje' | 'skvely'; duvod: string; dalsi: string | null; vaha: number } | null;
   nextCall: Call | null;
   score: number;
   worst: Severity | null;
@@ -268,7 +272,7 @@ async function get<T>(pathname: string): Promise<T> {
 }
 
 export const fetchVelin = () => get<Velin>('/');
-export const fetchBoard = () => get<{ builtAt: string; clients: BoardClient[] }>('/board');
+export const fetchBoard = () => get<{ builtAt: string; waOdKdy: string | null; clients: BoardClient[] }>('/board');
 export const fetchClient = (slug: string) => get<ClientDetail>(`/client/${encodeURIComponent(slug)}`);
 const clientPath = (slug: string) => `/client/${encodeURIComponent(slug)}`;
 export const decideSignal = (slug: string, type: string, action: 'vyreseno' | 'odlozit' | 'vratit') =>
