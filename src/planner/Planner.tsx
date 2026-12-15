@@ -19,6 +19,7 @@ import {
   IG_PATH,
   NEEDS_DATE,
   PLANNER_PATH,
+  SLOUPCE,
   STAV_TONE,
   casLabel,
   dalsiFaze,
@@ -30,15 +31,18 @@ import {
   monthGrid,
   monthLabel,
   platformLabel,
+  sloupecKarty,
   sortCards,
   stavProFazi,
   todayIso,
-  type Faze,
+  zmenaPlatformy,
+  zmenaProSloupec,
   type IgPost,
   type PlannerCard,
   type PlannerOptions,
   type PlannerResponse,
   type Request,
+  type Sloupec,
 } from './model';
 import './planner.css';
 
@@ -270,7 +274,10 @@ function Stepper({ card, onStav }: { card: PlannerCard; onStav: (stav: string) =
           const state = i < at ? 'is-past' : i === at ? 'is-now' : '';
           return (
             <li key={faze.key} className={`pl-step ${state}${i === at && opravit ? ' is-bad' : ''}`}>
-              <button type="button" aria-current={i === at ? 'step' : undefined} onClick={() => onStav(stavProFazi(faze.key, card))}>
+              <button type="button" aria-current={i === at ? 'step' : undefined} onClick={() => {
+                  // Klik na fázi, kde karta už je, by nápad bez platformy přehodil do Reels.
+                  if (i !== at || opravit) onStav(stavProFazi(faze.key, card));
+                }}>
                 <span className="pl-step-mark">{i < at ? <Icon name="check" size={12} /> : null}</span>
                 <span className="pl-step-label">{i === at && opravit ? 'Opravit' : faze.label}</span>
               </button>
@@ -381,7 +388,7 @@ function CardDetail({
                   role="radio"
                   aria-checked={card.platforma === value}
                   className={card.platforma === value ? 'is-on' : ''}
-                  onClick={() => onPatch({ platforma: value })}
+                  onClick={() => onPatch(zmenaPlatformy(value, card))}
                 >
                   {platformLabel(value)}
                 </button>
@@ -547,26 +554,26 @@ function Board({
   draggable: boolean;
   onOpen: (id: string) => void;
   onAdd: (draft: Draft) => void;
-  onMove: (id: string, faze: Faze) => void;
+  onMove: (id: string, sloupec: Sloupec) => void;
 }) {
-  const [over, setOver] = useState<Faze | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const [vsechnyVydane, setVsechnyVydane] = useState(false);
   return (
     <div className="pl-board">
-      {FAZE.map((faze) => {
-        const all = cards.filter((card) => fazeKarty(card.stav) === faze.key);
-        const sorted = sortCards(all, faze.key === 'vydano' ? 'Vydáno' : faze.key);
+      {SLOUPCE.map((sloupec) => {
+        const all = cards.filter((card) => sloupecKarty(card.stav) === sloupec.key);
+        const sorted = sortCards(all, sloupec.key === 'vydano' ? 'Vydáno' : sloupec.key);
         // Opravit patří nahoru, to je práce, která čeká.
-        if (faze.key === 'review') sorted.sort((a, b) => Number(b.stav === 'Opravit') - Number(a.stav === 'Opravit'));
-        const list = faze.key === 'vydano' && !vsechnyVydane ? sorted.slice(0, VYDANO_NA_BOARDU) : sorted;
+        if (sloupec.key === 'review') sorted.sort((a, b) => Number(b.stav === 'Opravit') - Number(a.stav === 'Opravit'));
+        const list = sloupec.key === 'vydano' && !vsechnyVydane ? sorted.slice(0, VYDANO_NA_BOARDU) : sorted;
         return (
           <section
-            key={faze.key}
-            className={`pl-col${over === faze.key ? ' is-over' : ''}`}
-            aria-label={faze.label}
+            key={sloupec.key}
+            className={`pl-col${over === sloupec.key ? ' is-over' : ''}`}
+            aria-label={sloupec.label}
             onDragOver={(event) => {
               event.preventDefault();
-              setOver(faze.key);
+              setOver(sloupec.key);
             }}
             onDragLeave={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(null);
@@ -575,15 +582,15 @@ function Board({
               event.preventDefault();
               setOver(null);
               const id = event.dataTransfer.getData('text/plain');
-              if (id) onMove(id, faze.key);
+              if (id) onMove(id, sloupec);
             }}
           >
             <header className="pl-col-head">
-              <Dot tone={faze.tone} />
-              <span className="pl-col-name">{faze.label}</span>
+              <Dot tone={sloupec.tone} />
+              <span className="pl-col-name">{sloupec.label}</span>
               <span className="pl-col-count">{all.length}</span>
-              {faze.key === 'napad' ? (
-                <button type="button" className="pl-icon" aria-label="Přidat nápad" onClick={() => onAdd({})}>
+              {sloupec.platforma ? (
+                <button type="button" className="pl-icon" aria-label={`Přidat ${sloupec.label}`} onClick={() => onAdd({ platforma: sloupec.platforma })}>
                   <Icon name="plus" size={16} />
                 </button>
               ) : null}
@@ -600,7 +607,7 @@ function Board({
                 />
               ))}
               {!all.length ? <p className="pl-col-empty">{draggable ? 'Přetáhni sem kartu' : 'Nic tu není'}</p> : null}
-              {faze.key === 'vydano' && sorted.length > VYDANO_NA_BOARDU ? (
+              {sloupec.key === 'vydano' && sorted.length > VYDANO_NA_BOARDU ? (
                 <button type="button" className="pl-textbtn pl-col-more" onClick={() => setVsechnyVydane(!vsechnyVydane)}>
                   {vsechnyVydane ? 'Ukázat jen poslední' : `Ukázat všech ${sorted.length}`}
                 </button>
@@ -748,10 +755,10 @@ function CalendarView({
           })}
         </div>
         <ul className="pl-legend" aria-label="Barvy fází">
-          {FAZE.map((faze) => (
-            <li key={faze.key}>
-              <Dot tone={faze.tone} />
-              {faze.label}
+          {SLOUPCE.map((sloupec) => (
+            <li key={sloupec.key}>
+              <Dot tone={sloupec.tone} />
+              {sloupec.label}
             </li>
           ))}
         </ul>
@@ -796,7 +803,7 @@ function Navod() {
   const radky: { title: string; text: string }[] = [
     {
       title: 'Karta je jedno video',
-      text: 'Projde fázemi Nápady, Natočeno, Střih, Review, Naplánováno a Vydáno. Fázi měníš v kartě nahoře, na počítači i přetažením na boardu. Review, které je potřeba předělat, vrátíš tlačítkem Vrátit k opravě.',
+      text: 'Začíná jako Reels nápad nebo YouTube nápad a projde fázemi Natočeno, Střih, Review, Naplánováno a Vydáno. Fázi měníš v kartě nahoře, na počítači i přetažením na boardu. Review, které je potřeba předělat, vrátíš tlačítkem Vrátit k opravě.',
     },
     {
       title: 'Kalendář je podle dne vydání',
@@ -816,7 +823,7 @@ function Navod() {
     },
     {
       title: 'Návrhy brainu',
-      text: 'Náměty, které brain vytáhl z hovorů. Schválený návrh se stane kartou v Nápadech.',
+      text: 'Náměty, které brain vytáhl z hovorů. Schválený návrh se stane kartou v Reels nápadech.',
     },
     {
       title: 'Notion',
@@ -1157,9 +1164,9 @@ export function Planner({
           draggable={draggable}
           onOpen={setOpenId}
           onAdd={setDraft}
-          onMove={(id, faze) => {
+          onMove={(id, sloupec) => {
             const card = data.karty.find((c) => c.id === id);
-            if (card && fazeKarty(card.stav) !== faze) patch(id, { stav: stavProFazi(faze, card) });
+            if (card && sloupecKarty(card.stav) !== sloupec.key) patch(id, zmenaProSloupec(sloupec, card));
           }}
         />
       ) : (

@@ -196,10 +196,10 @@
 .pl-filter-people { display: inline-flex; gap: 6px; }
 .pl-notion { margin-left: auto; }
 
-/* Board: šest fází vedle sebe */
+/* Board: sedm sloupců vedle sebe, dva z toho nápady */
 .pl-board {
   display: grid;
-  grid-template-columns: repeat(6, minmax(210px, 1fr));
+  grid-template-columns: repeat(7, minmax(188px, 1fr));
   align-items: start;
   gap: 12px;
   overflow-x: auto;
@@ -219,11 +219,12 @@
 .pl-col-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 28px;
-  padding: 0 4px;
+  padding: 0 0 0 4px;
 }
-.pl-col-name { font-size: 14px; font-weight: 600; }
+.pl-col-head .pl-icon { flex: none; margin-right: -6px; }
+.pl-col-name { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pl-col-count {
   margin-right: auto;
   color: var(--bb-ink3);
@@ -874,7 +875,7 @@
 }
 .pl-state strong { color: var(--bb-ink); font-size: 16px; }
 .pl-state p { margin: 0; }
-.pl-skeleton { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.pl-skeleton { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
 .pl-skeleton span { height: 220px; border-radius: 14px; background: var(--bb-bg2); animation: pl-pulse 1.4s ease-in-out infinite; }
 @keyframes pl-pulse { 50% { opacity: 0.55; } }
 

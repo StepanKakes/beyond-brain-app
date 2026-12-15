@@ -161,8 +161,8 @@ export function isUrl(value: string | null): boolean {
 }
 
 /* Fáze pro oko. Data drží stavy z Notionu (dva druhy nápadu, Opravit), ale
-   člověk vidí jednu cestu: nápad, natočeno, střih, review, vydáno. Opravit je
-   review, které se vrátilo, ne další krok. */
+   karta má jednu cestu: nápad, natočeno, střih, review, vydáno. Opravit je
+   review, které se vrátilo, ne další krok. Board nápady dělí, viz SLOUPCE. */
 export type Faze = 'napad' | 'natoceno' | 'strih' | 'review' | 'naplanovano' | 'vydano';
 
 export const FAZE: { key: Faze; label: string; tone: string }[] = [
@@ -199,6 +199,36 @@ export function stavProFazi(faze: Faze, card: Pick<PlannerCard, 'platforma'>): s
     default:
       return 'Vydáno';
   }
+}
+
+/* Sloupce boardu. Nápady jsou dva sloupce jako v Notionu, ostatní fáze po jednom. */
+export type Sloupec = { key: string; faze: Faze; label: string; tone: string; platforma?: 'Reels' | 'Youtube' };
+
+export const SLOUPCE: Sloupec[] = FAZE.flatMap((faze): Sloupec[] =>
+  faze.key === 'napad'
+    ? [
+        { key: 'napad-reels', faze: 'napad', label: 'Reels nápad', tone: STAV_TONE['Reels nápad'], platforma: 'Reels' },
+        { key: 'napad-youtube', faze: 'napad', label: 'YouTube nápad', tone: STAV_TONE['YouTube nápad'], platforma: 'Youtube' },
+      ]
+    : [{ key: faze.key, faze: faze.key, label: faze.label, tone: faze.tone }],
+);
+
+export function sloupecKarty(stav: string): string {
+  const faze = fazeKarty(stav);
+  if (faze !== 'napad') return faze;
+  return stav === 'YouTube nápad' ? 'napad-youtube' : 'napad-reels';
+}
+
+/** Co se na kartě změní, když ji někdo přetáhne do sloupce. Sloupec nápadu určuje i platformu. */
+export function zmenaProSloupec(sloupec: Sloupec, card: Pick<PlannerCard, 'platforma'>): Partial<PlannerCard> {
+  if (!sloupec.platforma) return { stav: stavProFazi(sloupec.faze, card) };
+  return { stav: stavProFazi('napad', sloupec as { platforma: string }), platforma: sloupec.platforma };
+}
+
+/** Nápad s jinou platformou patří do druhého sloupce, rozpracované kartě stav zůstává. */
+export function zmenaPlatformy(platforma: string, card: Pick<PlannerCard, 'stav'>): Partial<PlannerCard> {
+  if (fazeKarty(card.stav) !== 'napad') return { platforma };
+  return { platforma, stav: stavProFazi('napad', { platforma }) };
 }
 
 export function dalsiFaze(faze: Faze): Faze | null {
