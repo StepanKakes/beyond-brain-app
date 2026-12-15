@@ -616,7 +616,9 @@ stejnou licencí.
 
 ## Google kalendář
 
-Appka čte z Googlu jen společný Beyond kalendář, osobní kalendáře neřeší. Na
+Appka čte z Googlu společný Beyond kalendář a k němu Timův vlastní kalendář Tim
+Creator (`ownCalendarBookings`, přes připojený Google účet, jen ke čtení). Z něj
+bere jen hovory s klientem z brainu, nic soukromého server neopustí. Na
 Velíně (Hovory dnes → Napojit kalendář) se vloží jeho tajná adresa ve formátu
 iCal; uloží se jako `BEYOND_ICS_BEYOND` v nastavení appky, adresu vidí vlastník
 kalendáře. `server/services/beyond-kalendar.js` feed každých pět minut stáhne,

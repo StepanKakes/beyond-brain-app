@@ -37,6 +37,8 @@ const FETCH_TIMEOUT_MS = 15_000;
 const pending = new Map(); // state → expiry
 let token = { value: null, until: 0 };
 let sharedId = null;
+let own = { at: 0, key: '', events: [] };
+const OWN_TTL_MS = 5 * 60 * 1000;
 
 const clientId = () => (process.env.BEYOND_GOOGLE_CLIENT_ID || '').trim();
 const clientSecret = () => (process.env.BEYOND_GOOGLE_CLIENT_SECRET || '').trim();
@@ -58,6 +60,7 @@ function person(key) {
 export function invalidateGoogle() {
   token = { value: null, until: 0 };
   sharedId = null;
+  own = { at: 0, key: '', events: [] };
 }
 
 export function googleStatus() {
@@ -351,6 +354,51 @@ export async function listMeetings({ od, do: until }) {
     query: { timeMin: instant(od, 'od'), timeMax: instant(until, 'do'), singleEvents: true, orderBy: 'startTime', maxResults: 100 },
   });
   return (res.items || []).map(shapeEvent);
+}
+
+/**
+ * Timed events from Tim's own calendar ("Tim Creator", the primary one of the
+ * connected account), shaped like Cal.com bookings. Read only. The caller keeps
+ * just those with a client, the rest is private and must not leave the server.
+ */
+export async function ownCalendarBookings({ from, to, force = false }) {
+  if (!refreshToken()) return [];
+  const key = `${Math.floor(from / 3_600_000)}:${Math.round((to - from) / 86_400_000)}`;
+  if (!force && own.key === key && Date.now() - own.at < OWN_TTL_MS) return own.events;
+  const events = [];
+  let pageToken;
+  do {
+    const res = await api(`${CALENDAR_API}/calendars/primary/events`, {
+      query: { timeMin: new Date(from).toISOString(), timeMax: new Date(to).toISOString(), singleEvents: true, orderBy: 'startTime', maxResults: 250, pageToken },
+    });
+    events.push(...(res.items || []));
+    pageToken = res.nextPageToken;
+  } while (pageToken);
+  const tim = person('tim');
+  const bookings = events
+    .filter((ev) => ev.status !== 'cancelled' && ev.start?.dateTime && ev.end?.dateTime)
+    .filter((ev) => !(ev.attendees || []).some((a) => a.self && a.responseStatus === 'declined'))
+    .map((ev) => ({
+      id: `tim:${ev.id}`,
+      uid: `tim:${ev.id}`,
+      title: ev.summary || 'Hovor',
+      start: new Date(ev.start.dateTime).toISOString(),
+      end: new Date(ev.end.dateTime).toISOString(),
+      duration: Math.round((Date.parse(ev.end.dateTime) - Date.parse(ev.start.dateTime)) / 60_000),
+      status: 'accepted',
+      meetingUrl: ev.hangoutLink || null,
+      location: ev.location || null,
+      eventType: null,
+      hosts: [{ email: tim.calcomEmail, name: tim.displayName, username: null }],
+      attendees: (ev.attendees || [])
+        .filter((a) => !a.self && !a.resource && a.responseStatus !== 'declined' && !/@group\.calendar\.google\.com$/i.test(a.email || ''))
+        .map((a) => ({ name: a.displayName || a.email, email: a.email })),
+      source: 'google',
+      icalUid: ev.iCalUID || null,
+      block: false,
+    }));
+  own = { at: Date.now(), key, events: bookings };
+  return bookings;
 }
 
 export async function createMeeting({ nazev, zacatek, konec, mentor, ucastnici = [], popis, poslatPozvanky = false, presKolizi = false }) {

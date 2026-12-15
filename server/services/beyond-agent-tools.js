@@ -29,7 +29,8 @@ import * as planner from './beyond-planner.js';
 import { getPeople } from './beyond-people.js';
 import { createProposal, listProposals, rejectProposal } from './beyond-proposals.js';
 import { getBrainIndex } from './brain-index.js';
-import { availability, cancelMeeting, createMeeting, listMeetings, updateMeeting } from './beyond-google.js';
+import { availability, cancelMeeting, createMeeting, listMeetings, ownCalendarBookings, updateMeeting } from './beyond-google.js';
+import { matchClient } from './beyond-calls.js';
 
 function text(payload) {
   return { content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2) }] };
@@ -483,7 +484,7 @@ export function buildBeyondToolsServer(ctx = {}) {
   const calendar = tool(
     'kalendar',
     [
-      'Plánování schůzek v Google kalendáři Beyond kalendář, přes Timův Workspace účet, takže Meet vzniká pod placenou licencí. Jiné kalendáře se nečtou.',
+      'Plánování schůzek v Google kalendáři Beyond kalendář, přes Timův Workspace účet, takže Meet vzniká pod placenou licencí. Seznam navíc ukáže hovory s klienty z Timova kalendáře Tim Creator (pole kalendar), ty jsou jen ke čtení.',
       'Schůzka se přiřazuje mentorem: tim je tim@creationwithtim.com, stepan je stepan.kakes1@gmail.com, přidá se jako účastník. Kolize platí jen pro stejného mentora; nepřiřazená schůzka blokuje oba.',
       'Akce: volno (od, do, mentor), seznam (od, do), vytvor (nazev, zacatek, konec, mentor, ucastnici), uprav (id a co se mění, mentor přeřadí), zrus (id).',
       'Časy vždy s pásmem, např. 2026-11-10T09:00:00+01:00. Před použitím si přečti system/kalendare.md.',
@@ -508,7 +509,16 @@ export function buildBeyondToolsServer(ctx = {}) {
     async (args) => {
       try {
         if (args.action === 'volno') return text(await availability({ kdo: args.mentor || 'oba', od: args.od, do: args.do }));
-        if (args.action === 'seznam') return text(await listMeetings({ od: args.od, do: args.do }));
+        if (args.action === 'seznam') {
+          const shared = await listMeetings({ od: args.od, do: args.do });
+          const { clients } = await getBrainIndex();
+          const own = (await ownCalendarBookings({ from: Date.parse(args.od), to: Date.parse(args.do), force: true }))
+            .filter((b) => matchClient(b, clients))
+            .filter((b) => !shared.some((s) => Math.abs(Date.parse(s.zacatek) - Date.parse(b.start)) < 10 * 60 * 1000
+              && b.attendees.some((a) => s.ucastnici.some((u) => u.email === a.email))))
+            .map((b) => ({ kalendar: 'Tim Creator', nazev: b.title, zacatek: b.start, konec: b.end, meet: b.meetingUrl, ucastnici: b.attendees.map((a) => ({ email: a.email })) }));
+          return text([...shared, ...own]);
+        }
         // Nobody is in the room for a scheduled run to have approved anything.
         if (ctx.source === 'job') return fail('naplánovaný běh schůzky nezakládá ani nemění, navrhni to člověku');
         const common = { poslatPozvanky: args.poslat_pozvanky === true, presKolizi: args.pres_kolizi === true };

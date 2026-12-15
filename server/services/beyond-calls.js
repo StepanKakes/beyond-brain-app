@@ -12,6 +12,7 @@
  */
 
 import { SHARED_CALENDAR, anyCalendar, calendarBookings } from './beyond-kalendar.js';
+import { ownCalendarBookings } from './beyond-google.js';
 
 const API_BASE = 'https://api.cal.com/v2';
 /** Cal.com dates the API surface; this is the version these shapes come from. */
@@ -76,7 +77,7 @@ function normalise(s) {
  * fallback needs both parts of the name to match so that "Jakub" alone never
  * picks one of the two Jakubs at random.
  */
-function matchClient(booking, clients) {
+export function matchClient(booking, clients) {
   const attendees = Array.isArray(booking.attendees) ? booking.attendees : [];
   const emails = attendees.map((a) => normalise(a.email)).filter(Boolean);
 
@@ -182,7 +183,7 @@ export async function getCalls({ clients = [], people = [], days = 14, force = f
 
   calcom = calcom.filter((b) => !(Date.parse(b.start) > to));
 
-  // Only the shared calendar: everything we plan lives there, and the invited
+  // The shared calendar: everything we plan lives there, and the invited
   // e-mail says who runs it. The module caches the feed itself.
   const google = [];
   const ownEmails = people.map((p) => p.calcomEmail).filter(Boolean);
@@ -201,6 +202,21 @@ export async function getCalls({ clients = [], people = [], days = 14, force = f
     if (eventKey) seenEvents.add(eventKey);
     const twin = calcom.some((b) => Math.abs(Date.parse(b.start) - gs) < 10 * 60 * 1000 && sameParty(b, g));
     if (!twin) bookings.push(g);
+  }
+
+  // Tim's own calendar, for a client call that never got into the shared one.
+  // Everything without a client in it is his business and is dropped here.
+  try {
+    for (const b of await ownCalendarBookings({ from, to, force })) {
+      if (!matchClient(b, clients)) continue;
+      const start = Date.parse(b.start);
+      if (b.icalUid && seenEvents.has(`${b.icalUid}:${start}`)) continue;
+      const twin = bookings.some((x) => Math.abs(Date.parse(x.start) - start) < 10 * 60 * 1000
+        && (sameParty(x, b) || matchClient(x, clients) === matchClient(b, clients)));
+      if (!twin) bookings.push(b);
+    }
+  } catch (err) {
+    calendarErrors.tim = err?.message || 'kalendář Tim Creator nedostupný';
   }
   return rehydrate(bookings, clients, people, errors.length ? errors.join('; ') : null, calendarErrors);
 }
