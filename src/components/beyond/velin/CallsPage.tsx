@@ -16,6 +16,20 @@ import { Empty, LiveCall, SectionHead, formatTime, usePolled } from './bits';
 
 const DAY_FMT: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
 
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('cs-CZ', DAY_FMT);
+
+/** "za 25 min", "za 3 h 10 min" for a call later today. */
+function startsIn(call: Call): string {
+  const mins = Math.round((Date.parse(call.startIso) - Date.now()) / 60_000);
+  if (!Number.isFinite(mins) || mins <= 0) return '';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `za ${[h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ')}`;
+}
+
 export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: string) => void }) {
   const load = useCallback(() => fetchCalls(21), []);
   const { data, error, loading } = usePolled<CallsData>(load, 90_000);
@@ -66,6 +80,11 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
   }
 
   const total = data.days.reduce((n, d) => n + d.calls.length, 0);
+  const now = new Date();
+  const today = dayKey(now);
+  const tomorrow = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const todays = filtered.find((d) => d.day === today)?.calls ?? [];
+  const otherDays = filtered.filter((d) => d.day !== today);
 
   return (
     <div className="bb-vel">
@@ -91,15 +110,27 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
           <LiveCall key={c.uid} call={c} />
         ))}
 
+        <section className={`bb-today${todays.some((c) => !c.block) ? ' has-calls' : ''}`}>
+          <div className="bb-today__head">
+            <h2>Dnes</h2>
+            <span>{dayName(today)}</span>
+          </div>
+          {todays.length === 0 ? (
+            <p className="bb-today__none">Dnes žádný hovor</p>
+          ) : (
+            todays.map((c) => <TodayRow key={c.uid} call={c} onOpenClient={onOpenClient} />)
+          )}
+        </section>
+
         {filtered.length === 0 ? (
           <Empty>
             {who === 'all' ? 'Žádné naplánované hovory.' : 'Na tuhle osobu nic naplánovaného není.'}
           </Empty>
         ) : (
-          filtered.map((day) => (
+          otherDays.map((day) => (
             <section key={day.day}>
               <SectionHead
-                title={new Date(`${day.day}T12:00:00`).toLocaleDateString('cs-CZ', DAY_FMT)}
+                title={day.day === tomorrow ? `Zítra, ${dayName(day.day)}` : dayName(day.day)}
                 count={day.calls.length}
               />
               <div className="bb-band">
@@ -111,6 +142,37 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
           ))
         )}
       </div>
+    </div>
+  );
+}
+
+/** Today's call: the one thing on this page to prepare for. Finished ones step back. */
+function TodayRow({ call, onOpenClient }: { call: Call; onOpenClient: (slug: string) => void }) {
+  const over = Date.parse(call.endIso) <= Date.now();
+  const when = over ? 'proběhlo' : call.live ? 'právě běží' : startsIn(call);
+  const slug = call.clientSlug;
+  const name = call.clientName || call.title;
+  return (
+    <div className={`bb-today__row${over ? ' is-over' : ''}${call.block ? ' is-block' : ''}`}>
+      <span className="bb-today__time">{formatTime(call.startIso)}</span>
+      <div className="bb-today__main">
+        {slug ? (
+          <button type="button" className="bb-today__name" onClick={() => onOpenClient(slug)}>
+            {name}
+          </button>
+        ) : (
+          <span className="bb-today__name">{name}</span>
+        )}
+        <span className="bb-today__meta">
+          {[call.host?.name, call.durationMin ? `${call.durationMin} min` : null].filter(Boolean).join(' · ')}
+        </span>
+      </div>
+      {when && <span className="bb-today__when">{when}</span>}
+      {!over && !call.block && call.meetingUrl && (
+        <a className="bb-today__join" href={call.meetingUrl} target="_blank" rel="noopener noreferrer">
+          Připojit
+        </a>
+      )}
     </div>
   );
 }

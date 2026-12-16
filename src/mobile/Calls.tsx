@@ -29,8 +29,9 @@ function CallRow({ call, showHost }: { call: Call; showHost: boolean }) {
     if (call.clientSlug) navigate(`/m/klient/${encodeURIComponent(call.clientSlug)}`);
     else if (call.meetingUrl) window.open(call.meetingUrl, '_blank', 'noreferrer');
   };
+  const over = Date.parse(call.endIso) <= Date.now();
   return (
-    <div className={`m-row m-call${call.block ? ' is-block' : ''}`}>
+    <div className={`m-row m-call${call.block ? ' is-block' : ''}${over ? ' is-over' : ''}`}>
       <button type="button" className="m-call-main" onClick={open}>
         <span className="m-call-time">
           <span className={call.live ? 'is-live' : undefined}>{call.live ? 'Teď' : timeOf(call.startIso)}</span>
@@ -87,7 +88,7 @@ export function CallsScreen() {
       {data?.error ? <p className="m-hint">{data.error}</p> : null}
       {data && !days.length ? <Empty title="Žádné hovory">Na příští tři týdny nic v kalendáři</Empty> : null}
       {days.map((day) => (
-        <Section key={day.day} title={dayLabel(day.day)}>
+        <Section key={day.day} title={dayLabel(day.day)} tone={dayLabel(day.day) === 'Dnes' ? 'today' : undefined}>
           {day.calls.map((call) => (
             <CallRow key={call.uid || call.id} call={call} showHost={scope === 'vsechny'} />
           ))}

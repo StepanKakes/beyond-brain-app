@@ -1730,6 +1730,30 @@ textarea.m-detail-title {
   opacity: 0.55;
 }
 
+.m-call.is-over {
+  opacity: 0.5;
+}
+
+/* Dnešní hovory: jediný zelený blok na obrazovce. */
+.m-section.is-today h2 {
+  font-size: 20px;
+  color: var(--bb-work);
+}
+
+.m-section.is-today .m-group {
+  background: var(--bb-work-soft);
+  box-shadow: inset 0 0 0 1.5px var(--bb-work);
+}
+
+.m-section.is-today .m-call-time {
+  color: var(--bb-work);
+  font-weight: 700;
+}
+
+.m-section.is-today .m-row-title {
+  font-weight: 600;
+}
+
 .m-call-main {
   flex: 1;
   min-width: 0;

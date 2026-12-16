@@ -97,11 +97,11 @@ export function Section({
   children,
 }: {
   title?: string;
-  tone?: 'danger';
+  tone?: 'danger' | 'today';
   children: ReactNode;
 }) {
   return (
-    <section className="m-section">
+    <section className={tone === 'today' ? 'm-section is-today' : 'm-section'}>
       {title ? <h2 className={tone === 'danger' ? 'is-danger' : undefined}>{title}</h2> : null}
       <div className="m-group">{children}</div>
     </section>
