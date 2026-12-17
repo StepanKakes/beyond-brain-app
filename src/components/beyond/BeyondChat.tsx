@@ -55,8 +55,10 @@ import SessionsMenu from './chat/SessionsMenu';
 import {
   MAX_IMAGE_BYTES, MAX_PDF_BYTES,
   MAX_TEXT_BYTES,
+  MAX_ZIP_BYTES,
   TEXT_LIKE_EXT,
   TEXT_LIKE_MIME,
+  isZipFile,
 } from './chat/attachments';
 import { notifySessionsChanged, shortTitle } from './chat/format';
 import {
@@ -487,32 +489,38 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   const ingestFile = useCallback(async (file: File) => {
     const isImage = file.type.startsWith('image/');
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    const isText = !isImage && !isPdf && (TEXT_LIKE_MIME.test(file.type) || TEXT_LIKE_EXT.test(file.name));
-    if (!isImage && !isPdf && !isText) {
-      console.warn(`[Beyond] Unsupported attachment type: ${file.name} (${file.type})`);
+    const isZip = isZipFile(file);
+    const isText = !isImage && !isPdf && !isZip && (TEXT_LIKE_MIME.test(file.type) || TEXT_LIKE_EXT.test(file.name));
+    if (!isImage && !isPdf && !isZip && !isText) {
+      toast('Tenhle typ souboru chat neumí', file.name);
+      return;
+    }
+    if (isZip && file.size > MAX_ZIP_BYTES) {
+      toast('Zip je moc velký, limit je 20 MB', file.name);
       return;
     }
     if (isPdf && file.size > MAX_PDF_BYTES) {
-      console.warn(`[Beyond] PDF too large: ${file.name}`);
+      toast('PDF je moc velké, limit je 20 MB', file.name);
       return;
     }
     if (isImage && file.size > MAX_IMAGE_BYTES) {
-      console.warn(`[Beyond] Image too large: ${file.name}`);
+      toast('Obrázek je moc velký, limit je 6 MB', file.name);
       return;
     }
     if (isText && file.size > MAX_TEXT_BYTES) {
-      console.warn(`[Beyond] Text file too large: ${file.name}`);
+      toast('Textový soubor je moc velký, limit je 256 kB', file.name);
       return;
     }
     const id = uid();
-    if (isPdf) {
+    if (isPdf || isZip) {
+      const mimeType = isZip ? 'application/zip' : 'application/pdf';
       const reader = new FileReader();
       reader.onload = () => {
-        const data = String(reader.result || '').replace(/^data:[^;]*;/, 'data:application/pdf;');
+        const data = String(reader.result || '').replace(/^data:[^;]*;/, `data:${mimeType};`);
         if (!data.startsWith('data:')) return;
         setAttachments((prev) => [
           ...prev,
-          { id, name: file.name, mimeType: 'application/pdf', size: file.size, kind: 'pdf', data },
+          { id, name: file.name, mimeType, size: file.size, kind: isZip ? 'zip' : 'pdf', data },
         ]);
       };
       reader.readAsDataURL(file);
@@ -1233,7 +1241,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       // the prompt stays readable even after we inline text-file contents.
       const userPreview = trimmed || (attachments.length > 0 ? '📎' : '');
       const attachmentNote = attachments
-        .map((a) => `  · ${a.name} (${a.kind === 'image' ? 'obrázek' : a.kind === 'pdf' ? 'PDF' : 'text'})`)
+        .map((a) => `  · ${a.name} (${a.kind === 'image' ? 'obrázek' : a.kind === 'pdf' ? 'PDF' : a.kind === 'zip' ? 'zip' : 'text'})`)
         .join('\n');
       const userBubble = attachments.length > 0
         ? `${userPreview}\n${attachmentNote}`
@@ -1615,7 +1623,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
             <div className="flex flex-col items-center gap-2 text-beyond-dim">
               <Upload className="h-6 w-6" strokeWidth={1.8} />
               <p className="text-[14px] font-medium">Pusť soubor sem</p>
-              <p className="text-[12px] text-beyond-faint">Obrázky a textové soubory</p>
+              <p className="text-[12px] text-beyond-faint">Obrázky, PDF, zip a textové soubory</p>
             </div>
           </motion.div>
         )}
@@ -1824,7 +1832,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/*,.pdf,.md,.txt,.json,.csv,.yaml,.yml,.log,.html,.css,.js,.ts,.tsx,.jsx,.py,.sh,.toml,.ini,.env,.jsonl"
+          accept="image/*,.pdf,.zip,.md,.txt,.json,.csv,.yaml,.yml,.log,.html,.css,.js,.ts,.tsx,.jsx,.py,.sh,.toml,.ini,.env,.jsonl"
           className="hidden"
           onChange={async (e) => {
             const files = Array.from(e.target.files || []);

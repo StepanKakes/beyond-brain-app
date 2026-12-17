@@ -49,8 +49,8 @@ export type PendingAttachment = {
   name: string;
   mimeType: string;
   size: number;
-  kind: 'image' | 'pdf' | 'text';
-  /** Images: data:image/...;base64,... — text: raw UTF-8 content. */
+  kind: 'image' | 'pdf' | 'zip' | 'text';
+  /** Images, PDFs, zips: data:<mime>;base64,... — text: raw UTF-8 content. */
   data: string;
 };
 

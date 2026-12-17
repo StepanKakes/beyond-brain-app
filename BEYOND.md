@@ -144,7 +144,7 @@ Rozdělené z `BeyondChat.tsx`, který měl 2 900 řádků.
 | `transcript.ts` | payload backendu → `ChatMessage[]`, bez Reactu |
 | `toolDisplay.ts` | jak se volání nástroje jmenuje, ikona, náhled |
 | `prefs.ts` | povolené nástroje, bypass, model (localStorage) |
-| `attachments.ts` | co composer bere jako přílohu a limity |
+| `attachments.ts` | co composer bere jako přílohu a limity; zip (do 20 MB) rozbalí server přes `server/utils/zip-attachment.js` do dočasné složky a agent dostane cesty |
 | `format.ts` | drobné formátování, signál o změně sessions |
 | `MessageBlock.tsx` | jeden řádek transkriptu včetně kroků nástrojů |
 | `AskPanel.tsx` | AskUserQuestion |

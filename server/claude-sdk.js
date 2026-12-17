@@ -34,6 +34,7 @@ import {
 } from './services/beyond-mcp-connectors-store.js';
 import { refreshIfNeeded as refreshBeyondConnectorToken } from './services/beyond-mcp-oauth.js';
 import { resolveSpawnCwd } from './utils/brain-path.js';
+import { safeSegment, unpackZip, zipNote } from './utils/zip-attachment.js';
 import { buildBeyondToolsServer, BEYOND_TOOL_NAMES } from './services/beyond-agent-tools.js';
 import { promptBlock as memoryPromptBlock } from './services/beyond-memory.js';
 import { record as recordHistory, touchSession as touchHistorySession } from './services/beyond-history.js';
@@ -490,7 +491,8 @@ function extractTokenBudget(resultMessage) {
 
 /**
  * Handles image processing for SDK queries
- * Saves base64 images to temporary files and returns modified prompt with file paths
+ * Saves base64 images and PDFs to temporary files, unpacks zips, and returns
+ * modified prompt with file paths
  * @param {string} command - Original user prompt
  * @param {Array} images - Array of image objects with base64 data
  * @param {string} cwd - Working directory for temp file creation
@@ -512,6 +514,9 @@ async function handleImages(command, images, cwd) {
     tempDir = path.join(workingDir, '.tmp', 'images', Date.now().toString());
     await fs.mkdir(tempDir, { recursive: true });
 
+    const singleFiles = [];
+    const zipNotes = [];
+
     // Save each image to a temp file
     for (const [index, image] of images.entries()) {
       // Extract base64 data and mime type
@@ -522,6 +527,21 @@ async function handleImages(command, images, cwd) {
       }
 
       const [, mimeType, base64Data] = matches;
+
+      if (mimeType === 'application/zip') {
+        const name = safeSegment(String(image.name || '')) || 'archiv.zip';
+        const dir = path.join(tempDir, `zip_${index}`);
+        try {
+          const files = await unpackZip(Buffer.from(base64Data, 'base64'), dir);
+          tempImagePaths.push(...files.map((file) => path.join(dir, file)));
+          zipNotes.push(zipNote(name, dir, files));
+        } catch (error) {
+          console.error(`Failed to unpack zip ${name}:`, error);
+          zipNotes.push(`[The attached zip "${name}" could not be opened: ${error.message}. Tell the user.]`);
+        }
+        continue;
+      }
+
       const extension = mimeType.split('/')[1] || 'png';
       const filename = `${mimeType === 'application/pdf' ? 'priloha' : 'image'}_${index}.${extension}`;
       const filepath = path.join(tempDir, filename);
@@ -529,13 +549,16 @@ async function handleImages(command, images, cwd) {
       // Write base64 data to file
       await fs.writeFile(filepath, Buffer.from(base64Data, 'base64'));
       tempImagePaths.push(filepath);
+      singleFiles.push(filepath);
     }
 
     // Include the full image paths in the prompt
     let modifiedCommand = command;
-    if (tempImagePaths.length > 0 && command && command.trim()) {
-      const imageNote = `\n\n[Attached files at the following paths, read them with the Read tool:]\n${tempImagePaths.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
-      modifiedCommand = command + imageNote;
+    if (command && command.trim()) {
+      if (singleFiles.length > 0) {
+        modifiedCommand += `\n\n[Attached files at the following paths, read them with the Read tool:]\n${singleFiles.map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
+      }
+      for (const note of zipNotes) modifiedCommand += `\n\n${note}`;
     }
 
     // Images processed

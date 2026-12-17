@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type C
 import { Button, Glass } from 'glisse';
 
 import BeyondLoader from '../components/beyond/BeyondLoader';
+import { MAX_ZIP_BYTES, isZipFile } from '../components/beyond/chat/attachments';
 import { mergeHistory, rebuildHistory, statusLabel, uid } from '../components/beyond/chat/transcript';
 import { useRevealPhase } from '../components/beyond/chat/useRevealPhase';
 import type { ChatMessage, ToolStep } from '../components/beyond/chat/types';
@@ -41,32 +42,34 @@ const MAX_TEXT_BYTES = 256 * 1024;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const TEXT_FILE = /\.(md|txt|json|ya?ml|csv|tsv|log|html?|css|js|ts|tsx|jsx|py|sh|toml|ini|env|jsonl)$/i;
 
-type Attachment = { id: string; kind: 'image' | 'pdf' | 'text'; name: string; mimeType: string; data: string };
+type Attachment = { id: string; kind: 'image' | 'pdf' | 'zip' | 'text'; name: string; mimeType: string; data: string };
 
 function readAttachment(file: File): Promise<Attachment> {
   return new Promise((resolve, reject) => {
     const image = file.type.startsWith('image/');
     // Soubory z iCloudu někdy přijdou bez typu, proto i podle přípony.
     const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    if (!image && !pdf && !file.type.startsWith('text/') && !TEXT_FILE.test(file.name)) {
+    const zip = isZipFile(file);
+    if (!image && !pdf && !zip && !file.type.startsWith('text/') && !TEXT_FILE.test(file.name)) {
       reject(new Error(`${file.name}: tenhle typ souboru chat neumí`));
       return;
     }
-    if (file.size > (pdf ? MAX_PDF_BYTES : image ? MAX_IMAGE_BYTES : MAX_TEXT_BYTES)) {
+    if (file.size > (zip ? MAX_ZIP_BYTES : pdf ? MAX_PDF_BYTES : image ? MAX_IMAGE_BYTES : MAX_TEXT_BYTES)) {
       reject(new Error(`${file.name}: soubor je moc velký`));
       return;
     }
+    const binaryType = zip ? 'application/zip' : pdf ? 'application/pdf' : null;
     const reader = new FileReader();
     reader.onerror = () => reject(new Error(`${file.name}: nejde přečíst`));
     reader.onload = () =>
       resolve({
         id: uid(),
-        kind: pdf ? 'pdf' : image ? 'image' : 'text',
+        kind: zip ? 'zip' : pdf ? 'pdf' : image ? 'image' : 'text',
         name: file.name || 'Fotka',
-        mimeType: pdf ? 'application/pdf' : file.type,
-        data: pdf ? String(reader.result).replace(/^data:[^;]*;/, 'data:application/pdf;') : String(reader.result),
+        mimeType: binaryType ?? file.type,
+        data: binaryType ? String(reader.result).replace(/^data:[^;]*;/, `data:${binaryType};`) : String(reader.result),
       });
-    if (image || pdf) reader.readAsDataURL(file);
+    if (image || binaryType) reader.readAsDataURL(file);
     else reader.readAsText(file);
   });
 }
