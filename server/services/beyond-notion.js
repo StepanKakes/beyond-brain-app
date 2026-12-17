@@ -9,8 +9,8 @@
  *   1. a row in the client's "Coaching Calls" database, with the write-up as
  *      the page content. n8n may already have created the row from Fathom
  *      (status "🆕 Z Fathomu"); then it is completed rather than duplicated.
- *   2. the week's checklist on the client's dashboard, and only new pieces of
- *      work as rows in their "Úkoly" database (a planner decides which).
+ *   2. the client's tasks from the call as rows in their "Úkoly" database,
+ *      only those the client does not have there yet (a planner decides).
  *
  * Both databases share a schema across clients (see the skill). Nothing here
  * invents property values: selects use the exact option names.
@@ -224,10 +224,11 @@ export function tasksFromWriteup(markdown) {
 const plainText = (rt) => (rt || []).map((r) => r.plain_text || r.text?.content || '').join('').trim();
 
 /**
- * The client's open work as they see it: rows in their Úkoly database and
- * the "Týdenní úkoly" checklist on the dashboard (the callout the newer
- * dashboards have). The planner reads this before adding anything, so a task
- * the client already has is not added a second time.
+ * The client's work as they see it: every row in their Úkoly database, plus
+ * what is still unticked in the old priority checklist on dashboards that have
+ * one (nothing is written there any more, Tim 17.12.2026). The planner reads
+ * this before adding anything, so a task the client already has is not added
+ * a second time.
  */
 export async function readClientTaskState({ tasksDbId, dashboardId }) {
   const rows = [];
@@ -242,7 +243,8 @@ export async function readClientTaskState({ tasksDbId, dashboardId }) {
       for (const p of data.results || []) {
         const pr = p.properties || {};
         const typ = pr['Typ - Hodnota']?.select?.name || null;
-        if (typ && typ !== TASK_TYPE) continue;
+        // Lessons count too: "projít lekci" is a duplicate of the lesson's row.
+        if (typ === 'Roadmapa') continue;
         rows.push({
           id: p.id,
           nazev: plainText(pr['Název']?.title),
@@ -252,7 +254,7 @@ export async function readClientTaskState({ tasksDbId, dashboardId }) {
         });
       }
       cursor = data.has_more ? data.next_cursor : undefined;
-    } while (cursor && rows.length < 200);
+    } while (cursor);
   }
 
   let weekly = null;
@@ -275,36 +277,75 @@ export async function readClientTaskState({ tasksDbId, dashboardId }) {
   return { rows, weekly };
 }
 
+const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
 /**
- * Apply what the planner decided. Tasks from a call go only into the red
- * priority checklist on the client's dashboard, never into the Úkoly
- * database (Tim 2.12.2026: the database is for assigned task bundles, not
- * call to-dos). Ticked items are cleared, unticked ones stay (a mentor may
- * have written them by hand), new ones are appended unless already there.
+ * The programme week the tasks belong to: the one after the call, counted from
+ * the client's first call (Tim 21.11.2026), not from the payment.
+ * Kick-off → W02, a week later → W03.
  */
-export async function applyTaskPlan({ weekly, plan }) {
-  const out = { weekly: 0, created: [], note: null };
-  const items = Array.isArray(plan.tydenni) ? plan.tydenni.map((t) => String(t).trim()).filter(Boolean) : [];
+export function weekAfterCall(firstCallIso, callIso) {
+  const days = Math.round((Date.parse(callIso.slice(0, 10)) - Date.parse(firstCallIso.slice(0, 10))) / 864e5);
+  if (!Number.isFinite(days) || days < 0) return null;
+  return `W${String(Math.floor(days / 7) + 2).padStart(2, '0')}`;
+}
+
+/**
+ * Apply what the planner decided. Tasks from a call go only into the client's
+ * Úkoly database (Tim 17.12.2026; the red checklist on the dashboard is gone).
+ * Property names differ between clients, so the schema is read first and only
+ * what exists there is filled in.
+ */
+export async function applyTaskPlan({ tasksDbId, callsDbId, dashboardId, callIso, callUrl, rows, plan }) {
+  const out = { created: [], note: null };
+  const have = new Set((rows || []).map((r) => norm(r.nazev)));
+  const items = (Array.isArray(plan.nove) ? plan.nove : []).filter((t) => {
+    const key = norm(t.nazev);
+    if (!key || have.has(key)) return false;
+    have.add(key);
+    return true;
+  }).slice(0, 7);
   if (!items.length) return out;
-  if (!weekly?.blockId) {
-    out.note = 'dashboard nemá callout Priority, úkoly nezapsány (do databáze se nepíšou)';
+  if (!tasksDbId) {
+    out.note = 'klient nemá v registru databázi Úkoly, úkoly nezapsány';
     return out;
   }
-  const norm = (s) => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
-  for (const item of weekly.items) {
-    if (item.checked) await notion('DELETE', `/blocks/${item.id}`).catch(() => {});
-  }
-  const have = new Set(weekly.items.filter((i) => !i.checked).map((i) => norm(i.text)));
-  const fresh = items.filter((t) => !have.has(norm(t))).slice(0, 8);
-  if (fresh.length) {
-    await notion('PATCH', `/blocks/${weekly.blockId}/children`, {
-      children: fresh.map((t) => ({
-        object: 'block',
-        type: 'to_do',
-        to_do: { rich_text: richText(t), checked: false },
-      })),
+
+  const schema = (await notion('GET', `/databases/${tasksDbId}`)).properties || {};
+  const nameOf = (type) => Object.keys(schema).find((k) => schema[k].type === type);
+  const hasOption = (prop, name) => (schema[prop]?.select?.options || []).some((o) => o.name === name);
+
+  let week = null;
+  if (callsDbId) {
+    const first = await notion('POST', `/databases/${callsDbId}/query`, {
+      filter: { property: 'Datum', date: { is_not_empty: true } },
+      sorts: [{ property: 'Datum', direction: 'ascending' }],
+      page_size: 1,
     });
+    week = weekAfterCall(first.results?.[0]?.properties?.Datum?.date?.start || callIso, callIso);
   }
-  out.weekly = fresh.length;
+
+  const dateProp = nameOf('date');
+  for (const t of items) {
+    const properties = { [nameOf('title')]: { title: title(t.nazev) } };
+    if (hasOption('Project Status', TASK_STATUS_NEW)) properties['Project Status'] = { select: { name: TASK_STATUS_NEW } };
+    if (hasOption('Typ - Hodnota', TASK_TYPE)) properties['Typ - Hodnota'] = { select: { name: TASK_TYPE } };
+    if (week && hasOption('Týden', week)) properties['Týden'] = { select: { name: week } };
+    if (dashboardId && schema.Klient?.type === 'relation') properties.Klient = { relation: [{ id: dashboardId }] };
+    if (dateProp && /^\d{4}-\d{2}-\d{2}$/.test(t.termin || '') && t.termin >= callIso) {
+      properties[dateProp] = { date: { start: t.termin } };
+    }
+    const children = [];
+    if (t.popis) children.push({ object: 'block', type: 'paragraph', paragraph: { rich_text: richText(t.popis) } });
+    if (callUrl) {
+      children.push({
+        object: 'block',
+        type: 'paragraph',
+        paragraph: { rich_text: [{ type: 'text', text: { content: 'Zápis z hovoru', link: { url: callUrl } } }] },
+      });
+    }
+    await notion('POST', '/pages', { parent: { database_id: tasksDbId }, properties, children });
+    out.created.push(t.nazev);
+  }
   return out;
 }

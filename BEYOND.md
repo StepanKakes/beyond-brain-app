@@ -406,8 +406,10 @@ zápis do `workspace/zapisy/<datum>-<slug>.md` (úkoly klienta jako checkboxy
 nahoře, cíl, závěry, co dostane od nás) a `beyond-notion.js` ho pošle do
 Notionu: doplní řádek v klientově Coaching Calls (ten, co n8n založil jako
 „Z Fathomu", jinak nový) s obsahem stránky a odkazem na Fathom, a z checkboxů
-založí řádky v klientově databázi Úkoly (stav Nezahájeno, typ Úkol, týden
-programu). Duplicity hlídá název. Sliby z „Co dostaneš ode mě" jsou úkoly
+založí řádky v klientově databázi Úkoly (stav Nezahájeno, typ Úkol, týden po
+callu počítaný od prvního callu, termín jen když na callu padl). Předtím
+porovná úkoly s tím, co už klient v databázi má, i jinými slovy, a pokryté
+nezaloží. Do kolonky s prioritami na dashboardu se od 17. 12. 2026 nepíše. Sliby z „Co dostaneš ode mě" jsou úkoly
 na Velíně. Bez `BEYOND_NOTION_TOKEN` se Notion přeskočí, zápis v brainu
 zůstane a marker `<!-- notion:<id> -->` na konci souboru říká, že už tam je.
 

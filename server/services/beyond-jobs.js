@@ -641,8 +641,16 @@ async function writeupAndNotion(call, log) {
     const state = await readClientTaskState({ tasksDbId: reg.tasksDbId, dashboardId: reg.dashboardId || null });
     const plan = await planClientTasks(call, clientTasks, state, log);
     if (plan) {
-      const made = await applyTaskPlan({ weekly: state.weekly, plan });
-      const parts = [made.note || `priority na dashboardu: ${made.weekly} nových`];
+      const made = await applyTaskPlan({
+        tasksDbId: reg.tasksDbId,
+        callsDbId: reg.callsDbId,
+        dashboardId: reg.dashboardId || null,
+        callIso: call.dateIso,
+        callUrl: page.url || null,
+        rows: state.rows,
+        plan,
+      });
+      const parts = [made.note || `databáze Úkoly: ${made.created.length} nových`];
       if (plan.vynechano?.length) parts.push(`vynecháno ${plan.vynechano.length}, už existuje nebo to není úkol`);
       notes.push(parts.join(', '));
     } else {
@@ -658,38 +666,39 @@ async function writeupAndNotion(call, log) {
 }
 
 /**
- * Decide what of the call's to-do list goes onto the dashboard. The write-up
- * keeps every item (the client reads it on the call page); the red priority
- * checklist on the dashboard gets what is new; the Úkoly database gets nothing
- * (Tim 2.12.2026). Habits and advice ("post fewer stories") are not tasks.
+ * Decide which of the call's to-dos become rows in the client's Úkoly
+ * database. The write-up keeps every item (the client reads it on the call
+ * page); the database gets only what the client does not have there yet
+ * (Tim 17.12.2026). Habits and advice ("post fewer stories") are not tasks.
  */
 export async function planClientTasks(call, candidates, state, log) {
-  if (!candidates.length) return { tydenni: [], vynechano: [] };
+  if (!candidates.length) return { nove: [], vynechano: [] };
+  const openOld = (state.weekly?.items || []).filter((i) => !i.checked);
   const r = await runAgent(
     [
-      `Po callu s klientem \`${call.slug}\` (${call.dateIso}) rozhoduješ, kam patří jeho úkoly. Nic nečti ani nepiš, všechno máš tady.`,
+      `Po callu s klientem \`${call.slug}\` (${call.dateIso}) rozhoduješ, které jeho úkoly založit do databáze Úkoly. Nic nečti ani nepiš, všechno máš tady.`,
       '',
       'Úkoly ze zápisu callu:',
       ...candidates.map((t, i) => `${i + 1}. ${t}`),
       '',
-      'Co už má v databázi Úkoly (název | stav | týden):',
-      ...(state.rows.length ? state.rows.slice(0, 60).map((x) => `- ${x.nazev} | ${x.stav || '?'} | ${x.tyden || ''}`) : ['- nic']),
-      '',
-      state.weekly
-        ? `Priority na dashboardu teď (nesplněné tam zůstanou, splněné se smažou): ${state.weekly.items.map((i) => `${i.checked ? '[x]' : '[ ]'} ${i.text}`).join('; ') || 'prázdné'}`
-        : 'Dashboard nemá callout Priority, nic se nezapíše, vrať prázdné "tydenni".',
+      'Co už v databázi Úkoly má (název | stav | týden | založeno):',
+      ...(state.rows.length ? state.rows.map((x) => `- ${x.nazev} | ${x.stav || '?'} | ${x.tyden || ''} | ${x.zalozeno}`) : ['- nic']),
+      ...(openOld.length ? ['', 'Nesplněné ve starém seznamu na dashboardu (taky už je má):', ...openOld.map((i) => `- ${i.text}`)] : []),
       '',
       'Pravidla:',
-      '1. "tydenni": co má klient udělat do dalšího callu, jen body, které v prioritách na dashboardu ještě NEJSOU ani',
-      '   jinými slovy (mentor tam mohl něco dopsat ručně, to neopakuj) a nejsou ani v databázi výš. Nejvýš 7,',
-      '   nejdůležitější první. Krátce, infinitiv, do 90 znaků (vzor: "natočit 10 až 13 videí k testu",',
-      '   "upravit bio na Instagramu podle zápisu"). Rady a návyky ("omezit stories se značkami", "dát si pauzu")',
-      '   sem nepatří, ty zůstávají v zápisu.',
-      '2. Do databáze Úkoly se z callu nezakládá nic, žádné nové řádky.',
-      '3. "vynechano": zbylé body ze zápisu a proč (už je v prioritách / rada / drobnost).',
+      '1. "nove": jen úkoly, které klient ještě NEMÁ, ani jinými slovy. Úkol je pokrytý i tehdy, když je částí většího',
+      '   úkolu, který už má (má "První 3 příspěvky" → nezakládej "draft příspěvku Můj příběh"; má lekci → nezakládej',
+      '   "projít si lekci"). Hotový nebo schválený řádek platí jako pokrytí, pokud z callu jasně neplyne nové kolo práce.',
+      '   Když si nejsi jistý, nezakládej.',
+      '2. Víc drobných kroků k jedné věci spoj do jednoho úkolu. Nejvýš 7, nejdůležitější první.',
+      '3. "nazev": krátce, infinitiv, do 70 znaků, bez termínu (vzor: "Upravit bio na Instagramu").',
+      '   "popis": jedna až tři věty klientovi v tykání, co přesně udělat a kam to poslat, jen z textu výš. Bez pomlček.',
+      '   "termin": RRRR-MM-DD, jen když je termín v textu úkolu, jinak null.',
+      '4. Rady, návyky ("omezit stories se značkami") a pokyny, jak úkol odevzdat, nejsou úkoly.',
+      '5. "vynechano": zbylé body a proč (už má jako <název řádku> / rada / drobnost).',
       '',
       'Odpověz jen jedním řádkem JSON:',
-      '{"tydenni": ["..."], "vynechano": [{"text": "...", "proc": "..."}]}',
+      '{"nove": [{"nazev": "...", "popis": "...", "termin": null}], "vynechano": [{"text": "...", "proc": "..."}]}',
     ].join('\n'),
     { model: 'sonnet', mcp: [], timeoutMs: 4 * 60 * 1000 },
   );
@@ -697,7 +706,9 @@ export async function planClientTasks(call, candidates, state, log) {
   try {
     const plan = JSON.parse(line);
     return {
-      tydenni: Array.isArray(plan.tydenni) ? plan.tydenni.filter((t) => typeof t === 'string' && t.trim()) : [],
+      nove: (Array.isArray(plan.nove) ? plan.nove : [])
+        .filter((t) => typeof t?.nazev === 'string' && t.nazev.trim())
+        .map((t) => ({ nazev: t.nazev.trim(), popis: String(t.popis || '').trim(), termin: t.termin || null })),
       vynechano: Array.isArray(plan.vynechano) ? plan.vynechano : [],
     };
   } catch {
