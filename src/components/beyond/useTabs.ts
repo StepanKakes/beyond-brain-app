@@ -6,8 +6,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
  *
  * Adresa v prohlížeči je pořád adresa toho, co je vidět. Každý záznam historie
  * si k ní nese id karty, takže Zpět vrátí i kartu, ve které to bylo. Obyčejný
- * klik mění aktivní kartu, Cmd nebo Ctrl klik otevře novou a přepne na ni,
- * se Shiftem ji nechá na pozadí.
+ * klik mění aktivní kartu, Cmd nebo Ctrl klik otevře novou na pozadí jako
+ * v prohlížeči, se Shiftem na ni rovnou přepne.
  */
 export type AppTab = { id: string; path: string; title?: string };
 
@@ -45,7 +45,7 @@ function useClickGesture() {
   const gesture = useRef<Gesture>(null);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
-      gesture.current = event.metaKey || event.ctrlKey ? (event.shiftKey ? 'background' : 'tab') : null;
+      gesture.current = event.metaKey || event.ctrlKey ? (event.shiftKey ? 'tab' : 'background') : null;
       if (gesture.current) window.setTimeout(() => { gesture.current = null; }, 0);
     };
     // Prostřední tlačítko v levém menu dělá totéž, co Cmd klik.

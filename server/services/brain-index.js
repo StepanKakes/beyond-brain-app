@@ -591,6 +591,14 @@ async function parseRawNotionTasks(dir) {
   return { syncedAt: data?.syncedAt || null, total: pages.length, byStatus, byWeek };
 }
 
+async function readEtapa(dir) {
+  try {
+    return JSON.parse(await fs.readFile(path.join(dir, 'etapa.json'), 'utf8')).etapa || null;
+  } catch {
+    return null;
+  }
+}
+
 async function listFathom(dir) {
   try {
     const files = await fs.readdir(path.join(dir, 'raw', 'fathom'));
@@ -621,10 +629,11 @@ async function readClient(activeDir, slug) {
       readIfExists(path.join(dir, 'roadmap.md')),
     ]);
 
-  const [whatsappRaw, notionTasks, fathom] = await Promise.all([
+  const [whatsappRaw, notionTasks, fathom, etapa] = await Promise.all([
     parseRawWhatsapp(dir),
     parseRawNotionTasks(dir),
     listFathom(dir),
+    readEtapa(dir),
   ]);
 
   const profile = parseProfile(profilText, slug);
@@ -666,6 +675,8 @@ async function readClient(activeDir, slug) {
      */
     isActive: !profile.stav || /^aktivní/i.test(profile.stav),
     kickoffIso,
+    /** Kde v programu právě je: 'start', '1' až '4', nebo null. */
+    etapa,
     programWeek,
     totalWeeks,
     daysElapsed: elapsed,

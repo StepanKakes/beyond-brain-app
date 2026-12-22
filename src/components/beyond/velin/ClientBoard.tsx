@@ -2,12 +2,13 @@ import { Fragment, useCallback, useState, type MouseEvent } from 'react';
 
 import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './api';
 import { Empty, formatDay, usePolled } from './bits';
+import { etapaLabel } from './etapa';
 
 /**
  * Beyond Brain — klienti.
  *
  * Jeden řádek na klienta a v něm jen to, podle čeho se rozhoduje, komu se
- * věnovat: kde je v programu, kdy jsme spolu naposledy mluvili a psali si, kdo
+ * věnovat: kde je v programu a v jaké etapě, kdy jsme spolu mluvili, kdo
  * komu co dluží a z toho jeden stav. Stav počítá server
  * (`server/services/beyond-stav-klienta.js`), pozornost je vždycky nahoře.
  */
@@ -61,10 +62,10 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
             <thead>
               <tr>
                 <th scope="col">Klient</th>
+                <th scope="col">Etapa</th>
                 <th scope="col">Týden</th>
                 <th scope="col">Poslední call</th>
                 <th scope="col">Další call</th>
-                <th scope="col">Poslední zpráva</th>
                 <th scope="col" className="num">Dlužíme</th>
                 <th scope="col" className="num">Dluží</th>
                 <th scope="col">Stav</th>
@@ -148,6 +149,7 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
       }}
     >
       <td className="who">{c.name}</td>
+      <td>{etapaLabel(c.etapa)}</td>
       <td>
         {c.beforeStart ? (
           <span className="dim">před startem</span>
@@ -160,7 +162,6 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
       </td>
       <td><When iso={c.lastCallIso} none="zatím žádný" /></td>
       <td><NextCall iso={c.nextCall?.startIso ?? null} /></td>
-      <td><When iso={c.lastMessageIso} none="nenapojeno" /></td>
       <td className="num">{count('ours', c.openOurs, 'Dlužíme')}</td>
       <td className="num">{count('theirs', c.openTheirs, 'Dluží')}</td>
       <td>{stav && <span className="bb-kl__stav" data-stav={stav.key}>{STAV[stav.key]}</span>}</td>

@@ -7,6 +7,7 @@ import {
   decideSignal,
   fetchClient,
   moveFlag,
+  setEtapa,
   takeBackTicked,
   type ClientDetail as Detail,
   type Promise_,
@@ -24,6 +25,7 @@ import {
   formatDay,
   usePolled,
 } from './bits';
+import { EtapaSelect, EtapyBoard } from './Etapy';
 
 /**
  * Beyond Brain — one client, in full.
@@ -114,7 +116,8 @@ export default function ClientDetail({
               {c.hladina && ` · ${c.hladina}`}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <EtapaSelect value={c.etapa} onChange={(etapa) => run(setEtapa(c.slug, etapa))} />
             <button type="button" className="bb-pill" onClick={() => onOpenChat(c.slug)}>
               <MessageSquare size={13} strokeWidth={1.8} /> Chat
             </button>
@@ -176,6 +179,8 @@ export default function ClientDetail({
             </div>
           </section>
         )}
+
+        {c.etapa && <EtapyBoard slug={c.slug} current={c.etapa} />}
 
         {ticked.length > 0 && (
           <section>

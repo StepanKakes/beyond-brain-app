@@ -12,7 +12,8 @@ import { getBrainIndex, invalidateBrainIndex, daysSince } from '../services/brai
 import { inbox, signalsForClient } from '../services/brain-signals.js';
 import { getCalls, isConfigured as callsConfigured, invalidateCallsCache } from '../services/beyond-calls.js';
 import { getKpi } from '../services/beyond-kpi.js';
-import { lastCall, lastMessage, stavKlienta } from '../services/beyond-stav-klienta.js';
+import { getEtapy, setEtapa } from '../services/beyond-etapy.js';
+import { lastCall, stavKlienta } from '../services/beyond-stav-klienta.js';
 import { calendarStatus, invalidateCalendars, testIcsUrl } from '../services/beyond-kalendar.js';
 import { beginAuthorization, disconnectGoogle, googleStatus, invalidateGoogle } from '../services/beyond-google.js';
 import { usageReport, subscriptionLimits, brainShare } from '../services/beyond-usage.js';
@@ -102,7 +103,7 @@ function clientCard(client, row, calls, waOdKdy = null) {
     lastInboundIso: client.whatsappRaw?.lastInboundIso || null,
     waBroken: Boolean(client.whatsappRaw?.syncedButEmpty),
     lastCallIso: lastCall(client),
-    lastMessageIso: lastMessage(client),
+    etapa: client.etapa,
     beforeStart: !client.kickoffIso && !client.calls.length,
     stavKlienta: stavKlienta(client, { chatKnown: !waOdKdy }),
     nextCall: next,
@@ -1073,6 +1074,29 @@ router.post('/client/:slug/signal/:type', async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ ok: false, error: err?.message || 'nešlo uložit' });
+  }
+});
+
+/** Etapy z Notionu zvlášť, ať na ně nečeká zbytek klienta. */
+router.get('/client/:slug/etapy', async (req, res) => {
+  try {
+    const found = await clientOf(req, res);
+    if (!found) return;
+    res.json({ etapy: await getEtapy(found.client.slug) });
+  } catch (err) {
+    console.error('[velin] /etapy failed', err);
+    res.status(500).json({ error: err?.message || 'etapy selhaly' });
+  }
+});
+
+router.post('/client/:slug/etapa', async (req, res) => {
+  try {
+    const found = await clientOf(req, res);
+    if (!found) return;
+    await setEtapa(found.client.slug, req.body?.etapa || null, { by: req.user?.username });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err?.message || 'etapa nešla uložit' });
   }
 });
 

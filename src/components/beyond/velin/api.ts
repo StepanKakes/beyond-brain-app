@@ -110,7 +110,8 @@ export type BoardClient = {
   lastInboundIso: string | null;
   waBroken: boolean;
   lastCallIso: string | null;
-  lastMessageIso: string | null;
+  /** 'start', '1' až '4', nebo null, když se etapa neřeší. */
+  etapa: string | null;
   beforeStart: boolean;
   stavKlienta: { key: 'pozornost' | 'pracuje' | 'skvely'; vaha: number } | null;
   nextCall: Call | null;
@@ -122,6 +123,15 @@ export type BoardClient = {
   systemicTypes: string[];
   signals: Signal[];
   missing: string[];
+};
+
+type Stitek = { nazev: string; barva: string };
+export type EtapyNotion = {
+  url: string;
+  sloupce: (Stitek & {
+    cislo: string | null;
+    karty: { id: string; url: string; nazev: string; typ: Stitek | null; stav: Stitek | null; poznamka: string | null; obal: string | null }[];
+  })[];
 };
 
 export type PromiseSide = 'ours' | 'theirs';
@@ -289,6 +299,8 @@ export const movePromise = (slug: string, text: string, akce: 'hotovo' | 'vyradi
   send(`${clientPath(slug)}/slib`, 'POST', { text, akce });
 export const moveFlag = (slug: string, title: string, action: 'uzavrit' | 'trva') =>
   send(`${clientPath(slug)}/vlajka`, 'POST', { title, action });
+export const fetchEtapy = (slug: string) => get<{ etapy: EtapyNotion | null }>(`${clientPath(slug)}/etapy`);
+export const setEtapa = (slug: string, etapa: string | null) => send(`${clientPath(slug)}/etapa`, 'POST', { etapa });
 export const takeBackTicked = (slug: string, id: string) =>
   send(`${clientPath(slug)}/odskrtnuto/${encodeURIComponent(id)}/vratit`, 'POST', {});
 export const fetchCalls = (days = 14) => get<CallsPage>(`/calls?days=${days}`);

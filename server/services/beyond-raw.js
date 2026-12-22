@@ -71,7 +71,7 @@ export async function notion(method, pathname, body = null) {
   throw new Error('Notion: příliš mnoho požadavků');
 }
 
-async function queryAll(dbId, body = {}) {
+export async function queryAll(dbId, body = {}) {
   const pages = [];
   let cursor;
   do {
@@ -98,7 +98,7 @@ export async function blockChildren(blockId, depth = 0) {
   return out;
 }
 
-const plain = (prop) => {
+export const plain = (prop) => {
   if (!prop) return '';
   const arr = prop.title || prop.rich_text || [];
   return arr.map((t) => t.plain_text || '').join('').trim();
