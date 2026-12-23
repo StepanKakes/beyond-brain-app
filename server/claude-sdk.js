@@ -781,6 +781,22 @@ async function applyMcpServers(inst, entry, servers) {
   return inst.setMcpServers({ ...(servers || {}), ...kept });
 }
 
+/**
+ * Connect the connectors a fresh process starts with. They go in the same way
+ * as ones added mid-chat, not through the spawn options: the SDK can take away
+ * only servers it was given this way, so one from the options would stay with
+ * the model even after the person switched it off.
+ */
+async function connectStartingMcp(entry, servers) {
+  if (!servers || typeof entry.queryInstance?.setMcpServers !== 'function') return;
+  try {
+    await applyMcpServers(entry.queryInstance, entry, servers);
+  } catch (err) {
+    entry.mcpAuthFingerprint = null; // the next turn tries again
+    console.warn('[beyond-mcp] starting connectors failed:', err?.message || err);
+  }
+}
+
 async function refreshLiveMcpIfNeeded(entry) {
   try {
     const inst = entry?.queryInstance;
@@ -1171,7 +1187,8 @@ function runTurnOnBeyondStream(entry, command, options, ws) {
       entry.mcpAllow = wantNow;
       entry.mcpAuthFingerprint = null;
     }
-    refreshLiveMcpIfNeeded(entry)
+    Promise.resolve(entry.started)
+      .then(() => refreshLiveMcpIfNeeded(entry))
       .then(() => applyTurnModel(entry, options.model))
       .then(() => buildBeyondUserMessage(command, options, entry))
       .then((msg) => {
@@ -1303,10 +1320,8 @@ async function startNewBeyondStream(command, options, ws) {
   // of connectors it wants; the rest never reach the model, because their tool
   // schemas would be re-sent with every turn.
   entry.mcpAllow = startingMcpAllow(options, entry.chatKey);
+  // They are connected right after the spawn (see connectStartingMcp).
   const mcpServers = pickMcpServers(await loadMcpConfig(options.cwd), entry.mcpAllow);
-  if (mcpServers) {
-    sdkOptions.mcpServers = mcpServers;
-  }
   // Remember what we injected so later turns only reconnect when a token was
   // refreshed / a connector re-authorized (see refreshLiveMcpIfNeeded).
   entry.mcpAuthFingerprint = mcpAuthFingerprint(mcpServers || {});
@@ -1407,11 +1422,8 @@ async function startNewBeyondStream(command, options, ws) {
     return { behavior: 'deny', message: decision.message ?? 'User denied tool use' };
   };
 
-  // Push the initial user message before spawning so the iterator yields
-  // it on first read.
   const firstUserMsg = await buildBeyondUserMessage(command, options, entry);
   entry.pendingHistoryUser.push(firstUserMsg);
-  entry.inputQueue.push(firstUserMsg);
 
   // Spawn the SDK in streaming-input mode by passing the iterable as prompt.
   const prevStreamTimeout = process.env.CLAUDE_CODE_STREAM_CLOSE_TIMEOUT;
@@ -1470,6 +1482,9 @@ async function startNewBeyondStream(command, options, ws) {
     entry.queryInstance?.interrupt?.().catch?.(() => {});
   }, 15_000);
   if (typeof entry.stallTimer.unref === 'function') entry.stallTimer.unref();
+
+  // The first message waits for the connectors, so its turn already has them.
+  entry.started = connectStartingMcp(entry, mcpServers).then(() => entry.inputQueue.push(firstUserMsg));
 
   // Background iteration loop — runs for the lifetime of the chat session.
   entry.iterationDone = (async () => {
@@ -2491,6 +2506,7 @@ export {
   runSdkOneShot,
   resolveSpawnCwd,
   // For tests.
+  connectStartingMcp,
   runTurnOnBeyondStream,
   rememberEndedChatMcp,
   startingMcpAllow,
