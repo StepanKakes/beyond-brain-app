@@ -280,8 +280,8 @@ async function repoStatus({ fetch = false } = {}) {
   if (!inSync && dirty && ahead === 0 && behind === 0) label = 'lokální změny';
   else if (dirty && (ahead || behind)) label = `lokální + ${ahead}↑/${behind}↓`;
   else if (ahead && behind) label = `${ahead}↑ / ${behind}↓ (diverged)`;
-  else if (ahead) label = `${ahead} k pushnutí`;
-  else if (behind) label = `${behind} k pullnutí`;
+  else if (ahead) label = `${ahead} k odeslání`;
+  else if (behind) label = `${behind} ke stažení`;
   else label = 'aktuální';
 
   return {

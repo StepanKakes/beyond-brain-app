@@ -1639,7 +1639,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         >
           <span className="flex-shrink-0 text-[13.5px] font-medium text-beyond-ink">{client.name}</span>
           <span className="truncate text-[13px] text-beyond-faint">
-            {activeSession ? `· ${activeSession.title}` : client.week ? `· ${client.week}` : '· Nový chat'}
+            {activeSession ? `· ${activeSession.title}` : client.week ? `· ${client.week}` : client.name === 'Nový chat' ? '' : '· Nový chat'}
           </span>
           <ChevronRight
             className={`h-[14px] w-[14px] flex-shrink-0 text-beyond-faint transition-transform ${sessionsOpen ? 'rotate-90' : ''}`}

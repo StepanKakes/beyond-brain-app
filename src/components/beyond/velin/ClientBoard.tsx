@@ -143,7 +143,7 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
         }
       }}
     >
-      <td className="who">{c.name}</td>
+      <td className="who" title={c.name}>{c.name}</td>
       <td>{etapaLabel(c.etapa)}</td>
       <td>
         {c.beforeStart ? (

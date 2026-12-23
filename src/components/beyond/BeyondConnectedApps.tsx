@@ -96,7 +96,7 @@ export default function BeyondConnectedApps() {
         </ul>
       )}
 
-      {error && <p className="mt-2 text-[12.5px] text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-[12.5px] text-[color:var(--bb-danger)]">{error}</p>}
     </section>
   );
 }

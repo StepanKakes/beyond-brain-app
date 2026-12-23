@@ -229,7 +229,7 @@ export default function BeyondFilePreview({
               className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-beyond-faint transition-colors hover:bg-beyond-ink/[0.04] hover:text-beyond-dim"
             >
               {copied ? (
-                <Check className="h-[15px] w-[15px] text-emerald-600" strokeWidth={2} />
+                <Check className="h-[15px] w-[15px] text-[color:var(--bb-work)]" strokeWidth={2} />
               ) : (
                 <Copy className="h-[15px] w-[15px]" strokeWidth={1.8} />
               )}
@@ -304,7 +304,7 @@ export default function BeyondFilePreview({
           )}
 
           {error && !loading && (
-            <p className="text-[13px] text-red-600">⚠ {error}</p>
+            <p className="text-[13px] text-[color:var(--bb-danger)]">{error}</p>
           )}
 
           {/* Image */}

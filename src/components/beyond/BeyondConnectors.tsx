@@ -35,10 +35,10 @@ const STATUS_META: Record<
   ConnectorStatus,
   { label: string; className: string }
 > = {
-  connected: { label: 'Připojeno', className: 'bg-emerald-50 text-emerald-700' },
-  needs_auth: { label: 'Vyžaduje přihlášení', className: 'bg-amber-50 text-amber-700' },
-  authorizing: { label: 'Přihlašování…', className: 'bg-blue-50 text-blue-700' },
-  error: { label: 'Chyba', className: 'bg-red-50 text-red-600' },
+  connected: { label: 'Připojeno', className: 'bg-[var(--bb-work-soft)] text-[color:var(--bb-work)]' },
+  needs_auth: { label: 'Vyžaduje přihlášení', className: 'bg-[var(--bb-warn-soft)] text-[color:var(--bb-warn)]' },
+  authorizing: { label: 'Přihlašování…', className: 'bg-[var(--bb-p3-soft)] text-[color:var(--bb-p3)]' },
+  error: { label: 'Chyba', className: 'bg-[var(--bb-danger-soft)] text-[color:var(--bb-danger)]' },
   unknown: { label: 'Neověřeno', className: 'bg-beyond-ink/[0.04] text-beyond-dim' },
 };
 
@@ -250,11 +250,11 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
         <header className="flex flex-shrink-0 items-center gap-2.5 border-b border-beyond-ink/[0.06] px-6 py-4">
           <Plug className="h-[18px] w-[18px] flex-shrink-0 text-beyond-dim" strokeWidth={1.8} />
           <div className="min-w-0 flex-1">
-            <h2 className="font-hero italic text-[1.35rem] leading-tight text-beyond-ink">
+            <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.015em] text-beyond-ink">
               Konektory
             </h2>
             <p className="text-[12px] text-beyond-faint">
-              Připoj MCP servery — projeví se v novém chatu.
+              Připoj MCP servery, projeví se v novém chatu
             </p>
           </div>
           <button
@@ -351,7 +351,7 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
                 <Spinner />
               </div>
             ) : error ? (
-              <p className="py-4 text-[13px] text-red-600">⚠ {error}</p>
+              <p className="py-4 text-[13px] text-[color:var(--bb-danger)]">{error}</p>
             ) : connectors.length === 0 ? (
               <p className="py-4 text-[13px] text-beyond-faint">
                 Zatím žádné konektory. Přidej první nahoře.
@@ -533,7 +533,7 @@ function AddForm(props: AddFormProps) {
           </>
         )}
 
-        {formError && <p className="text-[12.5px] text-red-600">⚠ {formError}</p>}
+        {formError && <p className="text-[12.5px] text-[color:var(--bb-danger)]">{formError}</p>}
 
         <div className="mt-1 flex items-center gap-2">
           <button
@@ -603,7 +603,7 @@ function ConnectorRow({
             {isRemote ? c.url : `${c.command} ${c.args.join(' ')}`.trim()}
           </p>
           {c.status === 'error' && c.lastError && (
-            <p className="mt-1 flex items-start gap-1 text-[11.5px] text-red-500">
+            <p className="mt-1 flex items-start gap-1 text-[11.5px] text-[color:var(--bb-danger)]">
               <AlertTriangle className="mt-0.5 h-[12px] w-[12px] flex-shrink-0" strokeWidth={1.8} />
               {c.lastError}
             </p>
@@ -685,7 +685,7 @@ function RowAction({
   const tone = primary
     ? 'bb-btn-primary'
     : danger
-      ? 'text-red-500 hover:bg-red-50'
+      ? 'text-[color:var(--bb-danger)] hover:bg-[var(--bb-danger-soft)]'
       : 'bg-beyond-ink/[0.04] text-beyond-dim hover:bg-beyond-ink/[0.08]';
   return (
     <button type="button" onClick={onClick} disabled={disabled} className={`${base} ${tone}`}>

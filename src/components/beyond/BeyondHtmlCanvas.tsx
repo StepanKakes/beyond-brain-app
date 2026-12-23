@@ -175,7 +175,7 @@ export default function BeyondHtmlCanvas({
           )}
           <button type="button" onClick={handleCopy} title={copied ? 'Zkopírováno' : 'Kopírovat HTML'} className={iconBtn}>
             {copied ? (
-              <Check className="h-[15px] w-[15px] text-emerald-600" strokeWidth={2} />
+              <Check className="h-[15px] w-[15px] text-[color:var(--bb-work)]" strokeWidth={2} />
             ) : (
               <Copy className="h-[15px] w-[15px]" strokeWidth={1.8} />
             )}

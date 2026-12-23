@@ -42,9 +42,9 @@ function toneFor(status: RepoStatus | null): Tone {
 }
 
 const TONE_DOT: Record<Tone, string> = {
-  green: 'bg-emerald-500',
-  amber: 'bg-amber-500',
-  red: 'bg-red-500',
+  green: 'bg-[var(--bb-work)]',
+  amber: 'bg-[var(--bb-warn)]',
+  red: 'bg-[var(--bb-danger)]',
   idle: 'bg-beyond-ink/15',
 };
 
@@ -151,7 +151,7 @@ export default function BeyondRepoStatus({
           <motion.p
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`mt-1.5 text-[11px] ${flash.kind === 'ok' ? 'text-emerald-600' : 'text-red-600'}`}
+            className={`mt-1.5 text-[11px] ${flash.kind === 'ok' ? 'text-[color:var(--bb-work)]' : 'text-[color:var(--bb-danger)]'}`}
           >
             {flash.text}
           </motion.p>
@@ -161,14 +161,14 @@ export default function BeyondRepoStatus({
           <div className="mt-2 space-y-1 border-t border-beyond-ink/[0.04] pt-2 text-[11px] text-beyond-dim">
             <div className="flex items-center gap-2">
               <ArrowUp className="h-[11px] w-[11px]" strokeWidth={1.8} />
-              <span>{status?.ahead || 0} k pushnutí</span>
+              <span>{status?.ahead || 0} k odeslání</span>
             </div>
             <div className="flex items-center gap-2">
               <ArrowDown className="h-[11px] w-[11px]" strokeWidth={1.8} />
-              <span>{status?.behind || 0} k pullnutí</span>
+              <span>{status?.behind || 0} ke stažení</span>
             </div>
             {status?.dirty && (
-              <div className="flex items-start gap-2 text-red-600">
+              <div className="flex items-start gap-2 text-[color:var(--bb-danger)]">
                 <AlertCircle className="mt-0.5 h-[11px] w-[11px] flex-shrink-0" strokeWidth={1.8} />
                 <span>
                   Lokální změny ({status.dirtyCount}):{' '}
