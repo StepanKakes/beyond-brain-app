@@ -317,16 +317,18 @@ function SignalSheet({
   );
 }
 
-const humanKey = (key: string): string =>
-  key.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toLocaleUpperCase('cs'));
+const KEY_LABEL: Record<string, string> = { sledujici: 'Sledující', trzby: 'Tržby', cally: 'Cally', poptavky: 'Poptávky' };
 
-type Tab = 'osa' | 'sliby' | 'mereni' | 'vlajky';
+const humanKey = (key: string): string =>
+  KEY_LABEL[key] ?? key.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toLocaleUpperCase('cs'));
+
+type Tab = 'prehled' | 'etapy' | 'sliby' | 'mereni' | 'vlajky';
 
 export function ClientDetailScreen({ slug }: { slug: string }) {
   const { data, error } = useResource<ClientResponse>(`klient.${slug}`, clientPath(slug));
   const board = useResource<BoardResponse>(BOARD_KEY, BOARD_PATH);
   const tasks = useResource<TasksResponse>(TASKS_KEY, TASKS_PATH);
-  const [tab, setTab] = useState<Tab>('osa');
+  const [tab, setTab] = useState<Tab>('prehled');
   const actions = useClientActions(slug);
   const [openSignal, setOpenSignal] = useState<string | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -401,57 +403,16 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
         {!data && !error ? <Skeleton /> : null}
         {!data && error ? <Empty title="Klient se nenačetl">{error}</Empty> : null}
 
-        {forPeople.length ? (
-          <Section title="Co hlídat">
-            {forPeople.map((signal) => (
-              <SignalRow key={signal.type} signal={signal} onOpen={() => setOpenSignal(signal.type)} />
-            ))}
-          </Section>
-        ) : null}
-
-        {client ? <EtapaRow value={client.etapa ?? null} onPick={(etapa) => void actions.setEtapa(etapa)} /> : null}
-        {client?.etapa ? <EtapyBoard key={client.etapa} slug={slug} current={client.etapa} /> : null}
-
-        {data?.ticked?.length ? (
-          <Section title="Brain odškrtl">
-            {data.ticked.map((item) => (
-              <button type="button" className="m-row m-row-main" key={item.id} onClick={() => setOpenTicked(item)}>
-                <span className="m-row-title">{item.text}</span>
-                <span className="m-row-sub">{item.zdroj}</span>
-              </button>
-            ))}
-          </Section>
-        ) : null}
-
-        {nextCall ? (
-          <Section title="Další hovor">
-            <div className="m-row m-row-main">
-              <span className="m-row-title">{nextCall.title}</span>
-              <span className="m-row-sub">
-                {new Date(nextCall.startIso).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' })}
-                {`, ${timeOf(nextCall.startIso)}`}
-              </span>
-            </div>
-          </Section>
-        ) : null}
-
-        {open.length ? (
-          <Section title="Otevřené úkoly">
-            {open.map((task) => (
-              <TaskRow key={task.id} task={task} />
-            ))}
-          </Section>
-        ) : null}
-
         {data ? (
           <>
-            <div className="m-scope m-scope-4">
+            <div className="m-scope m-scope-5">
               <SegmentedControl
                 aria-label="Část detailu"
                 value={tab}
                 onValueChange={(value) => setTab(value as Tab)}
                 items={[
-                  { value: 'osa', label: 'Osa' },
+                  { value: 'prehled', label: 'Přehled' },
+                  { value: 'etapy', label: 'Etapy' },
                   { value: 'sliby', label: 'Sliby' },
                   { value: 'mereni', label: 'Měření' },
                   { value: 'vlajky', label: 'Vlajky' },
@@ -459,28 +420,97 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
               />
             </div>
 
-            {tab === 'osa' ? (
-              data.timeline.length ? (
-                <Section>
-                  {data.timeline.map((item) => (
-                    <button
-                      type="button"
-                      className="m-row m-row-main"
-                      key={`${item.kind}-${item.dateIso}-${item.title}`}
-                      onClick={() => (item.body ? setOpenItem(item) : undefined)}
-                    >
+            {tab === 'prehled' ? (
+              <>
+                {forPeople.length ? (
+                  <Section title="Co hlídat">
+                    {forPeople.map((signal) => (
+                      <SignalRow key={signal.type} signal={signal} onOpen={() => setOpenSignal(signal.type)} />
+                    ))}
+                  </Section>
+                ) : null}
+
+                {data?.ticked?.length ? (
+                  <Section title="Brain odškrtl">
+                    {data.ticked.map((item) => (
+                      <button type="button" className="m-row m-row-main" key={item.id} onClick={() => setOpenTicked(item)}>
+                        <span className="m-row-title">{item.text}</span>
+                        <span className="m-row-sub">{item.zdroj}</span>
+                      </button>
+                    ))}
+                  </Section>
+                ) : null}
+
+                {nextCall ? (
+                  <Section title="Další hovor">
+                    <div className="m-row m-row-main">
+                      <span className="m-row-title">{nextCall.title}</span>
                       <span className="m-row-sub">
-                        {KIND_LABEL[item.kind]},{' '}
-                        {new Date(item.dateIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })}
+                        {new Date(nextCall.startIso).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' })}
+                        {`, ${timeOf(nextCall.startIso)}`}
                       </span>
-                      <span className="m-row-title">{item.title}</span>
-                      {item.excerpt ? <span className="m-timeline-excerpt">{item.excerpt}</span> : null}
-                    </button>
-                  ))}
-                </Section>
-              ) : (
-                <Empty title="Zatím nic">Hovory a zprávy se objeví tady</Empty>
-              )
+                    </div>
+                  </Section>
+                ) : null}
+
+                {open.length ? (
+                  <Section title="Otevřené úkoly">
+                    {open.map((task) => (
+                      <TaskRow key={task.id} task={task} />
+                    ))}
+                  </Section>
+                ) : null}
+
+                {data.timeline.length ? (
+                  <Section title="Historie">
+                    {data.timeline.map((item) => (
+                      <button
+                        type="button"
+                        className="m-row m-row-main"
+                        key={`${item.kind}-${item.dateIso}-${item.title}`}
+                        onClick={() => (item.body ? setOpenItem(item) : undefined)}
+                      >
+                        <span className="m-row-sub">
+                          {KIND_LABEL[item.kind]},{' '}
+                          {new Date(item.dateIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })}
+                        </span>
+                        <span className="m-row-title">{item.title}</span>
+                        {item.excerpt ? <span className="m-timeline-excerpt">{item.excerpt}</span> : null}
+                      </button>
+                    ))}
+                  </Section>
+                ) : (
+                  <Empty title="Zatím nic">Hovory a zprávy se objeví tady</Empty>
+                )}
+
+                {forBrain.length ? (
+                  <Section title="Řeší brain">
+                    {forBrain.map((signal) => (
+                      <SignalRow key={signal.type} signal={signal} onOpen={() => setOpenSignal(signal.type)} />
+                    ))}
+                  </Section>
+                ) : null}
+
+                {hidden.length ? (
+                  <button type="button" className="m-disclosure" onClick={() => setShowHidden((v) => !v)}>
+                    {showHidden ? 'Skrýt schované' : `Schované (${hidden.length})`}
+                  </button>
+                ) : null}
+                {showHidden && hidden.length ? (
+                  <Section>
+                    {hidden.map((signal) => (
+                      <SignalRow key={signal.type} signal={signal} onOpen={() => setOpenSignal(signal.type)} />
+                    ))}
+                  </Section>
+                ) : null}
+              </>
+            ) : null}
+
+            {tab === 'etapy' && client ? (
+              <>
+                <EtapaRow value={client.etapa ?? null} onPick={(etapa) => void actions.setEtapa(etapa)} />
+                {client.etapa ? <EtapyBoard key={client.etapa} slug={slug} current={client.etapa} /> : null}
+              </>
             ) : null}
 
             {tab === 'sliby' && sliby ? (
@@ -534,27 +564,6 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
               ) : (
                 <Empty title="Žádné vlajky" />
               )
-            ) : null}
-
-            {forBrain.length ? (
-              <Section title="Řeší brain">
-                {forBrain.map((signal) => (
-                  <SignalRow key={signal.type} signal={signal} onOpen={() => setOpenSignal(signal.type)} />
-                ))}
-              </Section>
-            ) : null}
-
-            {hidden.length ? (
-              <button type="button" className="m-disclosure" onClick={() => setShowHidden((v) => !v)}>
-                {showHidden ? 'Skrýt schované' : `Schované (${hidden.length})`}
-              </button>
-            ) : null}
-            {showHidden && hidden.length ? (
-              <Section>
-                {hidden.map((signal) => (
-                  <SignalRow key={signal.type} signal={signal} onOpen={() => setOpenSignal(signal.type)} />
-                ))}
-              </Section>
             ) : null}
           </>
         ) : null}

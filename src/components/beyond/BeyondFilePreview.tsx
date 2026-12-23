@@ -345,7 +345,7 @@ export default function BeyondFilePreview({
               </div>
               <div>
                 <p className="text-[15px] font-medium text-beyond-ink">{fileName}</p>
-                <p className="mt-1 text-[12.5px] text-beyond-faint">
+                <p className="mt-1 text-[13px] text-beyond-faint">
                   Tento soubor nejde zobrazit v náhledu{sizeBytes != null ? ` · ${formatBytes(sizeBytes)}` : ''}.
                 </p>
               </div>
@@ -368,7 +368,7 @@ export default function BeyondFilePreview({
               </div>
               <div>
                 <p className="text-[15px] font-medium text-beyond-ink">{fileName}</p>
-                <p className="mt-1 text-[12.5px] text-beyond-faint">
+                <p className="mt-1 text-[13px] text-beyond-faint">
                   Binární soubor · {formatBytes(payload.size)} — náhled není k dispozici.
                 </p>
               </div>

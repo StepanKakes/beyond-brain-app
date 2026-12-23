@@ -148,8 +148,8 @@ a {
   inset: 0;
   z-index: -1;
   /* Bez čáry a plné plochy, obsah jede pod ovládáním a nahoře se rozplyne jako v iOS. */
-  bottom: -10px;
-  background: linear-gradient(to bottom, var(--bb-bg) calc(var(--m-top) + 10px), transparent);
+  bottom: -14px;
+  background: linear-gradient(to bottom, var(--bb-bg) calc(var(--m-top) + 38px), transparent);
   pointer-events: none;
 }
 
@@ -1002,8 +1002,13 @@ a {
   --lg-tab-width: calc((100vw - 2 * var(--m-gutter)) / 2);
 }
 
-.m-scope-4 .lg-segmented {
-  --lg-tab-width: calc((100vw - 2 * var(--m-gutter)) / 4);
+.m-scope-5 .lg-segmented {
+  --lg-tab-width: calc((100vw - 2 * var(--m-gutter)) / 5);
+}
+
+.m-scope-5 .lg-tab {
+  padding-inline: 0;
+  font-size: 13px;
 }
 
 .m-task-detail .lg-segmented {
@@ -1859,9 +1864,8 @@ textarea.m-detail-title {
 .m-client-head h1 {
   max-width: 100%;
   margin: 10px 0 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -2199,7 +2203,7 @@ textarea.m-detail-title {
 }
 
 html.dark .m-root {
-  --lg-fill: #3a3a3c;
+  --lg-fill: var(--bb-accent);
   --m-glass-fill: rgb(255 255 255 / 0.09);
 }
 
@@ -2437,4 +2441,53 @@ html.dark .m-root {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* Dotyková plocha aspoň 44 bodů, i když je ovladač nakreslený menší. */
+.m-pill,
+.m-composer-model,
+.m-add-field .m-send,
+.m-composer-tools .m-send,
+.m-steps button {
+  position: relative;
+}
+
+.m-pill::after,
+.m-composer-model::after,
+.m-add-field .m-send::after,
+.m-composer-tools .m-send::after,
+.m-steps button::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+
+/* Na nejužších telefonech se spodní lišta zúží, ať nepřetéká přes kraj. */
+.m-tabbar .lg-tab-bar {
+  --lg-tab-width: min(72px, calc((100vw - 28px) / 5));
+}
+
+/* Hlavní tlačítko má v tmavém bílou výplň, text na ní je černý. */
+.m-root .lg-button[data-variant='filled']:not([data-destructive]) {
+  color: var(--bb-on-accent);
+}
+
+/* V listu leží vedlejší tlačítko na stejně bílé ploše, dostane výplň. */
+.m-signal-sheet .lg-button:not([data-variant='filled']):not([data-destructive]),
+.m-sheet-actions .lg-button:not([data-variant='filled']):not([data-destructive]) {
+  background-color: var(--bb-fill);
+}
+
+/* Obsah pod spodní lištou se rozplyne, ať se neplete s popisky záložek. */
+.m-tabbar::before {
+  content: '';
+  position: absolute;
+  inset: -22px 0 calc(-1 * max(8px, var(--m-bottom)));
+  z-index: -1;
+  background: linear-gradient(to top, var(--bb-bg) 45%, transparent);
+  pointer-events: none;
+}
+
+@media (max-width: 350px) {
+  .m-client-main > :first-child { display: none; }
 }

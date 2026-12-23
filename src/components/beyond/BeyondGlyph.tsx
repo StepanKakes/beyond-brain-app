@@ -40,9 +40,9 @@ const INITIALS_SIZE_FOR: Record<Size, string> = {
   20: 'text-[8px]',
   24: 'text-[9px]',
   28: 'text-[10px]',
-  32: 'text-[11px]',
+  32: 'text-[12px]',
   40: 'text-[13px]',
-  56: 'text-[18px]',
+  56: 'text-[20px]',
   64: 'text-[20px]',
 };
 

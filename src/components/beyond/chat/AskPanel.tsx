@@ -88,11 +88,11 @@ export default function AskPanel({
             <div key={qIdx} className="px-5 py-4">
               <div className="mb-3 flex items-center gap-2">
                 {q.header && (
-                  <span className="bb-chip rounded-full px-2 py-0.5 text-[11px] uppercase tracking-wide">
+                  <span className="bb-chip rounded-full px-2 py-0.5 text-[12px]">
                     {q.header}
                   </span>
                 )}
-                {multi && <span className="text-[11px] text-beyond-faint">Více možností</span>}
+                {multi && <span className="text-[12px] text-beyond-faint">Více možností</span>}
               </div>
               <p className="mb-3 text-[15px] font-medium leading-snug text-beyond-ink">
                 {q.question}
@@ -129,7 +129,7 @@ export default function AskPanel({
                 })}
               </div>
               <div className="mt-2.5">
-                <label className="mb-1 block text-[11px] uppercase tracking-wide text-beyond-faint">
+                <label className="mb-1 block text-[12px] text-beyond-faint">
                   {selected.size > 0 ? 'Doplnit vlastními slovy' : 'Nebo napsat vlastní odpověď'}
                 </label>
                 <textarea

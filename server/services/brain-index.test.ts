@@ -36,3 +36,9 @@ test('vlajky psané jako odrážky se přečtou a poznámky zůstanou u nich', (
 test('soubor bez vlajek nevrátí nic', () => {
   assert.deepEqual(parseFlags('# Flags\n\n*Zatím žádné flagy.*\n\n## Souvisí\n- a.md\n'), []);
 });
+
+test('pod nadpisem s datem callu je každá odrážka vlastní vlajka', () => {
+  const flags = parseFlags('# Flags\n\n## 2026-12-10 (call W4)\n- **Málo času.** Točí jen o víkendu.\n- Nemá nabídku: řeší se příště.\n\n## 🔴 Rozpočet\n\n**Stav:** aktivní\n');
+  assert.deepEqual(flags.map((f) => [f.title, f.severity]), [['Málo času', 'watch'], ['Nemá nabídku', 'watch'], ['Rozpočet', 'critical']]);
+  assert.match(flags[0].body, /call W4/);
+});

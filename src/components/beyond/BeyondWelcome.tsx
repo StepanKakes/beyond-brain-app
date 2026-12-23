@@ -37,7 +37,7 @@ function getGreeting(name: string): string {
   if (hour >= 5 && hour < 11) return `Dobré ráno, ${name}.`;
   if (hour >= 11 && hour < 17) return `Ahoj, ${name}.`;
   if (hour >= 17 && hour < 22) return `Dobrý večer, ${name}.`;
-  return 'Tady jsem.';
+  return 'Tady jsem';
 }
 
 type Suggestion = { tag: string; text: string; prompt: string };

@@ -91,7 +91,7 @@ export default function BeyondCodeBlock({
           type="button"
           onClick={handleOpenAsPage}
           title="Zobrazit jako živou stránku v postranním panelu"
-          className="bb-code-fab absolute left-2 top-2 z-10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium"
+          className="bb-code-fab absolute left-2 top-2 z-10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium"
         >
           <PanelRight className="h-[13px] w-[13px]" strokeWidth={1.9} />
           Otevřít jako stránku

@@ -1,66 +1,31 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  X,
-  Plug,
-  Plus,
-  RefreshCw,
-  Globe,
-  Terminal,
-  Check,
-  AlertTriangle,
-  ChevronDown,
-  ShieldCheck,
-  Zap,
-} from './icons';
-import BeyondConnectedApps from './BeyondConnectedApps';
+import { AnimatePresence } from 'framer-motion';
+
+import { ChevronDown, Plus } from './icons';
 import { useBeyondConnectors } from './useBeyondConnectors';
-import RubberSegment from './bits/RubberSegment';
-import { HoldToDelete, Spinner } from './ui';
+import { HoldToDelete, Spinner, Switch, Tabs } from './ui';
+import Dialog from './ui/Dialog';
+import { Group, Row } from './settings/parts';
 import { applyToCurrentChat } from './beyondConnectorsApi';
 import type { Connector, ConnectorStatus, Preset } from './beyondConnectorsApi';
 
 /**
- * Beyond Brain — Konektory (MCP servers) panel.
+ * Beyond Brain — Konektory (MCP servery), jedna oblast nastavení.
  *
- * Slide-in sheet (mirrors BeyondFilePreview) that lets the user add and manage
- * MCP servers exactly like the Claude app: a quick-add gallery of popular
- * remote connectors, a custom form (remote URL or local command), and a live
- * list with per-connector status, enable toggle, OAuth "Připojit", test and
- * remove. Opened via the sidebar "Konektory" item (a `beyond:open-connectors`
- * event handled in BeyondApp).
+ * Nahoře to, co je připojené, se stavem a vypínačem. Pod tím nabídka
+ * oblíbených. Přidání vlastního serveru je v okně, aby formulář nezabíral
+ * místo pořád.
  */
 
-const STATUS_META: Record<
-  ConnectorStatus,
-  { label: string; className: string }
-> = {
-  connected: { label: 'Připojeno', className: 'bg-[var(--bb-work-soft)] text-[color:var(--bb-work)]' },
-  needs_auth: { label: 'Vyžaduje přihlášení', className: 'bg-[var(--bb-warn-soft)] text-[color:var(--bb-warn)]' },
-  authorizing: { label: 'Přihlašování…', className: 'bg-[var(--bb-p3-soft)] text-[color:var(--bb-p3)]' },
-  error: { label: 'Chyba', className: 'bg-[var(--bb-danger-soft)] text-[color:var(--bb-danger)]' },
-  unknown: { label: 'Neověřeno', className: 'bg-beyond-ink/[0.04] text-beyond-dim' },
+const STATUS_META: Record<ConnectorStatus, { label: string; tone: string }> = {
+  connected: { label: 'Připojeno', tone: 'ok' },
+  needs_auth: { label: 'Čeká na přihlášení', tone: 'warn' },
+  authorizing: { label: 'Přihlašuje se', tone: 'warn' },
+  error: { label: 'Chyba spojení', tone: 'bad' },
+  unknown: { label: 'Neověřeno', tone: 'off' },
 };
 
-function StatusPill({ connector }: { connector: Connector }) {
-  if (!connector.enabled) {
-    return (
-      <span className="inline-flex items-center rounded-full bg-beyond-ink/[0.04] px-2 py-0.5 text-[11px] font-medium text-beyond-faint">
-        Vypnuto
-      </span>
-    );
-  }
-  const meta = STATUS_META[connector.status] || STATUS_META.unknown;
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.className}`}
-    >
-      {meta.label}
-    </span>
-  );
-}
-
-export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
+export default function BeyondConnectors() {
   const { connectors, presets, loading, error, create, update, remove, test, connect, finish } =
     useBeyondConnectors(true);
   // A connector whose login ended on a loopback address: the person pastes
@@ -110,17 +75,17 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
   const handleSubmit = async () => {
     setFormError(null);
     const trimmedName = name.trim();
-    if (!trimmedName) return setFormError('Zadejte název.');
+    if (!trimmedName) return setFormError('Napiš název');
 
     try {
       setSubmitting(true);
       let created: Connector;
       if (mode === 'local') {
-        if (!command.trim()) return setFormError('Zadejte příkaz.');
+        if (!command.trim()) return setFormError('Napiš příkaz');
         const args = argsStr.trim() ? argsStr.trim().split(/\s+/) : [];
         created = await create({ name: trimmedName, transport: 'stdio', command: command.trim(), args });
       } else {
-        if (!url.trim()) return setFormError('Zadejte URL.');
+        if (!url.trim()) return setFormError('Vlož adresu serveru');
         const useToken = advanced && token.trim();
         created = await create({
           name: trimmedName,
@@ -136,20 +101,20 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
 
       // If the server needs OAuth, kick off the browser flow immediately.
       if (created.auth === 'oauth' && !(created.oauth?.connected)) {
-        setNotice(`„${created.name}" vyžaduje přihlášení — otevírám okno…`);
+        setNotice(`${created.name} vyžaduje přihlášení, otevírám okno`);
         setBusyId(created.id);
         const res = await connect(created.id);
         setBusyId(null);
         if (!res.ok) {
-          setNotice(res.error || 'Přihlášení selhalo.');
+          setNotice(res.error || 'Přihlášení se nepovedlo');
           return;
         }
-        await applyLive(`„${created.name}" připojeno.`);
+        await applyLive(`${created.name} připojeno.`);
       } else {
-        await applyLive(`„${created.name}" přidán.`);
+        await applyLive(`${created.name} přidán.`);
       }
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Přidání selhalo.');
+      setFormError(e instanceof Error ? e.message : 'Přidání se nepovedlo');
     } finally {
       setSubmitting(false);
     }
@@ -161,7 +126,7 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
     try {
       await fn();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'Operace selhala.');
+      setNotice(e instanceof Error ? e.message : 'Nepovedlo se to');
     } finally {
       setBusyId(null);
     }
@@ -172,15 +137,15 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
   const applyLive = async (label: string) => {
     const applied = await applyToCurrentChat();
     if (applied.ok && applied.live) {
-      setNotice(`${label} Aktivní i v tomto chatu — můžeš rovnou psát.`);
+      setNotice(`${label} Platí i v otevřeném chatu`);
     } else {
-      setNotice(`${label} Projeví se v novém chatu.`);
+      setNotice(`${label} Platí v novém chatu`);
     }
   };
 
   const handleConnect = (c: Connector) =>
     withBusy(c.id, async () => {
-      setNotice(`Otevírám přihlášení pro „${c.name}"…`);
+      setNotice(`Otevírám přihlášení pro ${c.name}`);
       const res = await connect(c.id);
       if (res.manual) {
         setManualFor({ id: c.id, redirectUri: res.redirectUri || 'http://127.0.0.1:3001/callback' });
@@ -189,29 +154,29 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
         return;
       }
       if (!res.ok) {
-        setNotice(res.error || 'Přihlášení selhalo.');
+        setNotice(res.error || 'Přihlášení se nepovedlo');
         return;
       }
-      setNotice(`„${c.name}" připojeno. Aktivuji v tomto chatu…`);
-      await applyLive(`„${c.name}" připojeno.`);
+      setNotice(`${c.name} připojeno. Zapínám v otevřeném chatu`);
+      await applyLive(`${c.name} připojeno.`);
     });
 
   const handleFinish = (c: Connector) =>
     withBusy(c.id, async () => {
       const res = await finish(c.id, manualUrl.trim());
       if (!res.ok) {
-        setNotice('Přihlášení se nepodařilo dokončit.');
+        setNotice('Přihlášení se nepovedlo dokončit');
         return;
       }
       setManualFor(null);
       setManualUrl('');
-      setNotice(`„${c.name}" připojeno. Aktivuji v tomto chatu…`);
-      await applyLive(`„${c.name}" připojeno.`);
+      setNotice(`${c.name} připojeno. Zapínám v otevřeném chatu`);
+      await applyLive(`${c.name} připojeno.`);
     });
 
   const handleApply = (c: Connector) =>
     withBusy(c.id, async () => {
-      setNotice('Aktivuji v tomto chatu…');
+      setNotice('Zapínám v otevřeném chatu');
       await applyLive('Hotovo.');
     });
 
@@ -219,7 +184,7 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
     withBusy(c.id, async () => {
       const res = await test(c.id);
       const label = STATUS_META[res.status]?.label || res.status;
-      setNotice(`Test „${c.name}": ${label}${res.detail ? ` — ${res.detail}` : ''}`);
+      setNotice(`Test ${c.name}: ${label}${res.detail ? `, ${res.detail}` : ''}`);
     });
 
   const handleToggle = (c: Connector) =>
@@ -229,54 +194,57 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
     return withBusy(c.id, () => remove(c.id));
   };
 
+  const mine = new Set(connectors.map((c) => c.name.toLowerCase()));
+  const offered = presets.filter((p) => !mine.has(p.name.toLowerCase()));
+
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
-      className="bb-sheetscrim"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ duration: 0.28, ease: [0.21, 1.02, 0.73, 1] }}
-        className="bb-scope bb-sheet flex h-full w-full max-w-[640px] flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <header className="flex flex-shrink-0 items-center gap-2.5 border-b border-beyond-ink/[0.06] px-6 py-4">
-          <Plug className="h-[18px] w-[18px] flex-shrink-0 text-beyond-dim" strokeWidth={1.8} />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[17px] font-semibold leading-tight tracking-[-0.015em] text-beyond-ink">
-              Konektory
-            </h2>
-            <p className="text-[12px] text-beyond-faint">
-              Připoj MCP servery, projeví se v novém chatu
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Zavřít"
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-beyond-faint transition-colors hover:bg-beyond-ink/[0.04] hover:text-beyond-dim"
-          >
-            <X className="h-[16px] w-[16px]" strokeWidth={1.8} />
+    <>
+      {notice && <p className="bb-sg__note bb-enter" role="status">{notice}</p>}
+
+      <Group
+        title="Moje konektory"
+        action={(
+          <button type="button" className="bb-pill bb-pill--sm" onClick={() => { resetForm(); setShowForm(true); }}>
+            <Plus size={15} /> Přidat vlastní
           </button>
-        </header>
+        )}
+      >
+        {loading && connectors.length === 0 ? (
+          <div className="bb-sr"><Spinner /></div>
+        ) : error ? (
+          <div className="bb-sr"><span className="bb-sg__err">{error}</span></div>
+        ) : connectors.length === 0 ? (
+          <div className="bb-sr"><span className="bb-sr__s">Zatím žádný, vyber si níž nebo přidej vlastní</span></div>
+        ) : (
+          connectors.map((c) => (
+            <ConnectorRow
+              key={c.id}
+              connector={c}
+              busy={busyId === c.id}
+              onConnect={() => handleConnect(c)}
+              manual={manualFor?.id === c.id ? { redirectUri: manualFor.redirectUri, url: manualUrl, setUrl: setManualUrl, onFinish: () => handleFinish(c), onCancel: () => setManualFor(null) } : null}
+              onApply={() => handleApply(c)}
+              onTest={() => handleTest(c)}
+              onToggle={() => handleToggle(c)}
+              onRemove={() => handleRemove(c)}
+            />
+          ))
+        )}
+      </Group>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          {notice && (
-            <div className="mb-4 rounded-xl bg-beyond-ink/[0.03] px-3.5 py-2.5 text-[12.5px] text-beyond-dim">
-              {notice}
-            </div>
-          )}
+      {offered.length > 0 && (
+        <Group title="Oblíbené">
+          {offered.map((p) => (
+            <Row key={p.id} title={p.name} sub={p.description}>
+              <button type="button" className="bb-pill" onClick={() => applyPreset(p)}>Přidat</button>
+            </Row>
+          ))}
+        </Group>
+      )}
 
-          {/* Add form / trigger */}
-          {showForm ? (
+      <AnimatePresence>
+        {showForm && (
+          <Dialog title={name && url ? `Přidat ${name}` : 'Vlastní konektor'} onClose={closeForm}>
             <AddForm
               mode={mode}
               setMode={setMode}
@@ -296,89 +264,13 @@ export default function BeyondConnectors({ onClose }: { onClose: () => void }) {
               setToken={setToken}
               submitting={submitting}
               formError={formError}
-              onSubmit={handleSubmit}
+              onSubmit={() => void handleSubmit()}
               onCancel={closeForm}
             />
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                resetForm();
-                setShowForm(true);
-              }}
-              className="mb-5 inline-flex items-center gap-2 bb-btn-primary rounded-full px-4 py-2 text-[13px] font-medium"
-            >
-              <Plus className="h-[15px] w-[15px]" strokeWidth={2} />
-              Přidat vlastní konektor
-            </button>
-          )}
-
-          {/* Preset gallery */}
-          {!showForm && presets.length > 0 && (
-            <section className="mb-6">
-              <p className="mb-2 text-[10px] uppercase tracking-wider text-beyond-faint">
-                Oblíbené
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {presets.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => applyPreset(p)}
-                    className="group flex flex-col items-start gap-1 rounded-2xl border border-beyond-line px-3.5 py-3 text-left transition-colors hover:border-beyond-ink/20 hover:bg-beyond-ink/[0.02]"
-                  >
-                    <span className="flex items-center gap-2 text-[13.5px] font-medium text-beyond-ink">
-                      <Globe className="h-[14px] w-[14px] text-beyond-faint" strokeWidth={1.8} />
-                      {p.name}
-                    </span>
-                    <span className="line-clamp-2 text-[11.5px] leading-snug text-beyond-faint">
-                      {p.description}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Connector list */}
-          <section>
-            <p className="mb-2 text-[10px] uppercase tracking-wider text-beyond-faint">
-              Moje konektory
-            </p>
-
-            {loading && connectors.length === 0 ? (
-              <div className="flex items-center justify-center py-8 text-beyond-faint">
-                <Spinner />
-              </div>
-            ) : error ? (
-              <p className="py-4 text-[13px] text-[color:var(--bb-danger)]">{error}</p>
-            ) : connectors.length === 0 ? (
-              <p className="py-4 text-[13px] text-beyond-faint">
-                Zatím žádné konektory. Přidej první nahoře.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {connectors.map((c) => (
-                  <ConnectorRow
-                    key={c.id}
-                    connector={c}
-                    busy={busyId === c.id}
-                    onConnect={() => handleConnect(c)}
-                    manual={manualFor?.id === c.id ? { redirectUri: manualFor.redirectUri, url: manualUrl, setUrl: setManualUrl, onFinish: () => handleFinish(c), onCancel: () => setManualFor(null) } : null}
-                    onApply={() => handleApply(c)}
-                    onTest={() => handleTest(c)}
-                    onToggle={() => handleToggle(c)}
-                    onRemove={() => handleRemove(c)}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <BeyondConnectedApps />
-        </div>
-      </motion.div>
-    </motion.div>
+          </Dialog>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -408,168 +300,65 @@ type AddFormProps = {
   onCancel: () => void;
 };
 
-const inputClass =
-  'bb-field w-full rounded-xl px-3 py-2 text-[13.5px]';
-
-function AddForm(props: AddFormProps) {
-  const {
-    mode,
-    setMode,
-    name,
-    setName,
-    url,
-    setUrl,
-    transport,
-    setTransport,
-    command,
-    setCommand,
-    argsStr,
-    setArgsStr,
-    advanced,
-    setAdvanced,
-    token,
-    setToken,
-    submitting,
-    formError,
-    onSubmit,
-    onCancel,
-  } = props;
-
+function AddForm(p: AddFormProps) {
   return (
-    <div className="mb-6 rounded-2xl border border-beyond-line p-4">
-      {/* Type toggle */}
-      <div className="mb-3">
-        <RubberSegment
-          aria-label="Druh konektoru"
-          items={[
-            { value: 'remote', label: 'Vzdálený', icon: <Globe size={13} /> },
-            { value: 'local', label: 'Lokální', icon: <Terminal size={13} /> },
-          ]}
-          value={mode}
-          onChange={(v) => setMode(v as typeof mode)}
-          trackColor="var(--bb-bg2)"
-          radius={999}
-          size="sm"
-          equalSlots={false}
-        />
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        <input
-          className={inputClass}
-          placeholder="Název (např. Notion)"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoFocus
-        />
-
-        {mode === 'remote' ? (
-          <>
-            <input
-              className={inputClass}
-              placeholder="https://mcp.priklad.com/mcp"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-            <div className="flex items-center gap-2">
-              <span className="text-[12px] text-beyond-faint">Přenos:</span>
-              <RubberSegment
-                aria-label="Přenos"
-                items={[
-                  { value: 'http', label: 'HTTP' },
-                  { value: 'sse', label: 'SSE' },
-                ]}
-                value={transport}
-                onChange={(v) => setTransport(v as typeof transport)}
-                trackColor="var(--bb-bg2)"
-                radius={999}
-                size="sm"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setAdvanced(!advanced)}
-              className="inline-flex items-center gap-1 self-start text-[12px] text-beyond-faint transition-colors hover:text-beyond-dim"
-            >
-              <ChevronDown
-                className={`h-[13px] w-[13px] transition-transform ${advanced ? 'rotate-180' : ''}`}
-                strokeWidth={1.8}
-              />
-              Pokročilé
-            </button>
-            {advanced && (
-              <div className="rounded-xl bg-beyond-ink/[0.02] p-3">
-                <label className="mb-1 block text-[11.5px] text-beyond-faint">
-                  Autorizační token (Bearer) — jen když server nepoužívá OAuth
-                </label>
-                <input
-                  className={inputClass}
-                  placeholder="sk-… / token"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                />
-                <p className="mt-1.5 flex items-start gap-1 text-[11px] text-beyond-faint">
-                  <ShieldCheck className="mt-0.5 h-[12px] w-[12px] flex-shrink-0" strokeWidth={1.8} />
-                  Když necháš prázdné, OAuth se rozpozná automaticky a nabídne „Připojit".
-                </p>
+    <form className="bb-form" onSubmit={(e) => { e.preventDefault(); p.onSubmit(); }}>
+      <Tabs
+        label="Druh konektoru"
+        value={p.mode}
+        onChange={(v) => p.setMode(v as typeof p.mode)}
+        items={[{ key: 'remote', label: 'Na internetu' }, { key: 'local', label: 'Na stroji brainu' }]}
+      />
+      <label className="bb-form__f">
+        <span>Název</span>
+        <input className="bb-inp" placeholder="Notion" value={p.name} onChange={(e) => p.setName(e.target.value)} autoFocus />
+      </label>
+      {p.mode === 'remote' ? (
+        <>
+          <label className="bb-form__f">
+            <span>Adresa serveru</span>
+            <input className="bb-inp" placeholder="https://mcp.priklad.com/mcp" value={p.url} onChange={(e) => p.setUrl(e.target.value)} />
+          </label>
+          <button type="button" className="bb-more-b" aria-expanded={p.advanced} onClick={() => p.setAdvanced(!p.advanced)}>
+            <ChevronDown size={14} /> Pokročilé
+          </button>
+          {p.advanced && (
+            <div className="bb-form bb-enter">
+              <div className="bb-form__f">
+                <span>Přenos</span>
+                <Tabs label="Přenos" value={p.transport} onChange={(v) => p.setTransport(v as typeof p.transport)} items={[{ key: 'http', label: 'HTTP' }, { key: 'sse', label: 'SSE' }]} />
               </div>
-            )}
-          </>
-        ) : (
-          <>
-            <input
-              className={inputClass}
-              placeholder="Příkaz (např. npx)"
-              value={command}
-              onChange={(e) => setCommand(e.target.value)}
-            />
-            <input
-              className={inputClass}
-              placeholder="Argumenty (mezerou oddělené) — např. -y @modelcontextprotocol/server-everything"
-              value={argsStr}
-              onChange={(e) => setArgsStr(e.target.value)}
-            />
-          </>
-        )}
-
-        {formError && <p className="text-[12.5px] text-[color:var(--bb-danger)]">{formError}</p>}
-
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={submitting}
-            className="inline-flex items-center gap-2 bb-btn-primary rounded-full px-4 py-2 text-[13px] font-medium disabled:opacity-50"
-          >
-            {submitting && <Spinner size={14} />}
-            Přidat
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-full px-4 py-2 text-[13px] text-beyond-dim transition-colors hover:bg-beyond-ink/[0.04]"
-          >
-            Zrušit
-          </button>
-        </div>
+              <label className="bb-form__f">
+                <span>Token, jen když server nemá vlastní přihlášení</span>
+                <input className="bb-inp" type="password" autoComplete="off" value={p.token} onChange={(e) => p.setToken(e.target.value)} />
+              </label>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <label className="bb-form__f">
+            <span>Příkaz</span>
+            <input className="bb-inp" placeholder="npx" value={p.command} onChange={(e) => p.setCommand(e.target.value)} />
+          </label>
+          <label className="bb-form__f">
+            <span>Argumenty oddělené mezerou</span>
+            <input className="bb-inp" placeholder="-y @modelcontextprotocol/server-everything" value={p.argsStr} onChange={(e) => p.setArgsStr(e.target.value)} />
+          </label>
+        </>
+      )}
+      {p.formError && <p className="bb-sg__err">{p.formError}</p>}
+      <div className="bb-dialog__acts">
+        <button type="button" className="bb-pill" onClick={p.onCancel}>Zrušit</button>
+        <button type="submit" className="bb-pill bb-pill--primary" disabled={p.submitting}>{p.submitting && <Spinner size={14} />} Přidat</button>
       </div>
-    </div>
+    </form>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Connector row
-// ---------------------------------------------------------------------------
+/** Jeden konektor: stav a vypínač v řádku, ostatní po rozbalení. */
 function ConnectorRow({
-  connector: c,
-  busy,
-  onConnect,
-  manual,
-  onApply,
-  onTest,
-  onToggle,
-  onRemove,
+  connector: c, busy, onConnect, manual, onApply, onTest, onToggle, onRemove,
 }: {
   connector: Connector;
   busy: boolean;
@@ -580,116 +369,54 @@ function ConnectorRow({
   onToggle: () => void;
   onRemove: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const isRemote = c.transport !== 'stdio';
-  const needsConnect =
-    c.auth === 'oauth' && (c.status === 'needs_auth' || c.status === 'error' || !c.oauth?.connected);
+  const needsConnect = c.auth === 'oauth' && (c.status === 'needs_auth' || c.status === 'error' || !c.oauth?.connected);
+  const status = !c.enabled ? { label: 'Vypnuto', tone: 'off' } : STATUS_META[c.status] || STATUS_META.unknown;
 
   return (
-    <li className="rounded-2xl border border-beyond-line px-4 py-3">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-beyond-ink/[0.04] text-beyond-dim">
-          {isRemote ? (
-            <Globe className="h-[15px] w-[15px]" strokeWidth={1.8} />
-          ) : (
-            <Terminal className="h-[15px] w-[15px]" strokeWidth={1.8} />
-          )}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-[14px] font-medium text-beyond-ink">{c.name}</span>
-            <StatusPill connector={c} />
-          </div>
-          <p className="mt-0.5 truncate text-[12px] text-beyond-faint">
-            {isRemote ? c.url : `${c.command} ${c.args.join(' ')}`.trim()}
-          </p>
-          {c.status === 'error' && c.lastError && (
-            <p className="mt-1 flex items-start gap-1 text-[11.5px] text-[color:var(--bb-danger)]">
-              <AlertTriangle className="mt-0.5 h-[12px] w-[12px] flex-shrink-0" strokeWidth={1.8} />
-              {c.lastError}
-            </p>
-          )}
+    <div className="bb-cn">
+      <div className="bb-sr">
+        <button type="button" className="bb-cn__b" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <ChevronDown size={16} className="bb-cn__chev" aria-hidden />
+          <span className="bb-sr__l">
+            <span className="bb-sr__t">{c.name}</span>
+            <span className="bb-cn__st" data-tone={status.tone}>{status.label}</span>
+          </span>
+        </button>
+        <div className="bb-sr__r">
+          {busy && <Spinner size={16} />}
+          {needsConnect && c.enabled && <button type="button" className="bb-pill bb-pill--primary" disabled={busy} onClick={onConnect}>Připojit</button>}
+          <Switch on={c.enabled} onChange={onToggle} label={`Konektor ${c.name}`} />
         </div>
-        {busy && <span className="mt-1 flex-shrink-0 text-beyond-faint"><Spinner size={16} /></span>}
       </div>
 
       {manual && (
-        <div className="mt-3 flex flex-col gap-2 rounded-xl bg-beyond-ink/[0.04] px-3 py-3 pl-3 text-[12.5px] text-beyond-dim">
-          <p className="text-beyond-ink">
-            Tenhle server nedovolí přesměrování na naši adresu, jen na <span className="font-mono">{manual.redirectUri}</span>.
-            Přihlaš se v otevřeném okně; skončí na stránce, která nejde načíst. Zkopíruj celou adresu z jeho adresního řádku a vlož ji sem.
+        <div className="bb-cn__more bb-form bb-enter">
+          <p className="bb-dialog__text">
+            Tenhle server neumí přesměrovat zpátky sem. Přihlas se v otevřeném okně, skončí na stránce, která nejde načíst.
+            Zkopíruj její celou adresu a vlož ji sem
           </p>
-          <input
-            id={`bb-oauth-finish-${c.id}`}
-            type="url"
-            value={manual.url}
-            onChange={(e) => manual.setUrl(e.target.value)}
-            placeholder={`${manual.redirectUri}?code=…&state=…`}
-            className="w-full rounded-lg border border-beyond-line bg-beyond-paper px-3 py-2 font-mono text-[12px] text-beyond-ink"
-          />
-          <div className="flex gap-1.5">
-            <RowAction onClick={manual.onFinish} disabled={busy || !manual.url.trim()} primary>Dokončit</RowAction>
-            <RowAction onClick={manual.onCancel} disabled={busy}>Zrušit</RowAction>
+          <input id={`bb-oauth-finish-${c.id}`} className="bb-inp" type="url" value={manual.url} onChange={(e) => manual.setUrl(e.target.value)} placeholder={`${manual.redirectUri}?code=…`} />
+          <div className="bb-dialog__acts">
+            <button type="button" className="bb-pill" disabled={busy} onClick={manual.onCancel}>Zrušit</button>
+            <button type="button" className="bb-pill bb-pill--primary" disabled={busy || !manual.url.trim()} onClick={manual.onFinish}>Dokončit</button>
           </div>
         </div>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-11">
-        {needsConnect && (
-          <RowAction onClick={onConnect} disabled={busy} primary>
-            <RefreshCw className="h-[12px] w-[12px]" strokeWidth={2} />
-            {c.oauth?.connected ? 'Znovu připojit' : 'Připojit'}
-          </RowAction>
-        )}
-        {c.auth === 'oauth' && c.oauth?.connected && c.status === 'connected' && (
-          <RowAction onClick={onConnect} disabled={busy}>
-            <RefreshCw className="h-[12px] w-[12px]" strokeWidth={1.8} />
-            Znovu připojit
-          </RowAction>
-        )}
-        {c.enabled && (
-          <RowAction onClick={onApply} disabled={busy}>
-            <Zap className="h-[12px] w-[12px]" strokeWidth={1.8} />
-            Použít v tomto chatu
-          </RowAction>
-        )}
-        {isRemote && (
-          <RowAction onClick={onTest} disabled={busy}>
-            <Check className="h-[12px] w-[12px]" strokeWidth={1.8} />
-            Test
-          </RowAction>
-        )}
-        <RowAction onClick={onToggle} disabled={busy}>
-          {c.enabled ? 'Vypnout' : 'Zapnout'}
-        </RowAction>
-        <HoldToDelete onDelete={onRemove} disabled={busy} doneLabel="Odebráno">Podrž a odeber</HoldToDelete>
-      </div>
-    </li>
-  );
-}
-
-function RowAction({
-  onClick,
-  disabled,
-  primary,
-  danger,
-  children,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  const base =
-    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors disabled:opacity-50';
-  const tone = primary
-    ? 'bb-btn-primary'
-    : danger
-      ? 'text-[color:var(--bb-danger)] hover:bg-[var(--bb-danger-soft)]'
-      : 'bg-beyond-ink/[0.04] text-beyond-dim hover:bg-beyond-ink/[0.08]';
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`${base} ${tone}`}>
-      {children}
-    </button>
+      {open && (
+        <div className="bb-cn__more bb-enter">
+          <p className="bb-cn__url">{isRemote ? c.url : `${c.command} ${c.args.join(' ')}`.trim()}</p>
+          {c.status === 'error' && c.lastError && <p className="bb-sg__err">{c.lastError}</p>}
+          <div className="bb-cn__acts">
+            {c.enabled && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onApply}>Použít v otevřeném chatu</button>}
+            {c.auth === 'oauth' && !needsConnect && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onConnect}>Přihlásit znovu</button>}
+            {isRemote && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onTest}>Vyzkoušet spojení</button>}
+            <HoldToDelete onDelete={onRemove} disabled={busy} doneLabel="Odebráno">Podrž a odeber</HoldToDelete>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

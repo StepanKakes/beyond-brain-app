@@ -1,3 +1,4 @@
+import { askWhy } from '../ui/ask';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Empty, ago, usePolled } from './bits';
@@ -57,7 +58,7 @@ export default function ObsahPage({ onOpenStudio, onOpenClient }: { onOpenStudio
   // Not good: say why in a word or two, the brain reads the reasons in the
   // evening and proposes better next time. Empty is allowed.
   const discard = async (item: ObsahItem) => {
-    const why = window.prompt('Proč to není dobré? (nepovinné, brain se z toho učí)', '');
+    const why = await askWhy();
     if (why === null) return;
     await patchObsah(item.id, { state: 'zahozeno', ...(why.trim() ? { note: `zahozeno: ${why.trim()}` } : {}) });
     void data.reload();

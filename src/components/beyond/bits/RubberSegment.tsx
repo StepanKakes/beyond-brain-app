@@ -124,9 +124,11 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
   const edgeL = useMotionValue(0);
   const edgeR = useMotionValue(0);
   const innerW = useMotionValue(0);
+  /* Přeměření musí překreslit jezdec, i když vyjdou stejná čísla jako minule. */
+  const tick = useMotionValue(0);
   const thumbRadius = Math.max(0, radius - inset);
   const clipPath = useTransform(
-    () => `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`
+    () => (tick.get(), `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`)
   );
 
   const t = (seconds: number) => seconds / speed;
@@ -148,11 +150,13 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
     slots.current = list.map((_, i) => {
       const el = itemRefs.current[i];
       if (!el) return { l: 0, r: 0 };
-      const r = el.getBoundingClientRect();
-      return { l: r.left - rect.left - inset, r: r.right - rect.left - inset };
+      // Rozměry z rozvržení, ne z obrazovky: v dialogu, který se zrovna
+      // zvětšuje, by getBoundingClientRect vrátil zmenšené hodnoty.
+      return { l: el.offsetLeft - inset, r: el.offsetLeft + el.offsetWidth - inset };
     });
-    innerW.set(rect.width - inset * 2);
+    innerW.set(track.clientWidth - inset * 2);
     jumpTo(committed.current);
+    tick.set(tick.get() + 1);
   };
 
   const listKey = list.map(item => item.value).join('|');

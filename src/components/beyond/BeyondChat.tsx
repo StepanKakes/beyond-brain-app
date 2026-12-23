@@ -1270,10 +1270,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       // "thinking" forever — sendMessage would silently drop the message. Keep
       // the text and tell the user.
       if (!isConnected) {
-        window.alert(
-          'Není spojení se serverem — nejspíš vypršelo přihlášení nebo se server restartuje. ' +
-          'Obnov stránku (Cmd/Ctrl+R); tvůj text tu zůstal.',
-        );
+        toast('Není spojení se serverem', 'Text tu zůstal. Zkus to za chvíli, nebo obnov stránku');
         return;
       }
 
@@ -1637,7 +1634,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
           title="Seznam chatů s tímto klientem"
         >
-          <span className="flex-shrink-0 text-[13.5px] font-medium text-beyond-ink">{client.name}</span>
+          <span className="flex-shrink-0 text-[14px] font-medium text-beyond-ink">{client.name}</span>
           <span className="truncate text-[13px] text-beyond-faint">
             {activeSession ? `· ${activeSession.title}` : client.week ? `· ${client.week}` : client.name === 'Nový chat' ? '' : '· Nový chat'}
           </span>
@@ -1735,7 +1732,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
             <div className="flex min-h-[58vh] flex-col items-center justify-center gap-5 text-center">
               <BeyondBrainMark size={88} side={0.76} animate="pulse" />
               <p className="text-[14px] text-beyond-faint">
-                {loadingHistory ? 'Načítám…' : 'Tady jsem.'}
+                {loadingHistory ? 'Načítám…' : 'Tady jsem'}
               </p>
             </div>
           )}

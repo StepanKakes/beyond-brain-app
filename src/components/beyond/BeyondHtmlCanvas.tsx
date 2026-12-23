@@ -132,7 +132,7 @@ export default function BeyondHtmlCanvas({
         <header className="flex flex-shrink-0 items-center gap-2.5 border-b border-beyond-ink/[0.06] px-5 py-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-medium text-beyond-ink">{heading}</p>
-            <p className="truncate text-[11px] text-beyond-faint">HTML stránka · živý náhled</p>
+            <p className="truncate text-[12px] text-beyond-faint">HTML stránka · živý náhled</p>
           </div>
 
           {/* Preview / Code segmented control */}

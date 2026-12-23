@@ -7,6 +7,7 @@ import { Switch, Tabs } from '../ui';
 import { classifyFile } from '../beyondFilePaths';
 import { basename, createFile, dirname, fetchFile, fetchGraph, fetchTree, flattenFiles, type FilePayload, type Graph, type TreeNode } from './api';
 import FileGraph, { GROUP_LABEL, groupOf } from './FileGraph';
+import Dialog from '../ui/Dialog';
 
 /**
  * Beyond Brain — Soubory.
@@ -228,7 +229,7 @@ export default function FilesPage({ path, onOpen }: { path: string | null; onOpe
             <LinkList title="Odkazují sem" items={links.in} onOpen={select} />
           </>
         ) : (
-          <p className="bb-fx__empty">Vyber soubor, tady uvidíš, s čím je propojený.</p>
+          <p className="bb-fx__empty">Vyber soubor, tady uvidíš, s čím je propojený</p>
         )}
       </aside>
       {newReel && (
@@ -299,27 +300,19 @@ function NewReelDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
   };
 
   return (
-    <div className="bb-dialog__scrim" onClick={onClose} role="presentation">
-      <div className="bb-dialog" role="dialog" aria-modal="true" aria-labelledby="bb-reel-title" onClick={(e) => e.stopPropagation()}>
-        <div className="bb-dialog__head" id="bb-reel-title">Nový reels script</div>
-        <div className="bb-dialog__body">
-          <input
-            className="bb-set__in"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void create(); if (e.key === 'Escape') onClose(); }}
-            placeholder="O čem je, třeba Proč nikdo neodpovídá"
-            aria-label="Název scriptu"
-            autoFocus
-          />
-          {err && <p className="bb-fx__err">{err}</p>}
-          <div className="bb-set__acts">
-            <button type="button" className="bb-pill bb-pill--primary" disabled={!slug || busy} onClick={() => void create()}>Založit</button>
-            <button type="button" className="bb-pill" onClick={onClose}>Zrušit</button>
-          </div>
+    <Dialog title="Nový reels script" onClose={onClose}>
+      <form className="bb-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+        <label className="bb-form__f">
+          <span>O čem je</span>
+          <input className="bb-inp" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Proč nikdo neodpovídá" autoFocus />
+        </label>
+        {err && <p className="bb-sg__err">{err}</p>}
+        <div className="bb-dialog__acts">
+          <button type="button" className="bb-pill" onClick={onClose}>Zrušit</button>
+          <button type="submit" className="bb-pill bb-pill--primary" disabled={!slug || busy}>Založit</button>
         </div>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }
 

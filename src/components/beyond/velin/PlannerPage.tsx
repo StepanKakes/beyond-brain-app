@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 import { Planner, type PanelProps } from '../../../planner/Planner';
@@ -62,7 +63,7 @@ function SidePanel({ title, onClose, expandable, children }: PanelProps) {
             </button>
           ) : null}
           <button type="button" className="pl-icon" aria-label="Zavřít" onClick={onClose}>
-            ×
+            <X size={18} />
           </button>
         </header>
         <div className="pl-panel-body">{children}</div>

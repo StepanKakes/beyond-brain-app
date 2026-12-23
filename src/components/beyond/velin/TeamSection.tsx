@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+
 import { UserPlus } from '../icons';
+import Dialog from '../ui/Dialog';
+import { Group, Row } from '../settings/parts';
 
 import { authenticatedFetch } from '../../../utils/api';
 
@@ -14,8 +18,8 @@ import { authenticatedFetch } from '../../../utils/api';
  * `/register` stays the one-time first-run setup, so opening the app to a
  * second person never opens registration to anyone who can reach the port.
  *
- * The form lives behind a button rather than sitting open: adding a teammate is
- * a rare act and a permanently visible password field is noise.
+ * The form lives in a dialog: adding a teammate is a rare act and a permanently
+ * visible password field is noise.
  */
 
 type TeamMember = {
@@ -73,86 +77,56 @@ export default function TeamSection() {
     }
   };
 
+  const close = () => {
+    setAdding(false);
+    setError(null);
+  };
   return (
-    <div>
-      {members && members.length > 0 && (
-        <div className="bb-prom" style={{ marginBottom: 12 }}>
-          {members.map((m) => (
-            <div key={m.id} className="bb-prom__i">
-              <span className="bb-prom__age">{m.person?.displayName || '—'}</span>
-              <span>
-                {m.username}
-                {m.isMe && <span style={{ color: 'var(--bb-ink3)' }}> · ty</span>}
-                {!m.person && (
-                  <span style={{ color: 'var(--bb-ink3)' }}>
-                    {' '}· bez napojení na jméno v brainu
-                  </span>
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!adding ? (
-        <button type="button" className="bb-pill" onClick={() => setAdding(true)}>
-          <UserPlus size={14} strokeWidth={1.8} /> Přidat člověka
-        </button>
-      ) : (
-        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <label style={{ fontSize: 12, color: 'var(--bb-ink3)' }}>
-            Přihlašovací jméno
-            <input
-              className="bb-field"
-              style={{ width: '100%', marginTop: 4, padding: '9px 11px', borderRadius: 'var(--bb-rs)' }}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="off"
-              autoFocus
-            />
-          </label>
-          <label style={{ fontSize: 12, color: 'var(--bb-ink3)' }}>
-            Heslo
-            <input
-              className="bb-field"
-              style={{ width: '100%', marginTop: 4, padding: '9px 11px', borderRadius: 'var(--bb-rs)' }}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-          </label>
-          <p style={{ fontSize: 12, color: 'var(--bb-ink3)', margin: 0, lineHeight: 1.5 }}>
-            Jméno <code>tim</code>, <code>stepan</code> nebo <code>jirka</code> se samo napojí na jméno, kterým brain
-            podepisuje sliby a Cal.com hovory.
-          </p>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button
-              type="submit"
-              className="bb-btn-primary"
-              style={{ padding: '7px 14px', borderRadius: 999, fontSize: 12.5, fontWeight: 500 }}
-              disabled={busy || username.trim().length < 3 || password.length < 6}
+    <>
+      <Group
+        action={<button type="button" className="bb-pill bb-pill--sm" onClick={() => setAdding(true)}><UserPlus size={15} /> Přidat člověka</button>}
+        title="Lidé"
+      >
+        {members?.length ? (
+          members.map((m) => (
+            <Row
+              key={m.id}
+              title={m.person?.displayName || m.username}
+              sub={m.person ? m.username : 'Bez napojení na jméno v brainu'}
             >
-              {busy ? 'Zakládám…' : 'Založit'}
-            </button>
-            <button
-              type="button"
-              className="bb-btn-ghost"
-              style={{ padding: '7px 12px', borderRadius: 999, fontSize: 12.5 }}
-              onClick={() => {
-                setAdding(false);
-                setError(null);
-              }}
-            >
-              Zrušit
-            </button>
-          </div>
-        </form>
-      )}
-
-      {error && (
-        <p style={{ fontSize: 12.5, color: 'var(--bb-danger)', marginTop: 8, marginBottom: 0 }}>{error}</p>
-      )}
-    </div>
+              {m.isMe && <span className="bb-sr__ok">to jsi ty</span>}
+            </Row>
+          ))
+        ) : (
+          <div className="bb-sr"><span className="bb-sr__s">{error || 'Načítám'}</span></div>
+        )}
+      </Group>
+      <AnimatePresence>
+        {adding && (
+          <Dialog title="Přidat člověka" onClose={close}>
+            <form className="bb-form" onSubmit={(e) => void submit(e)}>
+              <label className="bb-form__f">
+                <span>Přihlašovací jméno</span>
+                <input className="bb-inp" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" autoFocus />
+              </label>
+              <label className="bb-form__f">
+                <span>Heslo, aspoň 6 znaků</span>
+                <input className="bb-inp" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              </label>
+              <p className="bb-dialog__text">
+                Jméno tim, stepan nebo jirka se samo napojí na jméno, kterým brain podepisuje sliby a hovory
+              </p>
+              {error && <p className="bb-sg__err">{error}</p>}
+              <div className="bb-dialog__acts">
+                <button type="button" className="bb-pill" onClick={close}>Zrušit</button>
+                <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || username.trim().length < 3 || password.length < 6}>
+                  {busy ? 'Zakládám' : 'Založit'}
+                </button>
+              </div>
+            </form>
+          </Dialog>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

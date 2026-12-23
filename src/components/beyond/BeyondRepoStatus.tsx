@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { GitBranch, RefreshCw, ArrowUp, ArrowDown, AlertCircle } from './icons';
+import { RefreshCw, ArrowUp, ArrowDown, AlertCircle } from './icons';
 import { authenticatedFetch } from '../../utils/api';
 
 /**
@@ -110,55 +110,38 @@ export default function BeyondRepoStatus({
   const showDetail = expanded && status && status.exists;
 
   return (
-    <div className="px-4 pt-5">
-      <div className="rounded-2xl border border-beyond-ink/[0.04] bg-beyond-ink/[0.015] px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            aria-expanded={Boolean(showDetail)}
-            className="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left"
-          >
-            <span className={`h-2 w-2 flex-shrink-0 rounded-full ${TONE_DOT[tone]}`} aria-hidden />
-            <GitBranch
-              className="h-[13px] w-[13px] flex-shrink-0 text-beyond-faint"
-              strokeWidth={1.8}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-beyond-ink">
-              {status?.branch || 'brain'}
-              <span className="ml-1.5 font-normal text-beyond-faint">
-                · {status?.label || (status === null ? '…' : 'žádné repo')}
-              </span>
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void sync()}
-            disabled={syncing || !status?.exists}
-            title="Synchronizovat brain"
-            aria-label="Synchronizovat brain"
-            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-beyond-faint transition-colors hover:bg-beyond-ink/[0.05] hover:text-beyond-ink disabled:opacity-40"
-          >
-            <RefreshCw
-              className={`h-[14px] w-[14px] ${syncing ? 'animate-spin' : ''}`}
-              strokeWidth={1.8}
-            />
-          </button>
-        </div>
+    <div className="bb-repo">
+      <div className="bb-repo__row">
+        <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={Boolean(showDetail)} className="bb-repo__b">
+          <span className={`h-2 w-2 flex-shrink-0 rounded-full ${TONE_DOT[tone]}`} aria-hidden />
+          <span className="bb-repo__t">
+            Brain<small>{status?.label || (status === null ? '…' : 'žádné repo')}</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void sync()}
+          disabled={syncing || !status?.exists}
+          title="Synchronizovat brain"
+          aria-label="Synchronizovat brain"
+          className="bb-ib"
+        >
+          <RefreshCw className={syncing ? 'animate-spin' : ''} size={16} strokeWidth={1.8} />
+        </button>
+      </div>
 
         {flash && (
           <motion.p
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`mt-1.5 text-[11px] ${flash.kind === 'ok' ? 'text-[color:var(--bb-work)]' : 'text-[color:var(--bb-danger)]'}`}
+            className={`px-2.5 pb-1.5 text-[12px] ${flash.kind === 'ok' ? 'text-[color:var(--bb-work)]' : 'text-[color:var(--bb-danger)]'}`}
           >
             {flash.text}
           </motion.p>
         )}
 
         {showDetail && (
-          <div className="mt-2 space-y-1 border-t border-beyond-ink/[0.04] pt-2 text-[11px] text-beyond-dim">
+          <div className="space-y-1 px-2.5 pb-2 text-[12px] text-beyond-dim">
             <div className="flex items-center gap-2">
               <ArrowUp className="h-[11px] w-[11px]" strokeWidth={1.8} />
               <span>{status?.ahead || 0} k odeslání</span>
@@ -172,7 +155,7 @@ export default function BeyondRepoStatus({
                 <AlertCircle className="mt-0.5 h-[11px] w-[11px] flex-shrink-0" strokeWidth={1.8} />
                 <span>
                   Lokální změny ({status.dirtyCount}):{' '}
-                  <span className="font-mono text-[10px]">
+                  <span className="font-mono text-[12px]">
                     {(status.dirtyFiles || [])
                       .slice(0, 3)
                       .map((f) => f.path)
@@ -184,7 +167,6 @@ export default function BeyondRepoStatus({
             )}
           </div>
         )}
-      </div>
     </div>
   );
 }

@@ -38,8 +38,8 @@ export function EtapyBoard({ slug, current }: { slug: string; current: string | 
           </a>
         )}
       </div>
-      {!data && (loading ? <Empty>Načítám z Notionu…</Empty> : <Empty>Etapy se nepovedlo načíst: {error}</Empty>)}
-      {data && !data.etapy && <Empty>Klient v Notionu databázi Etapy nemá.</Empty>}
+      {!data && (loading ? <Empty>Načítám z Notionu</Empty> : <Empty>Etapy se nepovedlo načíst: {error}</Empty>)}
+      {data && !data.etapy && <Empty>Klient v Notionu databázi Etapy nemá</Empty>}
       {data?.etapy && (
         <div className="bb-et">
           {data.etapy.sloupce.map((s) => {

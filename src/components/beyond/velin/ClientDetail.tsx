@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { ArrowLeft, ExternalLink, MessageSquare } from '../icons';
+import MarkdownDoc from '../editor/MarkdownDoc';
+import { ArrowLeft, ChevronDown, ExternalLink, MessageSquare } from '../icons';
 import { Tabs } from '../ui';
 
 import {
@@ -10,6 +11,7 @@ import {
   setEtapa,
   takeBackTicked,
   type ClientDetail as Detail,
+  type Flag,
   type Promise_,
   type TickedItem,
   type TimelineItem,
@@ -36,20 +38,13 @@ import { EtapaSelect, EtapyBoard } from './Etapy';
  * disconnected logs.
  */
 
-type Tab = 'timeline' | 'promises' | 'metrics' | 'flags';
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'timeline', label: 'Časová osa' },
-  { key: 'promises', label: 'Sliby' },
-  { key: 'metrics', label: 'Měření' },
-  { key: 'flags', label: 'Vlajky' },
-];
+type Tab = 'overview' | 'stages' | 'promises' | 'metrics' | 'flags';
 
 const KIND_LABEL: Record<TimelineItem['kind'], string> = {
-  call: 'call',
-  whatsapp: 'whatsapp',
-  fathom: 'fathom',
-  booked: 'naplánováno',
+  call: 'Call',
+  whatsapp: 'WhatsApp',
+  fathom: 'Záznam z Fathomu',
+  booked: 'Naplánováno',
 };
 
 export default function ClientDetail({
@@ -68,13 +63,14 @@ export default function ClientDetail({
     setActionError(null);
     void work.then(reload).catch((err: Error) => setActionError(err.message));
   };
-  const [tab, setTab] = useState<Tab>('timeline');
+  const [tab, setTab] = useState<Tab>('overview');
+  const [showHidden, setShowHidden] = useState(false);
 
   if (loading && !data) {
     return (
       <div className="bb-vel">
         <div className="bb-vel__in">
-          <p className="bb-vel__sub">Čtu klienta…</p>
+          <p className="bb-vel__sub">Čtu klienta</p>
         </div>
       </div>
     );
@@ -96,6 +92,15 @@ export default function ClientDetail({
   const forBrain = data.signals.filter((s) => s.actor === 'agent');
   const hidden = data.hidden || [];
   const ticked = data.ticked || [];
+  const openFlags = c.flags.filter((f) => f.open).length;
+  const withCount = (label: string, n: number) => (n ? <>{label} <span className="bb-tabn">{n}</span></> : label);
+  const tabs = [
+    { key: 'overview', label: 'Přehled' },
+    { key: 'stages', label: 'Etapy' },
+    { key: 'promises', label: withCount('Sliby', c.promises.ours.length + c.promises.theirs.length) },
+    { key: 'metrics', label: 'Měření' },
+    { key: 'flags', label: withCount('Vlajky', openFlags) },
+  ];
 
   return (
     <div className="bb-vel">
@@ -137,111 +142,119 @@ export default function ClientDetail({
 
         {actionError && <p className="bb-rut__error">{actionError}</p>}
 
-        {forPeople.length > 0 && (
-          <section>
-            <SectionHead title="Co hlídat" count={forPeople.length} />
-            <div className="bb-sig">
-              {forPeople.map((s) => (
-                <div key={s.type} className="bb-sig__row" style={{ cursor: 'default' }}>
-                  <SeverityChip severity={s.severity} />
-                  <span className="bb-sig__t">{s.title}</span>
-                  <span className="bb-sig__d">{s.detail}</span>
-                  <span className="bb-sig__m">{s.meaning}</span>
-                  {s.items?.map((item) => (
-                    <span key={item.text} className="bb-sig__item">
-                      <span>{item.text}</span>
-                      <button type="button" className="bb-pill" onClick={() => run(closePromise(c.slug, item.text))}>
-                        Hotovo
-                      </button>
-                    </span>
+        <Tabs label="Části klienta" items={tabs} value={tab} onChange={(k) => setTab(k as Tab)} />
+
+        <div key={tab} className="bb-stack bb-enter">
+          {tab === 'overview' && (
+            <>
+            {forPeople.length > 0 && (
+              <section>
+                <SectionHead title="Co hlídat" count={forPeople.length} />
+                <div className="bb-sig">
+                  {forPeople.map((s) => (
+                    <div key={s.type} className="bb-sig__row" style={{ cursor: 'default' }}>
+                      <SeverityChip severity={s.severity} />
+                      <span className="bb-sig__t">{s.title}</span>
+                      <span className="bb-sig__d">{s.detail}</span>
+                      <span className="bb-sig__m">{s.meaning}</span>
+                      {s.items?.map((item) => (
+                        <span key={item.text} className="bb-sig__item">
+                          <span>{item.text}</span>
+                          <button type="button" className="bb-pill" onClick={() => run(closePromise(c.slug, item.text))}>
+                            Hotovo
+                          </button>
+                        </span>
+                      ))}
+                      {s.vlajky?.map((title) => (
+                        <span key={title} className="bb-sig__item">
+                          <span>{title}</span>
+                          <button type="button" className="bb-pill" onClick={() => run(moveFlag(c.slug, title, 'trva'))}>
+                            Trvá
+                          </button>
+                          <button type="button" className="bb-pill" onClick={() => run(moveFlag(c.slug, title, 'uzavrit'))}>
+                            Uzavřít
+                          </button>
+                        </span>
+                      ))}
+                      <span className="bb-sig__acts">
+                        <button type="button" className="bb-pill" onClick={() => run(decideSignal(c.slug, s.type, 'vyreseno'))}>
+                          Vyřešeno
+                        </button>
+                        <button type="button" className="bb-pill" onClick={() => run(decideSignal(c.slug, s.type, 'odlozit'))}>
+                          Připomenout za týden
+                        </button>
+                      </span>
+                    </div>
                   ))}
-                  {s.vlajky?.map((title) => (
-                    <span key={title} className="bb-sig__item">
-                      <span>{title}</span>
-                      <button type="button" className="bb-pill" onClick={() => run(moveFlag(c.slug, title, 'trva'))}>
-                        Trvá
-                      </button>
-                      <button type="button" className="bb-pill" onClick={() => run(moveFlag(c.slug, title, 'uzavrit'))}>
-                        Uzavřít
-                      </button>
-                    </span>
+                </div>
+              </section>
+            )}
+            {ticked.length > 0 && (
+              <section>
+                <SectionHead title="Brain odškrtl" count={ticked.length} />
+                <div className="bb-sig">
+                  {ticked.map((t: TickedItem) => (
+                    <div key={t.id} className="bb-sig__row" style={{ cursor: 'default' }}>
+                      <span className="bb-sig__t">{t.text}</span>
+                      <span className="bb-sig__m">
+                        {t.zdroj}: {t.dukaz}
+                      </span>
+                      <span className="bb-sig__acts">
+                        <button type="button" className="bb-pill" onClick={() => run(takeBackTicked(c.slug, t.id))}>
+                          Není hotové, vrátit
+                        </button>
+                      </span>
+                    </div>
                   ))}
-                  <span className="bb-sig__acts">
-                    <button type="button" className="bb-pill" onClick={() => run(decideSignal(c.slug, s.type, 'vyreseno'))}>
-                      Vyřešeno
-                    </button>
-                    <button type="button" className="bb-pill" onClick={() => run(decideSignal(c.slug, s.type, 'odlozit'))}>
-                      Připomenout za týden
-                    </button>
-                  </span>
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {c.etapa && <EtapyBoard slug={c.slug} current={c.etapa} />}
-
-        {ticked.length > 0 && (
-          <section>
-            <SectionHead title="Brain odškrtl" count={ticked.length} />
-            <div className="bb-sig">
-              {ticked.map((t: TickedItem) => (
-                <div key={t.id} className="bb-sig__row" style={{ cursor: 'default' }}>
-                  <span className="bb-sig__t">{t.text}</span>
-                  <span className="bb-sig__m">
-                    {t.zdroj}: {t.dukaz}
-                  </span>
-                  <span className="bb-sig__acts">
-                    <button type="button" className="bb-pill" onClick={() => run(takeBackTicked(c.slug, t.id))}>
-                      Není hotové, vrátit
-                    </button>
-                  </span>
+              </section>
+            )}
+              <section>
+                <SectionHead title="Historie" />
+                <Timeline items={data.timeline} />
+              </section>
+            {forBrain.length > 0 && (
+              <section>
+                <SectionHead title="Řeší brain" count={forBrain.length} />
+                <div className="bb-sig">
+                  {forBrain.map((s) => (
+                    <div key={s.type} className="bb-sig__row" style={{ cursor: 'default' }}>
+                      <span className="bb-sig__t">{s.title}</span>
+                      <span className="bb-sig__m">{s.detail}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {hidden.length > 0 && (
-          <section>
-            <SectionHead title="Schované" count={hidden.length} />
-            <div className="bb-sig">
-              {hidden.map((s) => (
-                <div key={s.type} className="bb-sig__row" style={{ cursor: 'default' }}>
-                  <span className="bb-sig__t">{s.title}</span>
-                  <span className="bb-sig__m">{s.detail}</span>
-                  <span className="bb-sig__acts">
-                    <button type="button" className="bb-pill" onClick={() => run(decideSignal(c.slug, s.type, 'vratit'))}>
-                      Vrátit na seznam
-                    </button>
-                  </span>
+              </section>
+            )}
+            {hidden.length > 0 && (
+              <section>
+                <button type="button" className="bb-more-b" aria-expanded={showHidden} onClick={() => setShowHidden((v) => !v)}>
+                  <ChevronDown size={14} /> Schované ({hidden.length})
+                </button>
+                <div className="bb-fold" data-open={showHidden}><div>
+                <div className="bb-sig" style={{ marginTop: 8 }}>
+                  {hidden.map((s) => (
+                    <div key={s.type} className="bb-sig__row" style={{ cursor: 'default' }}>
+                      <span className="bb-sig__t">{s.title}</span>
+                      <span className="bb-sig__m">{s.detail}</span>
+                      <span className="bb-sig__acts">
+                        <button type="button" className="bb-pill" onClick={() => run(decideSignal(c.slug, s.type, 'vratit'))}>
+                          Vrátit na seznam
+                        </button>
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <Tabs label="Části klienta" items={TABS} value={tab} onChange={(k) => setTab(k as typeof tab)} />
-
-        {tab === 'timeline' && <Timeline items={data.timeline} />}
-        {tab === 'promises' && <Promises detail={data} />}
-        {tab === 'metrics' && <Metrics detail={data} />}
-        {tab === 'flags' && <Flags detail={data} />}
-
-        {forBrain.length > 0 && (
-          <section>
-            <SectionHead title="Řeší brain" count={forBrain.length} />
-            <div className="bb-sig">
-              {forBrain.map((s) => (
-                <div key={s.type} className="bb-sig__row" style={{ cursor: 'default' }}>
-                  <span className="bb-sig__t">{s.title}</span>
-                  <span className="bb-sig__m">{s.detail}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+                </div></div>
+              </section>
+            )}
+            </>
+          )}
+          {tab === 'stages' && <EtapyBoard slug={c.slug} current={c.etapa} />}
+          {tab === 'promises' && <Promises detail={data} />}
+          {tab === 'metrics' && <Metrics detail={data} />}
+          {tab === 'flags' && <Flags detail={data} />}
+        </div>
       </div>
     </div>
   );
@@ -249,31 +262,15 @@ export default function ClientDetail({
 
 function BackLink({ onBack }: { onBack: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onBack}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 6,
-        background: 'none',
-        border: 'none',
-        padding: 0,
-        color: 'var(--bb-ink2)',
-        font: 'inherit',
-        fontSize: 13,
-        cursor: 'pointer',
-        alignSelf: 'flex-start',
-      }}
-    >
-      <ArrowLeft size={14} strokeWidth={1.8} /> Klienti
+    <button type="button" className="bb-back" onClick={onBack}>
+      <ArrowLeft size={16} strokeWidth={1.8} /> Klienti
     </button>
   );
 }
 
 function Timeline({ items }: { items: TimelineItem[] }) {
   if (!items.length) {
-    return <Empty>Zatím žádná historie. U nového klienta je to v pořádku, u starého ne.</Empty>;
+    return <Empty>Zatím žádná historie</Empty>;
   }
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -295,20 +292,19 @@ function Promises({ detail }: { detail: Detail }) {
   if (!detail.client.has.actionItems) {
     return (
       <Empty>
-        Klient nemá <code>_action-items.md</code>, takže o slibech nevíme nic. Tři z deseti klientů
-        ten soubor mají, u zbytku se sliby drží jen v hlavě a v zápisech z callů.
+        Klient nemá soubor <code>_action-items.md</code>, takže o slibech nic nevíme
       </Empty>
     );
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <div className="bb-stack">
       <section>
         <SectionHead title="Dlužíme my" count={ours.length} />
-        {ours.length ? <PromiseList items={ours} /> : <Empty>Nic. Tenhle sloupec má být prázdný.</Empty>}
+        {ours.length ? <PromiseList items={ours} /> : <Empty>Nic nedlužíme</Empty>}
       </section>
       <section>
         <SectionHead title="Dluží klient" count={theirs.length} />
-        {theirs.length ? <PromiseList items={theirs} /> : <Empty>Nic otevřeného.</Empty>}
+        {theirs.length ? <PromiseList items={theirs} /> : <Empty>Nic otevřeného</Empty>}
       </section>
       {ongoing.length > 0 && (
         <section>
@@ -358,8 +354,7 @@ function Metrics({ detail }: { detail: Detail }) {
   if (!c.has.mereni || !c.measurements.length) {
     return (
       <Empty>
-        Klient nemá měření. Bez čísel neuvidíme zácpu ve funnelu, dokud nebude pozdě, takže tohle
-        je to první, co u něj založit.
+        Klient zatím nemá měření
       </Empty>
     );
   }
@@ -398,40 +393,54 @@ function Metrics({ detail }: { detail: Detail }) {
 }
 
 function Flags({ detail }: { detail: Detail }) {
-  const flags = detail.client.flags.filter((f) => f.open);
+  const open = detail.client.flags.filter((f) => f.open);
   const closed = detail.client.flags.filter((f) => !f.open);
-  if (!flags.length && !closed.length) return <Empty>Žádné vlajky.</Empty>;
+  if (!open.length && !closed.length) return <Empty>Žádné vlajky</Empty>;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <>
       <section>
-        <SectionHead title="Otevřené" count={flags.length} />
-        {flags.length ? (
-          <div className="bb-sig">
-            {flags.map((f, i) => (
-              <div key={i} className="bb-sig__row" style={{ cursor: 'default' }}>
-                {f.severity !== 'ok' && <SeverityChip severity={f.severity} />}
-                <span className="bb-sig__t">{f.title}</span>
-                {f.stav && <span className="bb-sig__d">{f.stav}</span>}
-                {f.stavDateIso && <span className="bb-sig__m">beze změny {ago(f.stavDateIso)}</span>}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Empty>Nic otevřeného.</Empty>
-        )}
+        <SectionHead title="Otevřené" count={open.length} />
+        {open.length ? <FlagList flags={open} /> : <Empty>Nic otevřeného</Empty>}
       </section>
       {closed.length > 0 && (
         <section>
           <SectionHead title="Uzavřené" count={closed.length} />
-          <div className="bb-prom">
-            {closed.map((f, i) => (
-              <div key={i} className="bb-prom__i">
-                <span className="bb-prom__age">{f.stavDateIso ? ago(f.stavDateIso) : '—'}</span>
-                <span style={{ color: 'var(--bb-ink2)' }}>{f.title}</span>
-              </div>
-            ))}
-          </div>
+          <FlagList flags={closed} />
         </section>
+      )}
+    </>
+  );
+}
+
+function FlagList({ flags }: { flags: Flag[] }) {
+  return (
+    <div className="bb-sig">
+      {flags.map((f, i) => <FlagRow key={`${f.title}-${i}`} flag={f} />)}
+    </div>
+  );
+}
+
+/** Vlajka je nadpis, celý zápis se rozbalí pod ním. Stav už řádek říká, v těle se neopakuje. */
+function FlagRow({ flag: f }: { flag: Flag }) {
+  const [open, setOpen] = useState(false);
+  const body = f.body.replace(/^\*\*Stav:\*\*.*$/m, '').trim();
+  const line = [f.stav, f.stavDateIso ? `beze změny ${ago(f.stavDateIso)}` : null].filter(Boolean).join(', ');
+  return (
+    <div className="bb-flag" data-closed={f.open ? undefined : 'true'}>
+      <button type="button" className="bb-flag__b" disabled={!body} aria-expanded={body ? open : undefined} onClick={() => setOpen((v) => !v)}>
+        <i data-sev={f.open ? f.severity : 'ok'} aria-hidden />
+        <span className="bb-sr__l">
+          <span className="bb-flag__t">{f.title}</span>
+          {line && <span className="bb-sr__s">{line}</span>}
+        </span>
+        {body && <ChevronDown size={16} className="bb-cn__chev" aria-hidden />}
+      </button>
+      {body && (
+        <div className="bb-fold" data-open={open}>
+          <div {...(open ? {} : { inert: '' })}>
+            <div className="bb-flag__x"><MarkdownDoc content={body} /></div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -35,9 +35,9 @@
   gap: 6px;
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--bb-line);
-  border-radius: 10px;
-  background: var(--bb-raise);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bb-fill);
   color: var(--bb-ink);
   font: inherit;
   font-size: 14px;
@@ -46,7 +46,7 @@
   cursor: pointer;
   transition: transform 0.1s ease, opacity 0.15s ease, background-color 0.15s ease;
 }
-.pl-btn:hover { background: var(--bb-panel2); }
+.pl-btn:hover { background: var(--bb-fill2); }
 .pl-btn:active { transform: scale(0.97); }
 .pl-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
 .pl-btn.is-primary { border-color: transparent; background: var(--bb-accent); color: var(--bb-on-accent); }
@@ -98,10 +98,10 @@
   flex: none;
   align-items: center;
   min-height: 30px;
-  padding: 0 11px;
-  border: 1px solid var(--bb-line);
-  border-radius: 9px;
-  background: var(--bb-raise);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bb-fill);
   color: var(--bb-ink2);
   font: inherit;
   font-size: 13px;
@@ -235,8 +235,6 @@
 .pl-col-empty {
   margin: 0;
   padding: 14px 8px;
-  border: 1px dashed var(--bb-line);
-  border-radius: 10px;
   color: var(--bb-ink3);
   font-size: 13px;
   text-align: center;
@@ -252,16 +250,16 @@
   gap: 8px;
   width: 100%;
   padding: 11px 12px;
-  border: 1px solid var(--bb-line2);
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--bb-raise);
   color: var(--bb-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  transition: transform 0.12s ease, background-color 0.15s ease;
 }
-.pl-card:hover { border-color: var(--bb-line); }
+.pl-card:hover { background: var(--bb-hoverc); }
 .pl-card:active { transform: scale(0.985); }
 .pl-card[draggable='true'] { cursor: grab; }
 .pl-card-title {
@@ -514,8 +512,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--bb-line2);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--bb-raise);
 }
 .pl-field {
@@ -546,7 +543,7 @@
 .pl-field-input::placeholder { color: var(--bb-ink3); }
 .pl-field-input.is-empty { color: var(--bb-ink3); }
 .pl-select { position: relative; display: flex; align-items: center; min-width: 0; color: var(--bb-ink3); }
-.pl-select select { padding-right: 28px; appearance: none; cursor: pointer; text-overflow: ellipsis; }
+.pl-select .pl-field-input { padding-right: 28px; background-image: none; appearance: none; cursor: pointer; text-overflow: ellipsis; }
 .pl-select svg { position: absolute; right: 8px; pointer-events: none; }
 .pl-field-with-link { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pl-link {
@@ -677,7 +674,7 @@
 .pl-ig-cap { margin: 0; padding: 0 14px; color: var(--bb-ink2); font-size: 13px; font-weight: 500; }
 .pl-ig-foot { padding: 0 14px; color: var(--bb-ink2); font-size: 13px; line-height: 1.4; }
 .pl-ig-foot .is-bad { color: var(--bb-danger); }
-.pl-ig-group { overflow: hidden; border: 1px solid var(--bb-line2); border-radius: 12px; background: var(--pl-ig-group); }
+.pl-ig-group { overflow: hidden; border: 1px solid transparent; border-radius: 14px; background: var(--pl-ig-group); }
 .pl-ig-group:has(.pl-ig-input:focus) { border-color: var(--bb-ink3); }
 .pl-ig-group > * + *,
 .pl-ig-inset > * + *,
@@ -774,8 +771,8 @@
   gap: 6px;
   width: 100%;
   padding: 28px 16px;
-  border: 1.5px dashed var(--bb-line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
   background: var(--pl-ig-group);
   color: var(--bb-ink);
   font: inherit;
@@ -787,7 +784,7 @@
 .pl-ig-drop strong { font-size: 15px; font-weight: 600; }
 .pl-ig-drop span:last-child { color: var(--bb-ink2); font-size: 13px; }
 .pl-ig-drop.is-over { border-color: var(--bb-ink3); background: var(--bb-panel2); }
-@media (hover: hover) { .pl-ig-drop:hover { border-color: var(--bb-ink3); } }
+@media (hover: hover) { .pl-ig-drop:hover { background: var(--bb-hoverc); } }
 .pl-ig-player { display: flex; justify-content: center; overflow: hidden; background: #000; }
 .pl-ig > .pl-ig-player { border-radius: 12px; }
 .pl-ig-player video,
@@ -796,7 +793,7 @@
 .pl-ig-thumb { position: relative; flex: none; width: 76px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--bb-panel2); }
 .pl-ig-thumb img,
 .pl-ig-thumb video { width: 100%; height: 100%; object-fit: cover; }
-.pl-ig-thumb-add { display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--bb-line); background: transparent; color: var(--bb-ink2); cursor: pointer; }
+.pl-ig-thumb-add { display: flex; align-items: center; justify-content: center; border: 0; background: var(--bb-fill); color: var(--bb-ink2); cursor: pointer; }
 .pl-ig-thumb-x {
   position: absolute;
   top: 4px;
@@ -907,10 +904,11 @@
 .pl-add-input {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--bb-line);
-  background: var(--bb-raise);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--bb-fill);
 }
-.pl-add-input:focus { border-color: var(--bb-ink3); background: var(--bb-raise); }
+.pl-add-input:focus { border-color: var(--bb-ink3); background: transparent; }
 .pl-add-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Jak to funguje */
@@ -967,7 +965,7 @@
 
 /* Webový panel s detailem */
 .pl-panel-root { position: fixed; z-index: 900; inset: 0; display: flex; justify-content: flex-end; }
-.pl-panel-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.25); animation: pl-fade 0.18s ease; }
+.pl-panel-scrim { position: absolute; inset: 0; background: var(--bb-scrim); animation: pl-fade 0.18s ease; }
 .pl-panel {
   position: relative;
   display: flex;
@@ -1043,9 +1041,11 @@
 .pl-mobile .pl-add-btn {
   min-height: 48px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: 999px;
   box-shadow: var(--bb-shadow-pop);
 }
+/* Visí nad kartami, nesmí být průhledné. */
+.pl-mobile .pl-add-btn:not(.is-primary) { background: var(--bb-pop); }
 .pl-mobile .pl-filters { margin: 0 calc(var(--m-gutter, 16px) * -1); padding: 0 var(--m-gutter, 16px); }
 .pl-mobile .pl-board { display: flex; flex-direction: column; align-items: stretch; gap: 10px; overflow: visible; }
 .pl-mobile .pl-col { padding: 8px; }

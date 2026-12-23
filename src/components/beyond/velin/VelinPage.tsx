@@ -4,12 +4,10 @@ import type React from 'react';
 import { authenticatedFetch } from '../../../utils/api';
 import { Tabs } from '../ui';
 import BoardPage from '../board/BoardPage';
-import GlideSelect from '../bits/GlideSelect';
 
 import {
   createQuick,
   deleteTask,
-  fetchBoard,
   fetchMozekItem,
   fetchUkoly,
   fetchVelin,
@@ -17,25 +15,21 @@ import {
   patchTask,
   patchObsah,
   prepAct,
-  type BoardClient,
   type QuickParse,
   type QuickToken,
-  saveSettings,
-  fetchGoogleStatus,
-  startGoogle,
-  type GoogleStatus,
   type Task,
   type Ukoly,
   type Velin,
 } from './api';
-import { Empty, LiveCall, ago, formatTime, usePolled } from './bits';
+import { Empty, LiveCall, formatTime, usePolled } from './bits';
+import TaskEditor, { Avatar, isoPlus } from './TaskEditor';
+import { askWhy } from '../ui/ask';
 import StoryViewer from './StoryViewer';
 
 /**
  * Beyond Brain — the morning screen.
  *
- * One list of what has to happen today, the calls and the warnings beside
- * it, the clients underneath. A task carries a priority (the colour of its
+ * One list of what has to happen today, the calls and the warnings beside it. A task carries a priority (the colour of its
  * circle), a state (left click: done, right click: in progress), who owns it
  * and who put it there. When the brain has already prepared something for a
  * task (a message, a draft, a rule change) it sits under the task and goes
@@ -54,23 +48,6 @@ const DUE: Record<Task['dueKind'], number> = { over: 0, today: 1, '': 2 };
 
 function sortTasks(list: Task[]): Task[] {
   return list.slice().sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.priority - b.priority || DUE[a.dueKind] - DUE[b.dueKind]);
-}
-
-function Avatar({ person, people, me }: { person: string; people: Ukoly['people']; me: string }) {
-  const p = people.find((x) => x.key === person);
-  const [broken, setBroken] = useState(false);
-  const name = p?.displayName || (person === 'all' ? 'Všichni' : person);
-  if (person === 'all') {
-    return <span className="bb-uk__av bb-uk__av--all" title="Všichni">∗</span>;
-  }
-  if (p?.avatar && !broken) {
-    return <img className={`bb-uk__av${person === me ? ' bb-uk__av--me' : ''}`} src={p.avatar} alt={name} title={name} onError={() => setBroken(true)} />;
-  }
-  return (
-    <span className={`bb-uk__av bb-uk__av--txt${person === me ? ' bb-uk__av--me' : ''}`} title={name}>
-      {name[0]}
-    </span>
-  );
 }
 
 const CHECK = (
@@ -118,7 +95,7 @@ function Prep({ task, onDone, onOpenFile }: { task: Task; onDone: () => void; on
       const id = Number(prep.ref);
       if (action === 'obsah-schvalit') await patchObsah(String(prep.ref), { state: 'schvaleno' });
       else if (action === 'obsah-zahodit') {
-        const why = window.prompt('Proč to není dobré? (nepovinné, brain se z toho učí)', '');
+        const why = await askWhy();
         if (why === null) { setBusy(null); return; }
         await patchObsah(String(prep.ref), { state: 'zahozeno', ...(why.trim() ? { note: `zahozeno: ${why.trim()}` } : {}) });
       }
@@ -288,7 +265,7 @@ function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpe
   if (editing && !task.virtual) {
     return (
       <div className="bb-uk__row bb-uk__row--edit">
-        <TaskEditor task={task} people={people} clients={clients} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onReload(); }} onRemove={() => onRemove(task)} />
+        <TaskEditor task={task} people={people} clients={clients} onClose={() => setEditing(false)} onSaved={onReload} onRemove={() => onRemove(task)} />
       </div>
     );
   }
@@ -338,147 +315,6 @@ function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpe
         <Avatar person={task.owner} people={people} me={me} />
       </span>
       {task.state !== 'done' && task.prep && <Prep task={task} onDone={onReload} onOpenFile={onOpenFile} />}
-    </div>
-  );
-}
-
-const DUE_QUICK: { label: string; iso: () => string | null }[] = [
-  { label: 'bez termínu', iso: () => null },
-  { label: 'dnes', iso: () => isoPlus(0) },
-  { label: 'zítra', iso: () => isoPlus(1) },
-  { label: 'za týden', iso: () => isoPlus(7) },
-];
-
-function isoPlus(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** A chip that opens a small menu; the choice applies at once. */
-function Chip({ label, tone, children, open, onToggle }: { label: React.ReactNode; tone?: string; children: React.ReactNode; open: boolean; onToggle: () => void }) {
-  return (
-    <span className="bb-te__chipwrap">
-      <button type="button" className="bb-te__chip" data-tone={tone} aria-expanded={open} onClick={onToggle}>{label}</button>
-      {open && <div className="bb-te__menu" role="menu">{children}</div>}
-    </span>
-  );
-}
-
-/**
- * Everything about a task in one line under its words. Nothing to save:
- * every choice applies as it is made, the text saves as it is typed, a
- * click outside or Escape closes.
- */
-function TaskEditor({ task, people, clients, onClose, onSaved, onRemove }: {
-  task: Task;
-  people: Ukoly['people'];
-  clients: Ukoly['clients'];
-  onClose: () => void;
-  onSaved: () => void;
-  onRemove: () => void;
-}) {
-  const [text, setText] = useState(task.text);
-  const [cur, setCur] = useState<{ priority: Task['priority']; due: string | null; owner: string; client: string | null }>({ priority: task.priority, due: task.due, owner: task.owner, client: task.client?.slug ?? null });
-  const [menu, setMenu] = useState<'due' | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dirtyText = useRef(false);
-
-  const apply = async (patch: Parameters<typeof patchTask>[1]) => {
-    setErr(null);
-    try {
-      await patchTask(task.id, patch);
-      onSaved();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Nešlo uložit.');
-    }
-  };
-  const pick = (patch: Partial<typeof cur>) => {
-    setCur((c) => ({ ...c, ...patch }));
-    setMenu(null);
-    void apply(patch as Parameters<typeof patchTask>[1]);
-  };
-  const flushText = () => {
-    if (textTimer.current) clearTimeout(textTimer.current);
-    if (dirtyText.current && text.trim() && text.trim() !== task.text) void apply({ text: text.trim() });
-    dirtyText.current = false;
-  };
-  const onText = (v: string) => {
-    setText(v);
-    dirtyText.current = true;
-    if (textTimer.current) clearTimeout(textTimer.current);
-    textTimer.current = setTimeout(flushText, 600);
-  };
-
-  // Click outside closes; the text is flushed first.
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) { flushText(); onClose(); }
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
-
-  const dueLabelOf = (iso: string | null) => (iso ? dueLabel(iso, null) : 'bez termínu');
-
-  return (
-    <div
-      ref={boxRef}
-      className="bb-te"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') { e.preventDefault(); flushText(); onClose(); }
-        if (e.key === 'Enter') { e.preventDefault(); flushText(); onClose(); }
-      }}
-    >
-      <input id={`bb-te-text-${task.id}`} className="bb-te__text" type="text" value={text} onChange={(e) => onText(e.target.value)} onBlur={flushText} autoFocus placeholder="Co je potřeba udělat" />
-      <div className="bb-te__chips">
-        <span className="bb-te__gs" data-tone={`p${cur.priority}`}>
-          <GlideSelect
-            className="bb-gs"
-            ariaLabel="Priorita"
-            size="sm"
-            menuWidth={150}
-            value={String(cur.priority)}
-            options={([1, 2, 3, 4] as Task['priority'][]).map((p) => ({
-              value: String(p),
-              label: <><i className="bb-te__flag" style={{ background: `var(--bb-p${p})` }} />P{p}{p === 1 ? ' nejvyšší' : p === 4 ? ' běžná' : ''}</>,
-            }))}
-            onChange={(v) => pick({ priority: Number(v) as Task['priority'] })}
-          />
-        </span>
-        <Chip label={dueLabelOf(cur.due)} tone={cur.due ? 'due' : undefined} open={menu === 'due'} onToggle={() => setMenu(menu === 'due' ? null : 'due')}>
-          {DUE_QUICK.map((q) => (
-            <button key={q.label} type="button" className="bb-te__opt" aria-pressed={cur.due === q.iso()} onClick={() => pick({ due: q.iso() })}>{q.label}</button>
-          ))}
-          <input id={`bb-te-due-${task.id}`} className="bb-te__date" type="date" value={cur.due || ''} onChange={(e) => pick({ due: e.target.value || null })} aria-label="Datum" />
-        </Chip>
-        <GlideSelect
-          className="bb-gs"
-          ariaLabel="Kdo to dělá"
-          size="sm"
-          menuWidth={190}
-          value={cur.owner}
-          options={[
-            ...people.map((p) => ({ value: p.key, label: <><Avatar person={p.key} people={people} me="" />{p.displayName}</> })),
-            { value: 'all', label: <><span className="bb-uk__av bb-uk__av--all">∗</span>Všichni</> },
-          ]}
-          onChange={(v) => pick({ owner: v })}
-        />
-        <GlideSelect
-          className="bb-gs"
-          ariaLabel="Klient"
-          size="sm"
-          menuWidth={210}
-          value={cur.client ?? ''}
-          options={[{ value: '', label: 'bez klienta' }, ...clients.map((c) => ({ value: c.slug, label: c.name }))]}
-          onChange={(v) => pick({ client: v || null })}
-        />
-        <button type="button" className="bb-te__del" onClick={onRemove} title="Smazat úkol">smazat</button>
-        {err && <span className="bb-fx__err">{err}</span>}
-      </div>
     </div>
   );
 }
@@ -711,17 +547,13 @@ const MODES = [
 export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Props) {
   const loadVelin = useCallback(() => fetchVelin(), []);
   const loadUkoly = useCallback(() => fetchUkoly(), []);
-  const loadBoard = useCallback(() => fetchBoard(), []);
   const velin = usePolled<Velin>(loadVelin, 120_000);
   const ukoly = usePolled<Ukoly>(loadUkoly, 60_000);
-  const board = usePolled<{ builtAt: string; clients: BoardClient[] }>(loadBoard, 180_000);
   // Whose list: a person's key, everyone, or only what the brain prepared.
   const [view, setView] = useState<string>('me');
   // Dnes (the list) | Tým | Klienti — remembered between visits.
   const [mode, setMode] = useState<string>(() => localStorage.getItem(MODE_KEY) || 'dnes');
   useEffect(() => { localStorage.setItem(MODE_KEY, mode); }, [mode]);
-  // Whose Google calendar is being wired, when the dialog is open.
-  const [calFor, setCalFor] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [when, setWhen] = useState<string>(() => {
     try { return localStorage.getItem(WHEN_KEY) || 'dnes'; } catch { return 'dnes'; }
@@ -768,7 +600,6 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
 
   const calls = velin.data?.calls;
   const risks = (velin.data?.risks || []).slice(0, 4);
-  const clients = (board.data?.clients || []).filter((c) => c.isActive !== false);
 
   const rowProps = { people, clients: ukoly.data?.clients || [], me, onState: setState, onRemove: remove, onReload: () => void ukoly.reload(), onOpenFile: openFile, onOpenClient };
 
@@ -825,7 +656,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
             </div>
 
             {ukoly.error && !ukoly.data && <Empty>Úkoly se nenačetly: {ukoly.error}</Empty>}
-            {ukoly.loading && !ukoly.data && <p className="bb-vel__sub">Čtu úkoly…</p>}
+            {ukoly.loading && !ukoly.data && <p className="bb-vel__sub">Čtu úkoly</p>}
 
             {work.length > 0 && (
               <div className="bb-uk__group">
@@ -838,11 +669,13 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
             {open.length > 0 && (
               <div className="bb-uk__group">
                 <p className="bb-uk__gh"><b>{view === 'all' ? 'Na řadě, všichni' : viewedPerson && viewedPerson !== me ? `Na řadě u ${people.find((p) => p.key === viewedPerson)?.displayName || viewedPerson}` : 'Na řadě'}</b><span>{open.length}</span></p>
-                {open.map((t) => <TaskRow key={t.id} task={t} {...rowProps} />)}
+                <div className="bb-uk__box">
+                  {open.map((t) => <TaskRow key={t.id} task={t} {...rowProps} />)}
+                </div>
               </div>
             )}
             {ukoly.data && work.length === 0 && open.length === 0 && (
-              <Empty>{view === 'ready' ? 'Brain teď nic připraveného nemá.' : when === 'zitra' ? 'Na zítřek zatím nic.' : 'Nic na řadě. Napiš úkol nahoře, nebo počkej, co ráno přinese brain.'}</Empty>
+              <Empty>{view === 'ready' ? 'Brain teď nic připraveného nemá' : when === 'zitra' ? 'Na zítřek zatím nic' : 'Nic na řadě, napiš úkol nahoře'}</Empty>
             )}
             {done.length > 0 && (
               <div className="bb-uk__group">
@@ -850,7 +683,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
                   <b>Hotovo</b><span>{done.length}</span>
                   <button type="button" onClick={() => setShowDone((v) => !v)}>{showDone ? 'skrýt' : 'ukázat'}</button>
                 </p>
-                {showDone && done.map((t) => <TaskRow key={t.id} task={t} {...rowProps} />)}
+                {showDone && <div className="bb-uk__box bb-enter">{done.map((t) => <TaskRow key={t.id} task={t} {...rowProps} />)}</div>}
               </div>
             )}
           </div>
@@ -859,12 +692,12 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
             <div>
               <p className="bb-uk__h">Hovory dnes {calls?.today.length ? <span>{calls.today.length}</span> : null}</p>
               {!calls ? null : !calls.configured ? (
-                <Empty>Kalendář není napojený.</Empty>
+                <Empty>Kalendář není napojený</Empty>
               ) : calls.error && calls.today.length === 0 ? (
                 <Empty>Cal.com neodpovídá: {calls.error}</Empty>
               ) : calls.today.length === 0 ? (
                 <Empty>
-                  Dnes žádný hovor.
+                  Dnes žádný hovor
                   {calls.next && <> Nejbližší {new Date(calls.next.startIso).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })} v {formatTime(calls.next.startIso)}.</>}
                 </Empty>
               ) : (
@@ -890,34 +723,21 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
               {calls?.configured && (
                 <button type="button" className="bb-uk__more" onClick={onOpenCalls}>všechny hovory</button>
               )}
-              {calls && (
-                <div className="bb-cal">
-                  <GoogleRow />
-                  {[SHARED_CALENDAR].map((p) => (
-                    <div key={p.key} className="bb-cal__row">
-                      <span className="bb-cal__who">{p.displayName}</span>
-                      {calls.calendars?.[p.key] && calls.calendarErrors?.[p.key] ? (
-                        <>
-                          <span className="bb-cal__bad" title={calls.calendarErrors[p.key]}>kalendář nejde načíst</span>
-                          <button type="button" className="bb-cal__btn" onClick={() => setCalFor(p.key)}>napojit znovu</button>
-                        </>
-                      ) : calls.calendars?.[p.key] ? (
-                        <>
-                          <span className="bb-cal__ok">Google kalendář</span>
-                          <button type="button" className="bb-cal__btn" onClick={() => setCalFor(p.key)}>změnit</button>
-                        </>
-                      ) : (
-                        <button type="button" className="bb-pill bb-pill--sm" onClick={() => setCalFor(p.key)}>Napojit kalendář</button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+              {calls && (!calls.calendars?.beyond || calls.calendarErrors?.beyond) && (
+                <button
+                  type="button"
+                  className="bb-uk__more"
+                  title={calls.calendarErrors?.beyond || undefined}
+                  onClick={() => window.dispatchEvent(new CustomEvent('beyond:open-settings', { detail: { section: 'kalendare' } }))}
+                >
+                  {calls.calendarErrors?.beyond ? 'Beyond kalendář nejde načíst, opravit' : 'napojit kalendář'}
+                </button>
               )}
             </div>
             <div>
               <p className="bb-uk__h">Pozor</p>
               {risks.length === 0 ? (
-                <Empty>Nic nehoří.</Empty>
+                <Empty>Nic nehoří</Empty>
               ) : (
                 <div className="bb-uk__watch">
                   {risks.map((s) => (
@@ -931,133 +751,9 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
                   ))}
                 </div>
               )}
+              <button type="button" className="bb-uk__more" onClick={() => setMode('klienti')}>všichni klienti</button>
             </div>
           </aside>
-        </div>
-
-        <section className="bb-uk__clients">
-          <p className="bb-uk__h">Klienti <span>{clients.length}</span><em>týden · tento týden · další hovor</em></p>
-          {clients.map((c) => {
-            const pct = c.programWeek && c.totalWeeks ? Math.min(100, Math.round((c.programWeek / c.totalWeeks) * 100)) : 0;
-            const bar = c.worst === 'critical' ? 'crit' : c.worst === 'watch' ? 'warn' : c.programWeek && c.totalWeeks && c.programWeek >= c.totalWeeks ? 'warn' : '';
-            const top = c.signals[0];
-            return (
-              <button key={c.slug} type="button" className="bb-uk__cl" onClick={() => onOpenClient(c.slug)}>
-                <div className="bb-uk__cn">{c.name}<small>{c.lastInboundIso ? `psal ${ago(c.lastInboundIso)}` : c.waBroken ? 'WhatsApp bez zpráv' : 'bez kontaktu'}</small></div>
-                <div>
-                  <div className="bb-uk__wk"><span>{c.programWeek ? `W${c.programWeek}` : '—'}</span><span>{c.totalWeeks ? `z ${c.totalWeeks}` : ''}</span></div>
-                  <div className="bb-uk__bar"><i className={bar} style={{ width: `${pct}%` }} /></div>
-                </div>
-                <div className="bb-uk__focus">
-                  {top ? top.title : 'Bez signálu'}
-                  <small>{top ? top.detail : `dlužíme ${c.openOurs}, dluží ${c.openTheirs}`}</small>
-                </div>
-                <div className="bb-uk__nx">{c.nextCall ? `${new Date(c.nextCall.startIso).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${formatTime(c.nextCall.startIso)}` : 'hovor nedomluven'}</div>
-              </button>
-            );
-          })}
-        </section>
-      </div>
-      {calFor && (
-        <CalendarDialog
-          person={SHARED_CALENDAR}
-          problem={calls?.calendarErrors?.[calFor] || null}
-          onClose={() => setCalFor(null)}
-          onSaved={() => { setCalFor(null); void velin.reload(); }}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * The Google account the brain plans meetings through. The consent happens in
- * another tab, so the state is read again when the person comes back.
- */
-function GoogleRow() {
-  const [status, setStatus] = useState<GoogleStatus | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    const read = () => { fetchGoogleStatus().then(setStatus).catch(() => setStatus(null)); };
-    read();
-    window.addEventListener('focus', read);
-    return () => window.removeEventListener('focus', read);
-  }, []);
-  if (!status) return null;
-  const connect = async () => {
-    setErr(null);
-    try {
-      const { url } = await startGoogle();
-      window.open(url, '_blank', 'noopener');
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Nešlo začít');
-    }
-  };
-  return (
-    <div className="bb-cal__row">
-      <span className="bb-cal__who">Plánování</span>
-      {status.connected ? (
-        <span className="bb-cal__ok" title={status.account || undefined}>Google připojený</span>
-      ) : status.configured ? (
-        <button type="button" className="bb-pill bb-pill--sm" onClick={() => void connect()}>Povolit</button>
-      ) : (
-        <span className="bb-cal__bad">v Nastavení chybí Google Client ID a Secret</span>
-      )}
-      {err && <span className="bb-cal__bad" title={err}>{err}</span>}
-    </div>
-  );
-}
-
-/** The team's shared calendar, wired the same way as a person's own. */
-const SHARED_CALENDAR = { key: 'beyond', displayName: 'Beyond kalendář' };
-
-/**
- * Wire a person's Google calendar: one secret iCal address, pasted once.
- * No Google project, no consent screen, nothing that expires.
- */
-function CalendarDialog({ person, problem, onClose, onSaved }: { person: { key: string; displayName: string }; problem?: string | null; onClose: () => void; onSaved: () => void }) {
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(problem || null);
-  const key = `BEYOND_ICS_${person.key.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
-  const save = async (value: string) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await saveSettings({ [key]: value });
-      onSaved();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Uložení selhalo');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const valid = /^https?:\/\/\S+\.ics(\?\S*)?$/i.test(url.trim()) || /^https:\/\/calendar\.google\.com\/calendar\/ical\//i.test(url.trim());
-  return (
-    <div className="bb-dialog__scrim" onClick={onClose} role="presentation">
-      <div className="bb-dialog" role="dialog" aria-modal="true" aria-labelledby="bb-cal-title" onClick={(e) => e.stopPropagation()}>
-        <div className="bb-dialog__head" id="bb-cal-title">Kalendář: {person.displayName}</div>
-        <div className="bb-dialog__body">
-          <ol className="bb-cal__steps">
-            <li>Otevři <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer">nastavení Google Kalendáře</a> a vlevo vyber Beyond kalendář.</li>
-            <li>Sjeď na „Integrace kalendáře" a zkopíruj <strong>Tajná adresa ve formátu iCal</strong>.</li>
-            <li>Vlož ji sem. Do pár minut uvidíte v Hovorech všechno, co v něm je, a podle pozvaného účastníka i kdo to vede.</li>
-          </ol>
-          <input
-            id="bb-cal-url"
-            className="bb-set__in"
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://calendar.google.com/calendar/ical/…/private-…/basic.ics"
-            autoFocus
-          />
-          {err && <p className="bb-fx__err">{err}</p>}
-          <div className="bb-set__acts">
-            <button type="button" className="bb-pill bb-pill--primary" disabled={busy || !valid} onClick={() => void save(url.trim())}>Napojit</button>
-            <button type="button" className="bb-pill" onClick={onClose}>Zrušit</button>
-            <button type="button" className="bb-uk__more" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => void save('')}>odpojit</button>
-          </div>
         </div>
       </div>
     </div>

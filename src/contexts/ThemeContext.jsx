@@ -10,7 +10,7 @@ export const useTheme = () => {
   return context;
 };
 
-/** "Auto" follows the operating system; the app itself is a light app. */
+/** "Auto" follows the operating system. */
 const systemPrefersDark = () =>
   typeof window !== 'undefined' && window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -28,8 +28,8 @@ export const ThemeProvider = ({ children }) => {
     if (savedTheme === 'dark' || savedTheme === 'light') {
       return savedTheme === 'dark';
     }
-    // Light is the app's own look; dark is a choice, not a time of day.
-    return false;
+    // Bez vlastní volby platí systém, stejně jako na mobilu.
+    return systemPrefersDark();
   });
 
   // Update document class and localStorage when theme changes
@@ -44,7 +44,7 @@ export const ThemeProvider = ({ children }) => {
       }
       const themeColorMeta = document.querySelector('meta[name="theme-color"]');
       if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', '#0A0C10');
+        themeColorMeta.setAttribute('content', '#000000');
       }
     } else {
       document.documentElement.classList.remove('dark');
@@ -55,7 +55,7 @@ export const ThemeProvider = ({ children }) => {
       }
       const themeColorMeta = document.querySelector('meta[name="theme-color"]');
       if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', '#EEF1F6');
+        themeColorMeta.setAttribute('content', '#F6F6F4');
       }
     }
   }, [isDarkMode]);

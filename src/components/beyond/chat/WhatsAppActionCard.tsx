@@ -58,7 +58,7 @@ export default function WhatsAppActionCard({
           <MessageCircle className="h-[15px] w-[15px]" strokeWidth={1.9} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-medium uppercase tracking-wide text-emerald-700">
+          <p className="text-[12px] font-medium text-emerald-700">
             WhatsApp · {isText ? 'zpráva' : request.toolName.replace('mcp__waha__send-', '')}
           </p>
           <p className="truncate text-[12px] text-beyond-faint">

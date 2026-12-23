@@ -7,6 +7,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
+import { askLink } from '../components/beyond/ui/ask';
 
 /**
  * Skript karty: stránka, do které se rovnou píše. Uvnitř se drží markdown
@@ -148,9 +149,9 @@ function Tools({ editor }: { editor: Editor }) {
     }),
   });
 
-  const setLink = () => {
+  const setLink = async () => {
     const previous = editor.getAttributes('link').href as string | undefined;
-    const url = window.prompt('Adresa odkazu', previous || 'https://');
+    const url = await askLink(previous);
     if (url === null) return;
     const href = url.trim();
     if (!href || href === 'https://') editor.chain().focus().extendMarkRange('link').unsetLink().run();
@@ -165,7 +166,7 @@ function Tools({ editor }: { editor: Editor }) {
       <Tool label="Odrážky" on={on.bullet} run={() => editor.chain().focus().toggleBulletList().run()}>Odrážky</Tool>
       <Tool label="Zaškrtávací seznam" on={on.task} run={() => editor.chain().focus().toggleTaskList().run()}>Úkoly</Tool>
       <Tool label="Citace" on={on.quote} run={() => editor.chain().focus().toggleBlockquote().run()}>Citace</Tool>
-      <Tool label="Odkaz" on={on.link} run={setLink}>Odkaz</Tool>
+      <Tool label="Odkaz" on={on.link} run={() => void setLink()}>Odkaz</Tool>
     </div>
   );
 }

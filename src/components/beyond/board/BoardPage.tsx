@@ -7,11 +7,14 @@
  * stays there until someone moves it back.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+
 import { Column, Empty, Avatar } from '../ui';
 import { TaskCard } from './TaskCard';
 import { ClientCard } from './ClientCard';
 import { fetchBoard, moveClient, type BoardData } from './api';
 import { patchTask, createQuick } from '../velin/api';
+import { TaskDialog } from '../velin/TaskEditor';
 import type { Task } from '../velin/api';
 
 const UNASSIGNED = '__nikdo__';
@@ -20,7 +23,8 @@ const UNASSIGNED = '__nikdo__';
 export default function BoardPage({ mode, onOpenClient }: { mode: 'lide' | 'stav' | 'klienti'; onOpenClient: (slug: string) => void }) {
   const [data, setData] = useState<BoardData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [, setBusy] = useState(false);
+  const [opened, setOpened] = useState<Task | null>(null);
   const timer = useRef<number | null>(null);
 
   const load = useCallback(async () => {
@@ -39,11 +43,28 @@ export default function BoardPage({ mode, onOpenClient }: { mode: 'lide' | 'stav
   }, [load]);
 
   if (err && !data) return <Empty>Nepovedlo se načíst: {err}</Empty>;
-  if (!data) return <Empty>Načítám…</Empty>;
+  if (!data) return <Empty>Načítám</Empty>;
 
-  if (mode === 'lide') return <TeamBoard data={data} onReload={load} setBusy={setBusy} />;
-  if (mode === 'stav') return <StateBoard data={data} onReload={load} setBusy={setBusy} />;
-  return <ClientPipeline data={data} onReload={load} onOpenClient={onOpenClient} setBusy={setBusy} />;
+  if (mode === 'klienti') return <ClientPipeline data={data} onReload={load} onOpenClient={onOpenClient} setBusy={setBusy} />;
+
+  const Tasks = mode === 'lide' ? TeamBoard : StateBoard;
+  return (
+    <>
+      <Tasks data={data} onReload={load} setBusy={setBusy} onOpenTask={setOpened} />
+      <AnimatePresence>
+        {opened && (
+          <TaskDialog
+            key={opened.id}
+            task={opened}
+            people={data.people}
+            clients={data.clients.map((c) => ({ slug: c.slug, name: c.name }))}
+            onClose={() => setOpened(null)}
+            onChanged={() => void load()}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -56,7 +77,7 @@ const ORDER = (t: Task) => {
   return `${state}${t.priority}${over}${t.due || '9999'}`;
 };
 
-function TeamBoard({ data, onReload, setBusy }: { data: BoardData; onReload: () => Promise<void>; setBusy: (b: boolean) => void }) {
+function TeamBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; onReload: () => Promise<void>; setBusy: (b: boolean) => void; onOpenTask: (t: Task) => void }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
@@ -122,14 +143,14 @@ function TeamBoard({ data, onReload, setBusy }: { data: BoardData; onReload: () 
               <AddCard owner={col.person.key} onDone={async () => { setAdding(null); await onReload(); }} onCancel={() => setAdding(null)} />
             )}
             {col.tasks.length === 0 ? (
-              <Empty>Nic tu není.</Empty>
+              <Empty>Nic tu není</Empty>
             ) : (
               col.tasks.map((t) => (
                 <TaskCard
                   key={t.id}
                   task={t}
                   dragging={drag === t.id}
-                  onOpen={() => { /* the card opens where it lives, in the list */ }}
+                  onOpen={() => onOpenTask(t)}
                   onToggle={(next) => void toggle(t, next)}
                   onDragStart={(e) => { e.dataTransfer.setData('text/beyond-task', t.id); e.dataTransfer.effectAllowed = 'move'; setDrag(t.id); }}
                   onDragEnd={() => setDrag(null)}
@@ -159,7 +180,7 @@ const STATES: { key: Task['state']; label: string; hint: string }[] = [
 ];
 
 /** The same tasks read the other way: what waits, what runs, what is done. */
-function StateBoard({ data, onReload, setBusy }: { data: BoardData; onReload: () => Promise<void>; setBusy: (b: boolean) => void }) {
+function StateBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; onReload: () => Promise<void>; setBusy: (b: boolean) => void; onOpenTask: (t: Task) => void }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -209,7 +230,7 @@ function StateBoard({ data, onReload, setBusy }: { data: BoardData; onReload: ()
                   task={t}
                   person={byPerson.get(t.owner)}
                   dragging={drag === t.id}
-                  onOpen={() => { /* the card opens where it lives, in the list */ }}
+                  onOpen={() => onOpenTask(t)}
                   onToggle={(next) => void move(t.id, next)}
                   onDragStart={(e) => { e.dataTransfer.setData('text/beyond-task', t.id); e.dataTransfer.effectAllowed = 'move'; setDrag(t.id); }}
                   onDragEnd={() => setDrag(null)}

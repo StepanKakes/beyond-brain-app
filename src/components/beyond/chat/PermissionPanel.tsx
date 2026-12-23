@@ -49,10 +49,10 @@ export default function PermissionPanel({
     >
       <div className="px-5 py-4">
         <div className="mb-3 flex items-center gap-2">
-          <span className="bb-chip rounded-full px-2 py-0.5 text-[11px] uppercase tracking-wide">
+          <span className="bb-chip rounded-full px-2 py-0.5 text-[12px]">
             Povolení
           </span>
-          <span className="text-[11px] text-beyond-faint">Agent chce použít nástroj</span>
+          <span className="text-[12px] text-beyond-faint">Agent chce použít nástroj</span>
         </div>
 
         <div className="mb-3 flex items-center gap-2.5">
@@ -70,7 +70,7 @@ export default function PermissionPanel({
             <summary className="cursor-pointer select-none text-beyond-dim hover:text-beyond-ink">
               Detaily volání
             </summary>
-            <pre className="bb-pre mt-2 max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-[10px] px-3 py-2 font-mono text-[11px] leading-relaxed">
+            <pre className="bb-pre mt-2 max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-[10px] px-3 py-2 font-mono text-[12px] leading-relaxed">
               {inputPreview}
             </pre>
           </details>

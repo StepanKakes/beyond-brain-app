@@ -6,8 +6,8 @@ import BeyondWelcome from './BeyondWelcome';
 import BeyondChat from './BeyondChat';
 import BeyondFilePreview from './BeyondFilePreview';
 import BeyondHtmlCanvas from './BeyondHtmlCanvas';
-import BeyondConnectors from './BeyondConnectors';
-import BeyondSettings from './BeyondSettings';
+import { SettingsLayer } from './BeyondSettings';
+import AskHost from './ui/AskHost';
 import VelinPage from './velin/VelinPage';
 import ClientBoard from './velin/ClientBoard';
 import ClientDetail from './velin/ClientDetail';
@@ -150,8 +150,7 @@ export default function BeyondApp() {
     return () => window.removeEventListener('beyond:open-claude-login', open);
   }, []);
   const [htmlDoc, setHtmlDoc] = useState<{ html: string; title?: string } | null>(null);
-  const [connectorsOpen, setConnectorsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<{ open: boolean; section?: string }>({ open: false });
   // Which session the mounted chat actually has open, announced by BeyondChat
   // (`beyond:chat-open`). The sidebar ticks a row from this, and only while
   // the chat is the screen in front, so another screen never looks like a
@@ -220,20 +219,18 @@ export default function BeyondApp() {
     return () => window.removeEventListener('beyond:open-html', onOpenHtml);
   }, []);
 
-  // Sidebar "Konektory" item dispatches `beyond:open-connectors`; surface the
-  // MCP connectors management sheet.
+  // Nastavení je jedno místo; konektory jsou jedna z jeho oblastí.
   useEffect(() => {
-    const onOpenConnectors = () => setConnectorsOpen(true);
-    window.addEventListener('beyond:open-connectors', onOpenConnectors);
-    return () => window.removeEventListener('beyond:open-connectors', onOpenConnectors);
+    const onSettings = (e: Event) => setSettings({ open: true, section: (e as CustomEvent<{ section?: string } | null>).detail?.section });
+    const onConnectors = () => setSettings({ open: true, section: 'konektory' });
+    window.addEventListener('beyond:open-settings', onSettings);
+    window.addEventListener('beyond:open-connectors', onConnectors);
+    return () => {
+      window.removeEventListener('beyond:open-settings', onSettings);
+      window.removeEventListener('beyond:open-connectors', onConnectors);
+    };
   }, []);
-
-  // Sidebar gear dispatches `beyond:open-settings`; surface the Settings dialog.
-  useEffect(() => {
-    const onOpenSettings = () => setSettingsOpen(true);
-    window.addEventListener('beyond:open-settings', onOpenSettings);
-    return () => window.removeEventListener('beyond:open-settings', onOpenSettings);
-  }, []);
+  const closeSettings = useCallback(() => setSettings({ open: false }), []);
 
   const handleSelectClient = useCallback(
     (slug: string) => {
@@ -502,17 +499,8 @@ export default function BeyondApp() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {connectorsOpen && (
-          <BeyondConnectors onClose={() => setConnectorsOpen(false)} />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {settingsOpen && (
-          <BeyondSettings onClose={() => setSettingsOpen(false)} />
-        )}
-      </AnimatePresence>
+      <SettingsLayer open={settings.open} section={settings.section} onClose={closeSettings} />
+      <AskHost />
 
       <Toaster />
     </BeyondShell>
@@ -542,14 +530,13 @@ function TabPane({ active, view, path, children }: { active: boolean; view: View
   return (
     <div className="bb-pane" ref={setEl} hidden={!active || isChat}>
       <PaneContext.Provider value={pane}>
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           {!isChat && (
             <motion.div
               key={screenKey(view)}
-              initial={{ opacity: 0, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, filter: 'blur(6px)' }}
-              transition={{ duration: 0.22, ease: 'easeOut' }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+              exit={{ opacity: 0, transition: { duration: 0.09, ease: 'easeOut' } }}
               className="h-full w-full"
             >
               <ScreenBoundary name={view.kind}>{children(view)}</ScreenBoundary>

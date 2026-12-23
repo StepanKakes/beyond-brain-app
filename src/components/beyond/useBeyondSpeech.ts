@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { toast } from './ui/toast';
+
 /**
  * Beyond Brain — speech-to-text (dictation) via the browser Web Speech API.
  *
@@ -70,11 +72,7 @@ export function useBeyondSpeech({ lang = 'cs-CZ', onValue, getBase }: Options) {
     } catch {
       wantRef.current = false;
       setListening(false);
-      window.alert(
-        'Nepovedlo se zapnout mikrofon.\n\n' +
-        'Povol mikrofon pro tuto stránku: ťukni na ikonu zámku (nebo ⋮ → Informace o webu) ' +
-        'v adresním řádku → Oprávnění → Mikrofon → Povolit, a zkus to znovu.',
-      );
+      toast('Mikrofon není povolený', 'Povol ho v adresním řádku přes ikonu zámku, Oprávnění, Mikrofon');
       return;
     }
 
@@ -104,17 +102,17 @@ export function useBeyondSpeech({ lang = 'cs-CZ', onValue, getBase }: Options) {
       if (err === 'not-allowed' || err === 'service-not-allowed') {
         wantRef.current = false;
         setListening(false);
-        window.alert('Diktování nemá povolený mikrofon. Povol přístup k mikrofonu v prohlížeči a zkus to znovu.');
+        toast('Mikrofon není povolený', 'Povol ho v prohlížeči a zkus to znovu');
       } else if (err === 'audio-capture') {
         wantRef.current = false;
         setListening(false);
-        window.alert('Nenašel se mikrofon. Zkontroluj, že je připojený a povolený.');
+        toast('Mikrofon se nenašel', 'Zkontroluj, že je připojený');
       } else if (err === 'network') {
         // Android's speech service needs connectivity / Google speech; stop so
         // we don't loop restart→network→restart.
         wantRef.current = false;
         setListening(false);
-        window.alert('Rozpoznávání řeči teď není dostupné (chybí připojení nebo hlasová služba zařízení).');
+        toast('Diktování teď nejde', 'Chybí připojení nebo hlasová služba zařízení');
       }
       // 'no-speech' / 'aborted' → let onend decide whether to restart.
     };

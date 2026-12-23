@@ -114,7 +114,7 @@ export default function BeyondChatPreview() {
               <button
                 type="button"
                 aria-label="Pošli"
-                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-beyond-ink text-white shadow-[0_2px_8px_-2px_rgba(0,0,0,0.25)] transition-all hover:scale-105"
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-beyond-ink text-white shadow-[0_2px_8px_-2px_rgba(0,0,0,0.25)] transition hover:scale-105"
               >
                 <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.2} />
               </button>

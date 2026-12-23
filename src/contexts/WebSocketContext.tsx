@@ -49,6 +49,7 @@ const useWebSocketProviderState = (): WebSocketContextType => {
   const { token } = useAuth();
 
   useEffect(() => {
+    unmountedRef.current = false; // StrictMode v devu efekt pouští dvakrát
     connect();
     
     return () => {

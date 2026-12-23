@@ -58,7 +58,7 @@ export default function SessionsMenu({
             <p className="px-4 py-4 text-[12px] text-beyond-faint">Žádné dřívější chaty.</p>
           ) : (
             <div className="flex flex-col py-1">
-              <p className="px-4 py-1.5 text-[10px] uppercase tracking-wider text-beyond-faint">
+              <p className="px-4 py-1.5 text-[10px] text-beyond-faint">
                 Historie ({sessions.length})
               </p>
               {sessions.map((s) => {
@@ -95,7 +95,7 @@ export default function SessionsMenu({
                       type="button"
                       onClick={() => onDelete(s.uuid)}
                       title="Odebrat z indexu"
-                      className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-beyond-faint opacity-0 transition-all hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
+                      className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-beyond-faint opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
                     >
                       <Trash2 className="h-[12px] w-[12px]" strokeWidth={1.8} />
                     </button>

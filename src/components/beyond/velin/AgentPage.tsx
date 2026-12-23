@@ -67,22 +67,6 @@ type MozekItem = {
 
 type Memory = { title: string; entries: string[]; usage: { used: number; limit: number; pct: number } };
 
-type SettingItem = {
-  group: string;
-  key: string;
-  label: string;
-  hint?: string;
-  placeholder?: string;
-  secret?: boolean;
-  restart?: boolean;
-  set: boolean;
-  source: 'app' | 'env' | 'derived' | null;
-  derivedFrom: string | null;
-  display: string;
-  updatedAt: string | null;
-  updatedBy: string | null;
-};
-
 /**
  * Keys and switches the server needs, editable here so nobody has to open
  * the box and edit .env. A value saved here wins over .env.
@@ -306,80 +290,6 @@ function UsageSection() {
   );
 }
 
-function SettingsSection() {
-  const load = useCallback(async () => {
-    const res = await authenticatedFetch('/api/beyond/velin/nastaveni');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return ((await res.json()) as { items: SettingItem[] }).items;
-  }, []);
-  const { data, reload } = usePolled<SettingItem[]>(load, 120_000);
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const items = data || [];
-  const groups = [...new Set(items.map((i) => i.group))];
-
-  const saveAll = async () => {
-    if (!Object.keys(edits).length) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      const res = await authenticatedFetch('/api/beyond/velin/nastaveni', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ values: edits }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; changed?: string[] };
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      const needsRestart = items.filter((i) => body.changed?.includes(i.key) && i.restart).map((i) => i.label);
-      setMsg(`Uloženo: ${(body.changed || []).length}. ${needsRestart.length ? `Restart služby potřebuje: ${needsRestart.join(', ')}.` : 'Platí hned.'}`);
-      setEdits({});
-      void reload();
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'uložení selhalo');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section>
-      <SectionHead title="Nastavení" count={items.filter((i) => i.set).length ? `${items.filter((i) => i.set).length} nastaveno` : undefined} />
-      <p className="bb-set__intro">Platí místo <code>.env</code> na stroji. Tečka u pole znamená nastaveno; vysvětlivka se ukáže, když do pole klikneš. Vymazat = uložit prázdné.</p>
-      <div className="bb-set__grid">
-        {groups.map((g) => (
-          <details key={g} className="bb-set__group" open={g === groups[0] || items.some((i) => i.group === g && i.set)}>
-            <summary className="bb-set__g">{g}<span className="bb-set__gn">{items.filter((i) => i.group === g && i.set).length} / {items.filter((i) => i.group === g).length}</span></summary>
-            {items.filter((i) => i.group === g).map((i) => (
-              <label key={i.key} className="bb-set__row" data-set={i.set ? 'true' : undefined}>
-                <span className="bb-set__l">
-                  <i className="bb-set__dot" aria-hidden="true" />
-                  {i.label}
-                </span>
-                <input
-                  className="bb-set__in"
-                  type={i.secret ? 'password' : 'text'}
-                  autoComplete="off"
-                  placeholder={i.set ? i.display : i.placeholder || ''}
-                  value={edits[i.key] ?? ''}
-                  onChange={(e) => setEdits((cur) => ({ ...cur, [i.key]: e.target.value }))}
-                />
-                {i.hint && <span className="bb-set__h">{i.hint}{i.source === 'env' ? ' Teď z .env na stroji.' : i.source === 'derived' ? ` Bere se: ${i.derivedFrom}.` : ''}</span>}
-              </label>
-            ))}
-          </details>
-        ))}
-      </div>
-      <div className="bb-set__acts">
-        <button type="button" className="bb-pill bb-pill--primary" disabled={busy || !Object.keys(edits).length} onClick={() => void saveAll()}>
-          Uložit
-        </button>
-        {msg && <span className="bb-set__msg">{msg}</span>}
-      </div>
-    </section>
-  );
-}
-
 type Run = {
   id: number;
   job: string;
@@ -480,7 +390,7 @@ function MozekQueue({ onChange }: { onChange: () => void }) {
                     {isOpen ? 'Skrýt změnu' : `Ukázat změnu (+${d.added.length} / −${d.removed.length})`}
                   </button>
                   {isOpen && (
-                    <pre className="bb-pre" style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0', padding: '8px 10px', borderRadius: 10, fontSize: 11.5 }}>
+                    <pre className="bb-pre" style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0', padding: '8px 10px', borderRadius: 10, fontSize: 12 }}>
                       {d.removed.map((l) => `− ${l}`).concat(d.added.map((l) => `+ ${l}`)).join('\n') || '(jen přesuny řádků)'}
                     </pre>
                   )}
@@ -706,7 +616,7 @@ export default function AgentPage() {
                     {open && r.changed && (
                       <span className="bb-sig__m">
                         <strong style={{ display: 'block', marginBottom: 4 }}>Změnilo v brainu</strong>
-                        <pre className="bb-pre" style={{ whiteSpace: 'pre-wrap', margin: 0, padding: '8px 10px', borderRadius: 10, fontSize: 11.5 }}>
+                        <pre className="bb-pre" style={{ whiteSpace: 'pre-wrap', margin: 0, padding: '8px 10px', borderRadius: 10, fontSize: 12 }}>
                           {r.changed}
                         </pre>
                       </span>
@@ -805,7 +715,6 @@ export default function AgentPage() {
 
         {tab === 'spotreba' && <UsageSection />}
 
-        {tab === 'nastaveni' && <SettingsSection />}
       </div>
     </div>
   );
@@ -818,7 +727,6 @@ const TABS = [
   { key: 'udalosti', label: 'Události' },
   { key: 'pamet', label: 'Paměť' },
   { key: 'spotreba', label: 'Spotřeba' },
-  { key: 'nastaveni', label: 'Nastavení' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 

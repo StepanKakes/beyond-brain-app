@@ -60,7 +60,7 @@ export function ago(iso: string | null): string {
   const days = Math.floor((Date.now() - t) / 86_400_000);
   if (days <= 0) return 'dnes';
   if (days === 1) return 'včera';
-  if (days < 31) return `${days} dní`;
+  if (days < 31) return days < 5 ? `${days} dny` : `${days} dní`;
   const months = Math.round(days / 30);
   return `${months} měs`;
 }
@@ -124,7 +124,7 @@ export function vocative(name: string): string {
 export function Metric({ value }: { value: number | null | undefined }) {
   if (value == null) {
     return (
-      <span className="dim" title="Nevíme — v měření chybí hodnota">
+      <span className="dim" title="Nevíme, v měření chybí hodnota">
         —
       </span>
     );
@@ -224,7 +224,7 @@ export function LiveCall({ call }: { call: { title: string; startIso: string; en
 
   return (
     <div className="bb-live">
-      <span className="bb-live__tag">právě běží</span>
+      <span className="bb-live__tag">Právě běží</span>
       <span className="bb-live__t">
         {who} · {call.clientName || call.title}
       </span>

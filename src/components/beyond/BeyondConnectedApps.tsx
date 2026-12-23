@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { authenticatedFetch } from '../../utils/api';
 
 import { Check, Copy } from './icons';
+import { Group, Row } from './settings/parts';
 import { HoldToDelete } from './ui';
 
 /**
@@ -57,46 +58,32 @@ export default function BeyondConnectedApps() {
   };
 
   return (
-    <section className="mt-8">
-      <p className="mb-1 text-[13.5px] font-medium text-beyond-ink">Brain v Claudu a ChatGPT</p>
-      <p className="mb-3 text-[12.5px] text-beyond-dim">
-        Adresu vlož v aplikaci jako vlastní konektor a přihlas se svým účtem do brainu. Úkoly fungují vždycky, čtení klientů a hovorů povolíš při přihlášení
-      </p>
-
-      {data && (
-        <div className="flex items-center gap-2 rounded-2xl border border-beyond-line py-2 pl-4 pr-2">
-          <span className="min-w-0 flex-1 select-all truncate font-mono text-[12.5px] text-beyond-ink">{data.url}</span>
-          <button
-            type="button"
-            onClick={() => void copy()}
-            className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full bg-beyond-ink/[0.04] px-3 py-1.5 text-[12px] font-medium text-beyond-dim transition-colors hover:bg-beyond-ink/[0.08]"
-          >
-            {copied ? <Check className="h-[13px] w-[13px]" /> : <Copy className="h-[13px] w-[13px]" />}
+    <>
+      <Group title="Adresa brainu" text="Vlož ji v aplikaci jako vlastní konektor a přihlas se svým účtem do brainu. Úkoly fungují vždycky, čtení klientů a hovorů povolíš při přihlášení">
+        <div className="bb-sr">
+          <span className="bb-cn__url" style={{ flex: 1, userSelect: 'all' }}>{data?.url || '…'}</span>
+          <button type="button" className="bb-pill" disabled={!data} onClick={() => void copy()}>
+            {copied ? <Check size={16} /> : <Copy size={16} />}
             {copied ? 'Zkopírováno' : 'Zkopírovat'}
           </button>
         </div>
-      )}
-
-      {data && data.apps.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-2">
-          {data.apps.map((app) => (
-            <li key={app.clientId} className="flex items-center gap-3 rounded-2xl border border-beyond-line px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-medium text-beyond-ink">{app.name}</p>
-                <p className="truncate text-[12px] text-beyond-faint">
-                  Připojeno {dayOf(app.connectedAt)}
-                  {app.lastUsedAt ? `, naposledy použito ${dayOf(app.lastUsedAt)}` : ''}
-                </p>
-              </div>
-              <HoldToDelete onDelete={() => void disconnect(app.clientId)} doneLabel="Odpojeno">
-                Podrž a odpoj
-              </HoldToDelete>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {error && <p className="mt-2 text-[12.5px] text-[color:var(--bb-danger)]">{error}</p>}
-    </section>
+      </Group>
+      <Group title="Připojené aplikace">
+        {data?.apps.length ? (
+          data.apps.map((app) => (
+            <Row
+              key={app.clientId}
+              title={app.name}
+              sub={`Připojeno ${dayOf(app.connectedAt)}${app.lastUsedAt ? `, naposledy použito ${dayOf(app.lastUsedAt)}` : ''}`}
+            >
+              <HoldToDelete onDelete={() => void disconnect(app.clientId)} doneLabel="Odpojeno">Podrž a odpoj</HoldToDelete>
+            </Row>
+          ))
+        ) : (
+          <div className="bb-sr"><span className="bb-sr__s">{data ? 'Zatím žádná' : error ? '' : 'Načítám'}</span></div>
+        )}
+      </Group>
+      {error && <p className="bb-sg__err">{error}</p>}
+    </>
   );
 }

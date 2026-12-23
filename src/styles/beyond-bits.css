@@ -12,34 +12,32 @@
 .prompt-bar.bb-pb {
   --pb-bg: var(--bb-raise);
   --pb-ink: var(--bb-ink);
-  --pb-menu: var(--bb-raise);
-  --pb-w: 760px;
-  --pb-radius: 22px;
-  --pb-press: 0.94;
+  --pb-menu: var(--bb-pop);
+  --pb-w: 768px;
+  --pb-radius: 26px;
+  --pb-press: 0.96;
   --pb-muted: var(--bb-ink3);
-  --pb-hover: var(--bb-panel2);
+  --pb-hover: var(--bb-hover);
   margin: 0 auto;
-  font-size: 15px;
+  font-size: var(--bb-fs-l);
   line-height: 24px;
 }
 .prompt-bar.bb-pb .prompt-bar__field {
   gap: 10px;
   padding: 14px 14px 12px 18px;
-  border: 1px solid var(--bb-line);
-  box-shadow: 0 1px 2px rgba(18, 21, 27, .05), 0 10px 24px -16px rgba(18, 21, 27, .2);
-  transition: box-shadow var(--bb-t-mid) var(--bb-spring);
+  border: 1px solid var(--bb-field);
+  box-shadow: var(--bb-shadow-field);
+  transition: border-color var(--bb-t-fast) ease;
 }
-.prompt-bar.bb-pb .prompt-bar__field:focus-within {
-  box-shadow: 0 2px 6px rgba(20, 22, 26, .05), 0 18px 40px -24px rgba(20, 22, 26, .25);
-}
-.prompt-bar.bb-pb .prompt-bar__input { font-size: 15.5px; line-height: 24px; color: var(--bb-ink); }
+.prompt-bar.bb-pb .prompt-bar__field:focus-within { border-color: var(--bb-line); }
+.prompt-bar.bb-pb .prompt-bar__input { font-size: var(--bb-fs-x); line-height: 24px; color: var(--bb-ink); }
 .prompt-bar.bb-pb .prompt-bar__input::placeholder { color: var(--bb-ink3); }
 .prompt-bar.bb-pb .prompt-bar__bar { gap: 6px; margin-left: -6px; }
 .prompt-bar.bb-pb .prompt-bar__tool,
-.prompt-bar.bb-pb .prompt-bar__send { width: 32px; height: 32px; border-radius: 10px; }
+.prompt-bar.bb-pb .prompt-bar__send { width: 36px; height: 36px; border-radius: 50%; }
 .prompt-bar.bb-pb .prompt-bar__tool { color: var(--bb-ink2); }
-.prompt-bar.bb-pb .prompt-bar__pick { height: 32px; padding: 0 10px; border-radius: 10px; color: var(--bb-ink2); font-size: 13px; min-width: 0; }
-.prompt-bar.bb-pb .prompt-bar__send { background: var(--bb-panel2); color: var(--bb-ink3); }
+.prompt-bar.bb-pb .prompt-bar__pick { height: 36px; padding: 0 12px; border-radius: 999px; color: var(--bb-ink2); font-size: var(--bb-fs-s); min-width: 0; }
+.prompt-bar.bb-pb .prompt-bar__send { background: var(--bb-fill); color: var(--bb-ink3); }
 .prompt-bar.bb-pb .prompt-bar__send[data-armed] { background: var(--bb-accent); color: var(--bb-on-accent); }
 .prompt-bar.bb-pb .prompt-bar__glyph { width: 17px; height: 17px; }
 .bb-pb__picklabel { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -54,24 +52,24 @@
   box-shadow: var(--bb-shadow-pop);
 }
 .bb-glide__list { position: relative; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
-.prompt-bar.bb-pb .prompt-bar__row { height: 38px; border-radius: 10px; }
-.prompt-bar.bb-pb .prompt-bar__glow { left: 0; right: 0; border-radius: 10px; }
+.prompt-bar.bb-pb .prompt-bar__row { height: 38px; border-radius: var(--bb-r10); }
+.prompt-bar.bb-pb .prompt-bar__glow { left: 0; right: 0; border-radius: var(--bb-r10); }
 .prompt-bar.bb-pb .prompt-bar__row-name { color: var(--bb-ink); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prompt-bar.bb-pb .prompt-bar__row-icon { color: var(--bb-ink3); }
 .prompt-bar.bb-pb .prompt-bar__row-tag { padding: 1px 7px; border-radius: 999px; background: var(--bb-panel2); }
-.bb-glide__mono { font-family: var(--bb-mono); font-size: 12.5px !important; }
-.bb-pb__note { margin: 0; padding: 6px 8px 8px; font-size: 12px; line-height: 1.45; color: var(--bb-ink3); }
+.bb-glide__mono { font-family: var(--bb-mono); font-size: var(--bb-fs-s) !important; }
+.bb-pb__note { margin: 0; padding: 6px 8px 8px; font-size: var(--bb-fs-xs); line-height: 1.45; color: var(--bb-ink3); }
 .bb-pb__own { margin-top: 4px; padding: 6px 2px 0; border-top: 1px solid var(--bb-line2); }
-.bb-pb__own input { width: 100%; border: 0; background: none; outline: 0; font: inherit; font-size: 12.5px; color: var(--bb-ink); padding: 6px 8px; }
+.bb-pb__own input { width: 100%; border: 0; background: none; outline: 0; font: inherit; font-size: var(--bb-fs-s); color: var(--bb-ink); padding: 6px 8px; }
 .bb-pb__own input::placeholder { color: var(--bb-ink3); }
-.bb-pb__reset { width: 100%; margin-top: 4px; padding: 8px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 12px; text-align: left; color: var(--bb-ink3); cursor: pointer; }
+.bb-pb__reset { width: 100%; margin-top: 4px; padding: 8px; border: 0; border-radius: var(--bb-r10); background: none; font: inherit; font-size: var(--bb-fs-xs); text-align: left; color: var(--bb-ink3); cursor: pointer; }
 .bb-pb__reset:hover { background: var(--bb-panel2); color: var(--bb-ink); }
 
 /* Attachment chips */
-.prompt-bar.bb-pb .prompt-bar__chip { height: 30px; gap: 7px; padding: 0 4px 0 9px; border-radius: 10px; background: var(--bb-panel2); color: var(--bb-ink); }
+.prompt-bar.bb-pb .prompt-bar__chip { height: 30px; gap: 7px; padding: 0 4px 0 9px; border-radius: var(--bb-r10); background: var(--bb-panel2); color: var(--bb-ink); }
 .prompt-bar.bb-pb .prompt-bar__chip[data-image] { padding-left: 3px; }
-.bb-pb__thumb { width: 24px; height: 24px; border-radius: 7px; object-fit: cover; }
-.bb-pb__size { color: var(--bb-ink3); font-size: 11px; }
+.bb-pb__thumb { width: 24px; height: 24px; border-radius: var(--bb-r6); object-fit: cover; }
+.bb-pb__size { color: var(--bb-ink3); font-size: var(--bb-fs-xs); }
 
 /* ------------------------------------------------------- tool call chips - */
 .call-chip.bb-callchip { max-width: 100%; }
@@ -94,16 +92,16 @@
 .rubber-segment.bb-rubber { align-self: flex-start; max-width: 100%; }
 
 /* ------------------------------------------------------- hold to send - */
-.hold-button.bb-hold { font-size: 12.5px; font-weight: 500; }
+.hold-button.bb-hold { font-size: var(--bb-fs-s); font-weight: 500; }
 .status-mark.bb-mark { flex: none; min-width: 92px; color: var(--bb-ink2); }
 
 /* ---------------------------------------------------------- glide select - */
-.glide-select.bb-gs { --gs-chip: 28px; --gs-font: 12.5px; }
-.glide-select.bb-gs .glide-select__trigger { height: 28px; padding: 0 8px 0 10px; gap: 6px; border: 1px solid var(--bb-line); border-radius: 8px; background: var(--bb-raise); color: var(--bb-ink2); font-size: 12.5px; }
+.glide-select.bb-gs { --gs-chip: 32px; --gs-font: 13px; --gs-row: 34px; --gs-radius: 16px; --gs-inner-radius: 10px; --gs-surface: var(--bb-pop); --gs-highlight: var(--bb-fill2); --gs-text: var(--bb-ink); --gs-accent: var(--bb-ink); }
+.glide-select.bb-gs .glide-select__trigger { height: 32px; padding: 0 9px 0 12px; gap: 6px; border: 0; border-radius: 999px; background: var(--bb-fill); color: var(--bb-ink2); font-size: var(--bb-fs-s); }
 .glide-select.bb-gs .glide-select__trigger:hover,
-.glide-select.bb-gs .glide-select__trigger[aria-expanded="true"] { border-color: var(--bb-ink3); color: var(--bb-ink); background: var(--bb-raise); }
+.glide-select.bb-gs .glide-select__trigger[aria-expanded="true"] { color: var(--bb-ink); background: var(--bb-fill2); }
 .glide-select.bb-gs .glide-select__label { display: inline-flex; align-items: center; gap: 6px; }
-.glide-select.bb-gs .glide-select__menu { border: 1px solid var(--bb-line); box-shadow: var(--bb-shadow-pop); }
+.glide-select.bb-gs .glide-select__menu { padding: 6px; border: 1px solid var(--bb-line); box-shadow: var(--bb-shadow-pop); }
 .glide-select.bb-gs .glide-select__list { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
 .glide-select.bb-gs .glide-select__name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .glide-select.bb-gs .bb-uk__av { width: 18px; height: 18px; font-size: 10px; flex: none; }
@@ -113,3 +111,9 @@
 .glide-select.bb-gs .bb-te__flag { flex: none; }
 .bb-uk__who { display: inline-flex; align-items: center; gap: 6px; }
 .bb-uk__who .bb-uk__av { width: 18px; height: 18px; font-size: 10px; }
+
+/* Přepínač: žlábek a jezdec mají v obou režimech stejný odstup. */
+.rubber-segment.bb-rubber { --rs-h: 36px; --rs-font: 13px; --rs-idle: 1; --rs-hover: 1; box-shadow: none; }
+.rubber-segment.bb-rubber .rubber-segment__item { color: var(--bb-ink2); }
+.rubber-segment.bb-rubber .rubber-segment__item:hover { color: var(--bb-ink); }
+.rubber-segment.bb-rubber .rubber-segment__thumb { box-shadow: var(--bb-shadow-seg); }

@@ -132,8 +132,8 @@ export function Tabs({
       items={items.map((t) => ({ value: t.key, label: t.label }))}
       value={value}
       onChange={(next) => onChange(next)}
-      trackColor="var(--bb-bg2)"
-      thumbColor="var(--bb-raise)"
+      trackColor="var(--bb-seg)"
+      thumbColor="var(--bb-seg-on)"
       radius={999}
       size="md"
       equalSlots={false}
@@ -152,9 +152,9 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (next: 
       width={40}
       height={24}
       radius={12}
-      trackColor="var(--bb-line)"
+      trackColor="var(--bb-sw)"
       trackOnColor="var(--bb-accent)"
-      thumbColor="var(--bb-raise)"
+      thumbColor="#fff"
       thumbOnColor="var(--bb-on-accent)"
     />
   );

@@ -51,7 +51,7 @@ export default function BeyondFileTree({
 
   if (loading && roots.length === 0) {
     return (
-      <p className="px-5 py-2 text-[11px] uppercase tracking-wide text-beyond-faint">
+      <p className="px-5 py-2 text-[12px] text-beyond-faint">
         Soubory…
       </p>
     );
@@ -59,7 +59,7 @@ export default function BeyondFileTree({
 
   if (roots.length === 0) {
     return (
-      <p className="px-5 py-2 text-[11px] uppercase tracking-wide text-beyond-faint">
+      <p className="px-5 py-2 text-[12px] text-beyond-faint">
         Žádné soubory
       </p>
     );
@@ -67,7 +67,7 @@ export default function BeyondFileTree({
 
   return (
     <div className="px-3 pb-3">
-      <p className="mb-1 mt-2 px-2 text-[10px] uppercase tracking-wider text-beyond-faint">
+      <p className="mb-1 mt-2 px-2 text-[10px] text-beyond-faint">
         Soubory
       </p>
       <ul className="flex flex-col">

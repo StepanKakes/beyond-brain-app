@@ -311,7 +311,7 @@ function RoutineForm({ name, initial }: { name: string | null; initial: FormStat
           </div>
         </Section>
         <div className="m-sheet-actions">
-          <Button disabled={busy || !form.title.trim() || !form.prompt.trim()} onClick={() => void save()}>
+          <Button variant="filled" disabled={busy || !form.title.trim() || !form.prompt.trim()} onClick={() => void save()}>
             Uložit
           </Button>
         </div>

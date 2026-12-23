@@ -55,8 +55,8 @@ export const CATALOG = [
   },
   { group: 'Kalendář', key: 'BEYOND_GOOGLE_CLIENT_ID', label: 'Google Client ID', hint: 'Z projektu Beyond Brain v Google Cloudu. Slouží k plánování schůzek přes brain.' },
   { group: 'Kalendář', key: 'BEYOND_GOOGLE_CLIENT_SECRET', label: 'Google Client Secret', secret: true },
-  { group: 'Kalendář', key: 'BEYOND_GOOGLE_REFRESH_TOKEN', label: 'Google přístup', hint: 'Doplní se samo po kliknutí na Povolit na Velíně.', secret: true },
-  { group: 'Kalendář', key: 'BEYOND_GOOGLE_ACCOUNT', label: 'Připojený Google účet', hint: 'Doplní se samo po kliknutí na Povolit na Velíně.' },
+  { group: 'Kalendář', key: 'BEYOND_GOOGLE_REFRESH_TOKEN', label: 'Google přístup', hint: 'Doplní se samo po kliknutí na Povolit nahoře.', secret: true },
+  { group: 'Kalendář', key: 'BEYOND_GOOGLE_ACCOUNT', label: 'Připojený Google účet', hint: 'Doplní se samo po kliknutí na Povolit nahoře.' },
 
   { group: 'Události', key: 'BEYOND_EVENT_SECRET_WAHA', label: 'Secret cesty waha', hint: 'Stejná hodnota jako WHATSAPP_HOOK_HMAC_KEY ve WAHA.', secret: true },
   { group: 'Události', key: 'BEYOND_EVENT_SECRET_CALCOM', label: 'Secret cesty calcom', hint: 'Secret webhooku v Cal.com.', secret: true },

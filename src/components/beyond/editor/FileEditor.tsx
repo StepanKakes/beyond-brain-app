@@ -8,6 +8,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 
+import { askLink } from '../ui/ask';
 import { dirname, fetchFile, reviseFile, saveFile, SaveConflict, type FilePayload } from '../files/api';
 import { classifyFile, resolveRelative } from '../beyondFilePaths';
 
@@ -322,10 +323,10 @@ export default function FileEditor({
     else window.dispatchEvent(new CustomEvent('beyond:open-file', { detail: { path: target } }));
   };
 
-  const setLink = () => {
+  const setLink = async () => {
     if (!editor) return;
     const prev = editor.getAttributes('link').href as string | undefined;
-    const url = window.prompt('Adresa odkazu', prev || 'https://');
+    const url = await askLink(prev);
     if (url === null) return;
     if (url.trim() === '') { editor.chain().focus().unsetLink().run(); return; }
     editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();

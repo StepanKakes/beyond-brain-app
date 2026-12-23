@@ -456,6 +456,9 @@ const SEVERITY_BY_MARK = { '🔴': 'critical', '🟡': 'watch', '🟢': 'ok' };
 /** Rozcestník na konci každého souboru, ne vlajka. */
 const LINKS_HEADING = /^souvisí$/i;
 
+/** „2026-12-10 (call W4)“ nebo „10. 12. 2026“: kdy, ne co. */
+const DATE_HEADING = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\s*\d{1,2}\.\s*\d{4})(?:\s*[(,:].*)?$/;
+
 /**
  * Some clients keep their flags as plain bullets under the title instead of
  * `##` sections. A top-level bullet is one flag, the indented lines under it
@@ -489,10 +492,13 @@ export function parseFlags(text) {
   const named = sections(text).filter((sec) => !LINKS_HEADING.test(sec.heading.trim()));
   if (!named.length) return flagsFromBullets(text).filter((f) => f.title);
   return named
-    .map((sec) => {
+    .flatMap((sec) => {
       const mark = sec.heading.trim().slice(0, 2);
       const severity = SEVERITY_BY_MARK[mark] || 'watch';
       const title = sec.heading.replace(/^[^\p{L}\d]+/u, '').trim();
+      // Nadpis je jen datum callu: vlajky jsou až odrážky pod ním.
+      const bullets = DATE_HEADING.test(title) ? flagsFromBullets(sec.body) : [];
+      if (bullets.length) return bullets.map((f) => ({ ...f, severity, body: [f.body, title].filter(Boolean).join('\n\n') }));
       const stav = (sec.body.match(/^\*\*Stav:\*\*\s*(.+)$/m) || [])[1] || null;
       const resolved = /vyřešen|uzavřen/i.test(stav || '');
       return {

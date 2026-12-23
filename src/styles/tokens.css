@@ -1,6 +1,6 @@
 /* Jediné místo s barvami a základními hodnotami Beyond Brainu.
    Načítá ho počítač (desktop-entry.jsx) i mobil (mobile/entry.tsx).
-   Změna tady se projeví v obou. Jediný rozdíl je tmavý režim mobilu dole. */
+   Změna tady se projeví v obou, světlý i tmavý režim mají společný. */
 
 :root {
   /* Surfaces. A quiet warm-grey canvas with white raised on top of it: the
@@ -8,25 +8,38 @@
      everywhere reads as an unstyled document and loses every card edge. */
   --bb-bg:      #F6F6F4;
   --bb-bg2:     #EFEFEC;     /* wells: board columns, inset panels */
-  --bb-panel:   #FBFBFAF2;   /* sidebar / header — near-opaque, hint of blur */
+  --bb-panel:   #F9F9F7F2;   /* sidebar / header — near-opaque, hint of blur */
   --bb-panel2:  #F0F0ED;     /* hover fills, inset fields */
   --bb-raise:   #FFFFFF;     /* cards, menus, composer */
   --bb-bubble:  #EFEFEC;     /* user message bubble */
 
   /* Ink */
   --bb-ink:  #14161A;
-  --bb-ink2: #61656E;
-  --bb-ink3: #A2A6AF;
+  --bb-ink2: #52565E;
+  --bb-ink3: #70747D;     /* nejslabší text, pořád čitelný (4,5 : 1 na bílé) */
 
   /* Lines — subtle dark hairline */
   --bb-line:  rgba(20, 22, 26, .10);
   --bb-line2: rgba(20, 22, 26, .06);
+  --bb-card:  rgba(20, 22, 26, .07);  /* obrys karty; ve tmě stačí rozdíl ploch */
   --bb-edge:  rgba(20, 22, 26, .09);
   --bb-rim:   rgba(20, 22, 26, .09);
 
+  /* Výplně. Průhledné, takže sedí na stránce, na kartě i v nabídce. */
+  --bb-hover:  rgba(20, 22, 26, .045);  /* najetí na řádek */
+  --bb-hoverc: #FAFAF9;                 /* najetí na kartu */
+  --bb-fill:   rgba(20, 22, 26, .065);  /* vedlejší tlačítko, pole, vybraný řádek */
+  --bb-fill2:  rgba(20, 22, 26, .11);   /* totéž po najetí */
+  --bb-pop:    #FFFFFF;                 /* nabídky, dialogy */
+  --bb-seg:    rgba(20, 22, 26, .065);  /* žlábek přepínače */
+  --bb-sw:     #D8D9DB;                 /* vypnutý přepínač */
+  --bb-seg-on: #FFFFFF;                 /* jezdec přepínače */
+  --bb-field:  rgba(20, 22, 26, .09);   /* obrys pole na psaní */
+  --bb-scrim:  rgba(20, 22, 26, .34);
+
   /* Accent — intentionally near-black, no brand hue */
   --bb-accent:      #111111;
-  --bb-accent-soft: #F1F2F5;
+  --bb-accent-soft: rgba(20, 22, 26, .06);
   --bb-on-accent:   #FFFFFF;
 
   /* Semantic (kept desaturated to fit the monochrome theme) */
@@ -49,11 +62,25 @@
   --bb-r:   22px;   /* composer / dialog */
   --bb-rc:  14px;   /* cards */
   --bb-rs:  12px;   /* controls */
+  --bb-r10: 10px;   /* řádky a tlačítka uvnitř karet a nabídek */
+  --bb-r6:  6px;    /* značky, kód, zaškrtávátka */
+
+  /* Písmo: jedna stupnice pro celou appku */
+  --bb-fs-xs:  12px;  /* popisky, časy, počty */
+  --bb-fs-s:   13px;  /* druhý řádek, tabulky */
+  --bb-fs-m:   14px;  /* řádky, tlačítka, menu */
+  --bb-fs-l:   15px;  /* pole a text karet */
+  --bb-fs-x:   16px;  /* odpověď v chatu, nadpis dialogu */
+  --bb-fs-xl:  20px;  /* nadpis oddílu */
+  --bb-fs-xxl: 24px;  /* nadpis obrazovky */
+  --bb-fs-d:   30px;  /* prázdný chat */
   --bb-blur:        saturate(180%) blur(20px);
   --bb-blur-strong: saturate(180%) blur(20px);
   --bb-shadow:      0 1px 2px rgba(30, 27, 23, .05), 0 12px 32px -12px rgba(30, 27, 23, .14);
   --bb-shadow-lift: 0 2px 6px rgba(30, 27, 23, .06), 0 20px 44px -20px rgba(30, 27, 23, .2);
   --bb-shadow-pop:  0 12px 34px -12px rgba(30, 27, 23, .2);
+  --bb-shadow-field: 0 1px 2px rgba(30, 27, 23, .04), 0 8px 24px -14px rgba(30, 27, 23, .16);
+  --bb-shadow-seg:  0 1px 3px rgba(30, 27, 23, .12);
 
   /* Type — one family. A serif display line belongs to a magazine, not to a
      screen someone works in every morning; the titles carry weight and
@@ -65,9 +92,9 @@
 
   /* Motion — one spring for everything that moves, one ease for fades */
   --bb-spring: cubic-bezier(.22, 1, .36, 1);
-  --bb-t-fast: .22s;
-  --bb-t-mid:  .34s;
-  --bb-t-slow: .55s;
+  --bb-t-fast: .16s;
+  --bb-t-mid:  .28s;
+  --bb-t-slow: .42s;
 
   /* transitions.dev tokens — dotted-brain matrix loader, streaming text,
      thinking states. Kept on the monochrome ink scale, not the demo greys. */
@@ -85,8 +112,8 @@
 
   /* Tailwind `beyond-*` palette bridge (flips with .dark). */
   --bx-ink:   20 22 26;
-  --bx-dim:   97 101 110;
-  --bx-faint: 162 166 175;
+  --bx-dim:   82 86 94;
+  --bx-faint: 112 116 125;
   --bx-paper: 255 255 255;
   --bx-line:  rgba(20, 22, 26, .06);
 
@@ -97,26 +124,40 @@
   --bb-tint: rgba(20, 22, 26, 0.05);
 }
 
+/* Čistě černá jako systémové appky na iPhonu: stránka je černá, karta šedá,
+   obrys není potřeba. Všechny šedé jsou neutrální, bez modrého nádechu. */
 html.dark, .dark {
-  --bb-bg:      #101216;
-  --bb-bg2:     #0A0C0F;
-  --bb-panel:   #16181DF2;   /* near-opaque dark chrome */
-  --bb-panel2:  #23262D;
-  --bb-raise:   #1A1D22;
-  --bb-bubble:  #24272E;
+  --bb-bg:      #000000;
+  --bb-bg2:     #111113;     /* nástěnkové sloupce, žlábek přepínače */
+  --bb-panel:   #0C0C0DF2;   /* boční panel a lišty */
+  --bb-panel2:  #29292C;     /* najetí, pole, vybraný řádek */
+  --bb-raise:   #1C1C1E;
+  --bb-bubble:  #2C2C2E;
 
-  --bb-ink:  #ECEEF2;
-  --bb-ink2: #A6ABB5;
-  --bb-ink3: #6E7481;
+  --bb-ink:  #F5F5F7;
+  --bb-ink2: #AEAEB2;
+  --bb-ink3: #8E8E93;
 
-  --bb-line:  rgba(255, 255, 255, .10);
-  --bb-line2: rgba(255, 255, 255, .06);
+  --bb-line:  rgba(255, 255, 255, .11);
+  --bb-line2: rgba(255, 255, 255, .07);
+  --bb-card:  transparent;
   --bb-edge:  rgba(255, 255, 255, .10);
   --bb-rim:   rgba(255, 255, 255, .10);
 
-  --bb-accent:      #F1F2F5;
-  --bb-accent-soft: rgba(255, 255, 255, .08);
-  --bb-on-accent:   #14161A;
+  --bb-hover:  rgba(255, 255, 255, .06);
+  --bb-hoverc: #242427;
+  --bb-fill:   rgba(255, 255, 255, .10);
+  --bb-fill2:  rgba(255, 255, 255, .16);
+  --bb-pop:    #242427;
+  --bb-seg:    rgba(255, 255, 255, .08);
+  --bb-sw:     #48484A;
+  --bb-seg-on: #3A3A3C;
+  --bb-field:  transparent;
+  --bb-scrim:  rgba(0, 0, 0, .6);
+
+  --bb-accent:      #F5F5F7;
+  --bb-accent-soft: rgba(255, 255, 255, .10);
+  --bb-on-accent:   #000000;
 
   --bb-danger:      #F0655B;
   --bb-danger-soft: rgba(240, 101, 91, .14);
@@ -131,16 +172,18 @@ html.dark, .dark {
   --bb-shadow:      0 1px 2px rgba(0, 0, 0, .34), 0 12px 32px -12px rgba(0, 0, 0, .6);
   --bb-shadow-lift: 0 2px 8px rgba(0, 0, 0, .4), 0 22px 48px -20px rgba(0, 0, 0, .68);
   --bb-shadow-pop:  0 14px 40px -12px rgba(0, 0, 0, .62);
+  --bb-shadow-field: none;
+  --bb-shadow-seg:  none;
 
-  --bx-ink:   236 238 242;
-  --bx-dim:   166 171 181;
-  --bx-faint: 110 116 129;
-  --bx-paper: 16 18 22;
+  --bx-ink:   245 245 247;
+  --bx-dim:   174 174 178;
+  --bx-faint: 142 142 147;
+  --bx-paper: 0 0 0;
   --bx-line:  rgba(255, 255, 255, .09);
 
-  --bb-glass: rgba(16, 18, 22, 0.66);
-  --bb-toast: #f1f2f5;
-  --bb-on-toast: #14161a;
+  --bb-glass: rgba(0, 0, 0, 0.66);
+  --bb-toast: #f5f5f7;
+  --bb-on-toast: #000000;
   --bb-tint: rgba(255, 255, 255, 0.07);
 }
 
@@ -154,15 +197,3 @@ html.dark, .dark {
 [data-barva="purple"] { --et: #9065B0; }
 [data-barva="pink"] { --et: #C14C8A; }
 [data-barva="red"] { --et: #D44C47; }
-
-/* Tmavý režim mobilu je čistě černý jako systémové appky na iPhonu. */
-html.m-html.dark {
-  --bb-bg: #000;
-  --bb-raise: #1c1c1e;
-  --bb-bubble: #2c2c2e;
-  --bb-ink: #f5f5f7;
-  --bb-ink2: #aeaeb2;
-  --bb-ink3: #8e8e93;
-  --bb-accent: #f5f5f7;
-  --bb-on-accent: #000;
-}

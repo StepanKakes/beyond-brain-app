@@ -27,7 +27,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
       <div className="bb-vel">
         <div className="bb-vel__in">
           <h1 className="bb-vel__title">Klienti</h1>
-          {loading ? <p className="bb-vel__sub">Načítám…</p> : <Empty>Nepovedlo se načíst: {error}</Empty>}
+          {loading ? <p className="bb-vel__sub">Načítám</p> : <Empty>Nepovedlo se načíst: {error}</Empty>}
         </div>
       </div>
     );
@@ -48,7 +48,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
 
         {data.waOdKdy && (
           <p className="bb-kl__warn" role="status">
-            WhatsApp se nestahuje{data.waOdKdy === 'nikdy' ? '' : ` od ${formatDay(data.waOdKdy.slice(0, 10))}`}, ticho v chatu se proto teď do stavu nepočítá.
+            WhatsApp se nestahuje{data.waOdKdy === 'nikdy' ? '' : ` od ${formatDay(data.waOdKdy.slice(0, 10))}`}, ticho v chatu se proto teď do stavu nepočítá
           </p>
         )}
 
@@ -58,7 +58,6 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
               <tr>
                 <th scope="col">Klient</th>
                 <th scope="col">Etapa</th>
-                <th scope="col">Týden</th>
                 <th scope="col">Poslední call</th>
                 <th scope="col">Další call</th>
                 <th scope="col" className="num">Dlužíme</th>
@@ -77,7 +76,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
                   />
                   {open?.slug === c.slug && (
                     <tr className="bb-kl__open">
-                      <td colSpan={8}>
+                      <td colSpan={7}>
                         <Debts key={open.side} client={c} side={open.side} onChanged={reload} />
                       </td>
                     </tr>
@@ -144,16 +143,9 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
       }}
     >
       <td className="who" title={c.name}>{c.name}</td>
-      <td>{etapaLabel(c.etapa)}</td>
       <td>
-        {c.beforeStart ? (
-          <span className="dim">před startem</span>
-        ) : (
-          <>
-            {c.programWeek ?? '?'}
-            {c.totalWeeks ? <span className="dim"> z {c.totalWeeks}</span> : null}
-          </>
-        )}
+        {etapaLabel(c.etapa) || <span className="dim">Bez etapy</span>}
+        <small>{c.beforeStart ? 'před startem' : c.programWeek == null ? 'týden neznámý' : `týden ${c.programWeek}${c.totalWeeks ? ` z ${c.totalWeeks}` : ''}`}</small>
       </td>
       <td><When iso={c.lastCallIso} none="zatím žádný" /></td>
       <td><NextCall iso={c.nextCall?.startIso ?? null} /></td>
@@ -194,7 +186,7 @@ function Debts({ client, side, onChanged }: { client: BoardClient; side: Promise
   return (
     <div className="bb-kl__debts">
       {error && <p role="alert">{error}</p>}
-      {!items.length && !done.length && <p>Nic otevřeného.</p>}
+      {!items.length && !done.length && <p>Nic otevřeného</p>}
       <ul>
         {items.map(openRow)}
         {done.map((d) => backRow(d, d.akce === 'hotovo' ? 'hotovo' : 'blbost'))}

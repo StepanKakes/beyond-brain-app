@@ -12,7 +12,7 @@ import { UNIVERSAL, replaceTop } from './router';
 import { onSocket, sendSocket, type SocketMessage } from './socket';
 import { mutate, readCache, useResource, writeCache } from './store';
 import { TASKS_KEY, TASKS_PATH } from './Today';
-import type { ChatSession, TasksResponse } from './types';
+import type { ChatSession, SessionIndex, TasksResponse } from './types';
 import { HoldButton, Markdown, Picker, PushedBar, Sheet, plural, toast } from './ui';
 
 export const CHATS_KEY = 'chaty';
@@ -329,6 +329,22 @@ export function ChatScreen({
   const loadedAt = useRef(0);
   const [activity, setActivity] = useState<string | null>(null);
   const titleRef = useRef(title);
+  // Z notifikace se chat otevře dřív, než se načte seznam. Název se doptá sám.
+  useEffect(() => {
+    if (!initial || readCache<ChatSession[]>(CHATS_KEY)?.some((s) => s.uuid === initial)) return undefined;
+    let live = true;
+    api<SessionIndex>(`/api/beyond/sessions/${encodeURIComponent(initialSlug)}`)
+      .then((index) => {
+        const found = index.sessions.find((s) => s.uuid === initial)?.title;
+        if (!live || !found) return;
+        titleRef.current = found;
+        setTitle(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [initial, initialSlug]);
   const buffer = useRef('');
   const bubble = useRef<string | null>(null);
   const frame = useRef(0);

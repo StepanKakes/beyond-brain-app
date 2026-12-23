@@ -1,8 +1,7 @@
 /**
  * Beyond Brain — which stage of the relationship each client is in.
  *
- * The stage is derived from how the work is actually going (the signals the
- * velín already computes), because a stage nobody maintains is a stage that
+ * The stage is derived from how the work is actually going (stavKlienta), because a stage nobody maintains is a stage that
  * lies. When a person disagrees with the derivation they drag the card, and
  * that choice is remembered here and wins until they move it again.
  *
@@ -18,15 +17,19 @@ import { commitBrainLater } from './beyond-git.js';
 
 const FILE = path.join('workspace', 'pipeline.json');
 
-/** The columns, in the order they are read. */
+/** The columns, in the order they are read. Same words as beyond-stav-klienta.js. */
 export const STAGES = [
-  { key: 'v-pohode', label: 'V pohodě', hint: 'Jede podle plánu' },
-  { key: 'drhne', label: 'Drhne', hint: 'Něco vázne, ještě to není průšvih' },
-  { key: 'riziko', label: 'Riziko', hint: 'Potřebuje nás teď' },
+  { key: 'pozornost', label: 'Pozornost', hint: 'Nikdo na nás nečeká' },
+  { key: 'pracuje', label: 'Pracuje', hint: 'Má zadáno a jede podle plánu' },
+  { key: 'skvely', label: 'Skvělý', hint: 'Čerstvě po callu a nic nedlužíme' },
   { key: 'dobehl', label: 'Doběhl', hint: 'Program skončil' },
 ];
 
 const KEYS = new Set(STAGES.map((s) => s.key));
+
+/** Records written before the scale was unified (24. 12. 2026). */
+const RENAMED = { 'v-pohode': 'pracuje', drhne: 'pozornost', riziko: 'pozornost' };
+const keyOf = (stage) => RENAMED[stage] || stage;
 
 let cache = { mtimeMs: -1, data: null };
 
@@ -60,13 +63,10 @@ function read() {
   return cache.data;
 }
 
-/** The stage the signals say a client is in. */
+/** The stage the client's own state says: the same one /klienti and the phone show. */
 export function derivedStage(client) {
   if (client.isActive === false) return 'dobehl';
-  const counts = client.ownCounts || client.counts || {};
-  if (counts.critical > 0) return 'riziko';
-  if (counts.watch > 0) return 'drhne';
-  return 'v-pohode';
+  return client.stavKlienta?.key || 'pracuje';
 }
 
 /**
@@ -77,14 +77,16 @@ export function derivedStage(client) {
 export function stageFor(client) {
   const derived = derivedStage(client);
   const set = read().klienti[client.slug];
-  if (set && KEYS.has(set.stage)) {
-    return { stage: set.stage, derived, manual: true, by: set.by || null, at: set.at || null };
+  const placed = keyOf(set?.stage);
+  if (set && KEYS.has(placed)) {
+    return { stage: placed, derived, manual: true, by: set.by || null, at: set.at || null };
   }
   return { stage: derived, derived, manual: false, by: null, at: null };
 }
 
 /** Put a client in a column by hand, or drop the choice and follow the signals again. */
-export async function setStage(slug, stage, { by = 'app' } = {}) {
+export async function setStage(slug, wanted, { by = 'app' } = {}) {
+  const stage = wanted == null ? null : keyOf(wanted);
   if (stage != null && !KEYS.has(stage)) throw new Error(`fáze musí být jedna z ${[...KEYS].join(', ')}`);
   const data = structuredClone(read());
   if (stage == null) delete data.klienti[slug];

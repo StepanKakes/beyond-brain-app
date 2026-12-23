@@ -25,17 +25,22 @@ export function TaskCard({
   dragging?: boolean;
 }) {
   const done = task.state === 'done';
+  const aside = (
+    <>
+      {task.dueLabel && (
+        <span className={`bb-tc__due${task.dueKind ? ` bb-tc__due--${task.dueKind}` : ''}`}>
+          <Calendar size={11} />{task.dueLabel}
+        </span>
+      )}
+      {person && <Avatar name={person.displayName} src={person.avatar} size={18} />}
+    </>
+  );
   return (
     <Card onClick={onOpen} dragging={dragging} draggable={!task.virtual} onDragStart={onDragStart} onDragEnd={onDragEnd} className={`bb-tc${done ? ' bb-tc--done' : ''}`}>
-      {(task.client || task.dueLabel || person) && (
+      {task.client && (
         <div className="bb-tc__head">
-          <span className="bb-tc__from">{task.client ? task.client.name : ''}</span>
-          {task.dueLabel && (
-            <span className={`bb-tc__due${task.dueKind ? ` bb-tc__due--${task.dueKind}` : ''}`}>
-              <Calendar size={11} />{task.dueLabel}
-            </span>
-          )}
-          {person && <Avatar name={person.displayName} src={person.avatar} size={18} />}
+          <span className="bb-tc__from">{task.client.name}</span>
+          {aside}
         </div>
       )}
       <div className="bb-tc__top">
@@ -55,6 +60,7 @@ export function TaskCard({
         )}
         {task.state === 'work' && <Chip tone="work"><i className="bb-tag bb-tag--work" />Dělá se</Chip>}
         {task.prep && <Chip icon={<Sparkles size={12} />}>Podklad</Chip>}
+        {!task.client && (task.dueLabel || person) && <span className="bb-tc__aside">{aside}</span>}
       </div>
     </Card>
   );

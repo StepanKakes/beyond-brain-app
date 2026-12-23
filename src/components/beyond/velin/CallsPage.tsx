@@ -117,7 +117,7 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
 
         {filtered.length === 0 ? (
           <Empty>
-            {who === 'all' ? 'Žádné naplánované hovory.' : 'Na tuhle osobu nic naplánovaného není.'}
+            {who === 'all' ? 'Žádné naplánované hovory' : 'Na tuhle osobu nic naplánovaného není'}
           </Empty>
         ) : (
           otherDays.map((day) => (

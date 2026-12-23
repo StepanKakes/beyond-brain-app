@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { authenticatedFetch } from '../../utils/api';
 import { Spinner } from './ui';
+import Dialog from './ui/Dialog';
 
 /**
  * Renewing the Claude login of the machine the brain runs on. The server runs
@@ -85,10 +86,7 @@ export default function BeyondClaudeLogin({ onClose }: { onClose: () => void }) 
   };
 
   return (
-    <div className="bb-dialog__scrim" onClick={onClose} role="presentation">
-      <div className="bb-dialog" role="dialog" aria-modal="true" aria-labelledby="bb-login-title" onClick={(e) => e.stopPropagation()}>
-        <div className="bb-dialog__head" id="bb-login-title">Přihlášení Claude</div>
-        <div className="bb-dialog__body">
+    <Dialog title="Přihlášení Claude" onClose={onClose}>
           {status.state === 'starting' && (
             <>
               <p className="bb-fx__empty" style={{ padding: 0 }}><Spinner size={16} /> Připravuju přihlášení</p>
@@ -98,14 +96,14 @@ export default function BeyondClaudeLogin({ onClose }: { onClose: () => void }) 
 
           {status.state === 'url' && (
             <>
-              <p style={{ margin: 0, fontSize: 14, color: 'var(--bb-ink2)' }}>
+              <p className="bb-dialog__text">
                 Otevři přihlášení, přihlas se a zkopíruj kód, který ti stránka ukáže. Vlož ho sem, odešle se sám.
               </p>
-              <div className="bb-set__acts" style={{ marginTop: 0 }}>
+              <div>
                 <a className="bb-pill bb-pill--primary" href={status.url || '#'} target="_blank" rel="noopener noreferrer">Otevřít přihlášení</a>
               </div>
               <input
-                className="bb-set__in"
+                className="bb-inp"
                 value={code}
                 disabled={sent}
                 onChange={(e) => setCode(e.target.value)}
@@ -128,24 +126,22 @@ export default function BeyondClaudeLogin({ onClose }: { onClose: () => void }) 
           )}
 
           {status.state === 'done' && (
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--bb-ink)' }}>Přihlášeno. Můžeš poslat zprávu znovu.</p>
+            <p className="bb-dialog__text">Přihlášeno, můžeš poslat zprávu znovu</p>
           )}
 
           {status.state === 'failed' && (
             <>
-              <p className="bb-fx__err" style={{ margin: 0 }}>Přihlášení se nepovedlo.</p>
+              <p className="bb-sg__err">Přihlášení se nepovedlo</p>
               {status.tail && <pre className="bb-fx__pre">{status.tail}</pre>}
             </>
           )}
 
-          {err && <p className="bb-fx__err" style={{ margin: 0 }}>{err}</p>}
+          {err && <p className="bb-sg__err">{err}</p>}
 
-          <div className="bb-set__acts">
+          <div className="bb-dialog__acts">
             {status.state === 'failed' && <button type="button" className="bb-pill bb-pill--primary" onClick={() => void start(false)}>Zkusit znovu</button>}
             <button type="button" className="bb-pill" onClick={onClose}>{status.state === 'done' ? 'Zavřít' : 'Zrušit'}</button>
           </div>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

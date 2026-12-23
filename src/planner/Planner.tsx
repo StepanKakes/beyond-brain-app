@@ -777,7 +777,7 @@ function CalendarView({
               <h3>Čeká na datum</h3>
               <span className="pl-col-count">{waiting.length}</span>
             </header>
-            <p className="pl-side-hint">{draggable ? 'Rozpracované bez dne vydání. Přetáhni je do kalendáře.' : 'Rozpracované bez dne vydání. Den nastavíš v kartě.'}</p>
+            <p className="pl-side-hint">{draggable ? 'Rozpracované bez dne vydání, přetáhni je do kalendáře' : 'Rozpracované bez dne vydání, den nastavíš v kartě'}</p>
             {waiting.map((card) => (
               <CardTile key={card.id} card={card} ig={ig[card.id]} draggable={draggable} onOpen={() => onOpen(card.id)} onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)} />
             ))}

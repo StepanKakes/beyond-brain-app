@@ -155,12 +155,12 @@ async function timedFetch(url, options = {}) {
 
 async function accessToken() {
   if (token.value && Date.now() < token.until) return token.value;
-  if (!refreshToken()) throw new Error('Google účet není připojený: na Velíně klikni na Povolit');
+  if (!refreshToken()) throw new Error('Google účet není připojený: v Nastavení, Kalendáře klikni na Povolit');
   let body;
   try {
     body = await postToken({ refresh_token: refreshToken(), grant_type: 'refresh_token' });
   } catch (err) {
-    if (err.code === 'invalid_grant') throw new Error('Přístup ke Googlu vypršel nebo byl odvolán: na Velíně klikni na Povolit');
+    if (err.code === 'invalid_grant') throw new Error('Přístup ke Googlu vypršel nebo byl odvolán: v Nastavení, Kalendáře klikni na Povolit');
     throw err;
   }
   token = { value: body.access_token, until: Date.now() + (Number(body.expires_in) || 3000) * 1000 - 60_000 };

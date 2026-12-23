@@ -311,6 +311,7 @@ export default function FileGraph({
         const degs = nodes.map((n) => n.deg).sort((a, b) => b - a);
         hubDeg = Math.max(2, degs[Math.min(degs.length - 1, 14)] || 2);
       }
+      const labelled: number[] = [];
       for (let i = 0; i < nodes.length; i += 1) {
         const nd = nodes[i];
         const colour = token(GROUP_TOKEN[nd.group] || '--bb-ink3') || ink3;
@@ -327,13 +328,28 @@ export default function FileGraph({
           ctx.arc(nd.x, nd.y, nd.r + 3 / st.scale, 0, Math.PI * 2);
           ctx.stroke();
         }
-        if (showAllLabels || lit.has(i) || nd.deg >= hubDeg) {
-          ctx.font = `${Math.max(9, 11 / st.scale)}px ${token('--bb-font') || 'system-ui'}`;
-          ctx.fillStyle = lit.has(i) || !dim ? ink : ink3;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.fillText(basename(nd.path).replace(/\.md$/, ''), nd.x, nd.y + nd.r + 3 / st.scale);
-        }
+        if (showAllLabels || lit.has(i) || nd.deg >= hubDeg) labelled.push(i);
+      }
+      // Popisky až nakonec a od nejdůležitějších. Který by ležel přes jiný,
+      // ten se vynechá a ukáže se po přiblížení nebo najetí.
+      const size = Math.max(9, 11 / st.scale);
+      const taken: [number, number, number, number][] = [];
+      ctx.font = `${size}px ${token('--bb-font') || 'system-ui'}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      labelled.sort((a, b) => Number(b === focusIdx) - Number(a === focusIdx) || Number(lit.has(b)) - Number(lit.has(a)) || nodes[b].deg - nodes[a].deg);
+      for (const i of labelled) {
+        const nd = nodes[i];
+        const text = basename(nd.path).replace(/\.md$/, '');
+        const half = ctx.measureText(text).width / 2 + size * 0.3;
+        const top = nd.y + nd.r + 3 / st.scale;
+        const box: [number, number, number, number] = [nd.x - half, top, nd.x + half, top + size * 1.2];
+        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+        taken.push(box);
+        const dim = centre >= 0 && !lit.has(i);
+        ctx.globalAlpha = dim ? 0.28 : 1;
+        ctx.fillStyle = dim ? ink3 : ink;
+        ctx.fillText(text, nd.x, top);
       }
       ctx.globalAlpha = 1;
       ctx.restore();

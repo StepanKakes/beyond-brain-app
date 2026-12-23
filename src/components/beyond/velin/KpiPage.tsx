@@ -144,7 +144,7 @@ function KpiBody({ data, mode, onMode, onRefresh }: { data: Kpi; mode: Mode; onM
               onChange={(k) => onMode(k as Mode)}
               label="Tržby a cally po týdnech nebo měsících"
             />
-            <button type="button" className="bb-kpi__refresh" onClick={onRefresh}>
+            <button type="button" className="bb-pill" onClick={onRefresh}>
               Obnovit
             </button>
           </div>

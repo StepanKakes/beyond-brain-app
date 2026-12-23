@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { AnimatePresence } from 'framer-motion';
 
 import { Switch } from '../ui';
+import Dialog from '../ui/Dialog';
+import { ask } from '../ui/ask';
+import MarkdownDoc from '../editor/MarkdownDoc';
 import {
   DNY,
   KDY_MOZNOSTI,
@@ -67,7 +69,9 @@ function RoutineDialog({
   };
 
   const remove = async () => {
-    if (!routine || !window.confirm(`Smazat rutinu ${routine.title}?`)) return;
+    if (!routine) return;
+    const sure = await ask({ title: `Smazat rutinu ${routine.title}`, text: 'Přestane se spouštět a její výstupy zmizí', confirm: 'Smazat', danger: true });
+    if (sure === null) return;
     setBusy(true);
     try {
       await deleteRutina(routine.name);
@@ -79,30 +83,22 @@ function RoutineDialog({
   };
 
   return (
-    <div className="bb-dialog__scrim" onClick={onClose}>
-      <div
-        className="bb-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={routine ? 'Upravit rutinu' : 'Nová rutina'}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="bb-dialog__head">{routine ? 'Upravit rutinu' : 'Nová rutina'}</div>
-        <div className="bb-dialog__body bb-rut__form">
-          <label>
-            <span className="bb-section__label">Název</span>
+    <Dialog title={routine ? 'Upravit rutinu' : 'Nová rutina'} onClose={onClose}>
+      <div className="bb-form">
+          <label className="bb-form__f">
+            <span>Název</span>
             <input
-              className="bb-field"
+              className="bb-inp"
               value={form.title}
               autoFocus={!routine}
               placeholder="Ranní přehled"
               onChange={(event) => setForm({ ...form, title: event.target.value })}
             />
           </label>
-          <label>
-            <span className="bb-section__label">Co má brain udělat</span>
+          <label className="bb-form__f">
+            <span>Co má brain udělat</span>
             <textarea
-              className="bb-field"
+              className="bb-inp"
               rows={8}
               value={form.prompt}
               placeholder="Napiš to stejně, jako bys to napsal do chatu"
@@ -110,9 +106,9 @@ function RoutineDialog({
             />
           </label>
           <div className="bb-rut__when">
-            <label>
-              <span className="bb-section__label">Spouštět</span>
-              <select className="bb-field" value={kdy} onChange={(event) => update({ kdy: event.target.value as Kdy })}>
+            <label className="bb-form__f">
+              <span>Spouštět</span>
+              <select className="bb-inp" value={kdy} onChange={(event) => update({ kdy: event.target.value as Kdy })}>
                 {kdy === 'jine' ? <option value="jine">Vlastní rozvrh</option> : null}
                 {KDY_MOZNOSTI.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -122,10 +118,10 @@ function RoutineDialog({
               </select>
             </label>
             {kdy === 'tyden' ? (
-              <label>
-                <span className="bb-section__label">Den</span>
+              <label className="bb-form__f">
+                <span>Den</span>
                 <select
-                  className="bb-field"
+                  className="bb-inp"
                   value={String(weekday)}
                   onChange={(event) => update({ weekday: Number(event.target.value) })}
                 >
@@ -138,10 +134,10 @@ function RoutineDialog({
               </label>
             ) : null}
             {kdy === 'denne' || kdy === 'pracovni' || kdy === 'tyden' ? (
-              <label>
-                <span className="bb-section__label">Čas</span>
+              <label className="bb-form__f">
+                <span>Čas</span>
                 <input
-                  className="bb-field"
+                  className="bb-inp"
                   type="time"
                   value={time}
                   onChange={(event) => update({ time: event.target.value || time })}
@@ -153,20 +149,19 @@ function RoutineDialog({
             <span>Smí číst Notion</span>
             <Switch on={form.notion} label="Smí číst Notion" onChange={(notion) => setForm({ ...form, notion })} />
           </div>
-          {error ? <p className="bb-rut__error">{error}</p> : null}
-          <div className="bb-rut__actions">
+          {error ? <p className="bb-sg__err">{error}</p> : null}
+          <div className="bb-dialog__acts">
             {routine ? (
-              <button type="button" className="bb-btn-ghost bb-rut__btn" disabled={busy} onClick={() => void remove()}>
+              <button type="button" className="bb-pill bb-pill--danger" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => void remove()}>
                 Smazat
               </button>
             ) : null}
-            <span />
-            <button type="button" className="bb-btn-soft bb-rut__btn" onClick={onClose}>
+            <button type="button" className="bb-pill" onClick={onClose}>
               Zrušit
             </button>
             <button
               type="button"
-              className="bb-btn-primary bb-rut__btn"
+              className="bb-pill bb-pill--primary"
               disabled={busy || !form.title.trim() || !form.prompt.trim()}
               onClick={() => void save()}
             >
@@ -174,8 +169,7 @@ function RoutineDialog({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -229,7 +223,7 @@ export default function RutinyPage() {
             <h1 className="bb-vel__title">Rutiny</h1>
             <p className="bb-vel__sub">Brain je spustí sám a dá ti vědět notifikací</p>
           </div>
-          <button type="button" className="bb-btn-primary bb-rut__btn" onClick={() => setChoosing(true)}>
+          <button type="button" className="bb-pill bb-pill--primary" onClick={() => setChoosing(true)}>
             Nová rutina
           </button>
         </header>
@@ -268,12 +262,12 @@ export default function RutinyPage() {
                   <h2 title={detail.rutina.title}>{detail.rutina.title}</h2>
                   {detail.rutina.system ? null : (
                     <>
-                      <button type="button" className="bb-btn-soft bb-rut__btn" onClick={() => void runNow(detail.rutina)}>
+                      <button type="button" className="bb-pill" onClick={() => void runNow(detail.rutina)}>
                         Spustit teď
                       </button>
                       <button
                         type="button"
-                        className="bb-btn-soft bb-rut__btn"
+                        className="bb-pill"
                         onClick={() =>
                           setDialog({
                             routine: detail.rutina,
@@ -298,7 +292,7 @@ export default function RutinyPage() {
                       <time>{behDatum(run.at)}</time>
                       {run.vystup ? (
                         <div className="bb-rut__md">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{behMarkdown(run.vystup)}</ReactMarkdown>
+                          <MarkdownDoc content={behMarkdown(run.vystup)} />
                         </div>
                       ) : (
                         <p data-quiet>{behPopis(run)}</p>
@@ -313,11 +307,10 @@ export default function RutinyPage() {
           </div>
         ) : null}
       </div>
-      {choosing && data ? (
-        <div className="bb-dialog__scrim" onClick={() => setChoosing(false)}>
-          <div className="bb-dialog" role="dialog" aria-modal="true" aria-label="Nová rutina" onClick={(e) => e.stopPropagation()}>
-            <div className="bb-dialog__head">Nová rutina</div>
-            <div className="bb-dialog__body bb-rut__choices">
+      <AnimatePresence>
+        {choosing && data ? (
+          <Dialog title="Nová rutina" onClose={() => setChoosing(false)}>
+            <div className="bb-rut__choices">
               {[...data.sablony, null].map((template) => (
                 <button
                   key={template?.id || 'vlastni'}
@@ -335,9 +328,9 @@ export default function RutinyPage() {
                 </button>
               ))}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </Dialog>
+        ) : null}
+      </AnimatePresence>
       {dialog ? (
         <RoutineDialog
           routine={dialog.routine}
