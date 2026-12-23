@@ -453,9 +453,42 @@ function parseActionItems(text) {
 
 const SEVERITY_BY_MARK = { '🔴': 'critical', '🟡': 'watch', '🟢': 'ok' };
 
-function parseFlags(text) {
+/** Rozcestník na konci každého souboru, ne vlajka. */
+const LINKS_HEADING = /^souvisí$/i;
+
+/**
+ * Some clients keep their flags as plain bullets under the title instead of
+ * `##` sections. A top-level bullet is one flag, the indented lines under it
+ * are its later notes. Struck through, or last noted as resolved, means closed.
+ */
+function flagsFromBullets(text) {
+  const items = [];
+  for (const line of text.split('\n')) {
+    if (/^##\s/.test(line)) break;
+    if (/^[-*]\s+/.test(line)) items.push([line.replace(/^[-*]\s+/, '')]);
+    else if (items.length && /^\s+\S/.test(line)) items[items.length - 1].push(line.trim());
+  }
+  return items.map((lines) => {
+    const first = lines[0].replace(/~~/g, '');
+    const [, bold, rest] = first.match(/^\*\*(.+?)\*\*\s*(.*)$/) || [];
+    const lead = bold || (first.match(/^(.{3,80}?)(?:: |(?<!\d)\. |$)/) || [])[1] || truncateWords(first, 80);
+    const lastNote = lines[lines.length - 1].replace(/^[^:]*\d{4}-\d{2}-\d{2}:\s*/, '');
+    return {
+      severity: 'watch',
+      title: lead.replace(/\s*\([^)]*\d{4}-\d{2}-\d{2}[^)]*\)/, '').replace(/[.:]$/, '').trim(),
+      stav: null,
+      stavDateIso: null,
+      open: !lines[0].startsWith('~~') && !(lines.length > 1 && /^(vyřešen|uzavřen)/i.test(lastNote)),
+      body: [bold ? rest : first, ...lines.slice(1)].filter(Boolean).join('\n'),
+    };
+  });
+}
+
+export function parseFlags(text) {
   if (!text) return [];
-  return sections(text)
+  const named = sections(text).filter((sec) => !LINKS_HEADING.test(sec.heading.trim()));
+  if (!named.length) return flagsFromBullets(text).filter((f) => f.title);
+  return named
     .map((sec) => {
       const mark = sec.heading.trim().slice(0, 2);
       const severity = SEVERITY_BY_MARK[mark] || 'watch';

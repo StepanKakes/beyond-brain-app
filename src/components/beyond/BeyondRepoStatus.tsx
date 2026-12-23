@@ -112,31 +112,32 @@ export default function BeyondRepoStatus({
   return (
     <div className="px-4 pt-5">
       <div className="rounded-2xl border border-beyond-ink/[0.04] bg-beyond-ink/[0.015] px-3 py-2.5">
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="flex w-full items-center gap-2 text-left"
-        >
-          <span className={`h-2 w-2 flex-shrink-0 rounded-full ${TONE_DOT[tone]}`} aria-hidden />
-          <GitBranch
-            className="h-[13px] w-[13px] flex-shrink-0 text-beyond-faint"
-            strokeWidth={1.8}
-            aria-hidden
-          />
-          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-beyond-ink">
-            {status?.branch || 'brain'}
-            <span className="ml-1.5 font-normal text-beyond-faint">
-              · {status?.label || (status === null ? '…' : 'žádné repo')}
-            </span>
-          </span>
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              sync();
-            }}
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={Boolean(showDetail)}
+            className="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left"
+          >
+            <span className={`h-2 w-2 flex-shrink-0 rounded-full ${TONE_DOT[tone]}`} aria-hidden />
+            <GitBranch
+              className="h-[13px] w-[13px] flex-shrink-0 text-beyond-faint"
+              strokeWidth={1.8}
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-beyond-ink">
+              {status?.branch || 'brain'}
+              <span className="ml-1.5 font-normal text-beyond-faint">
+                · {status?.label || (status === null ? '…' : 'žádné repo')}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void sync()}
             disabled={syncing || !status?.exists}
-            title="Sync (fetch → pull / push podle stavu)"
+            title="Synchronizovat brain"
+            aria-label="Synchronizovat brain"
             className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-beyond-faint transition-colors hover:bg-beyond-ink/[0.05] hover:text-beyond-ink disabled:opacity-40"
           >
             <RefreshCw
@@ -144,7 +145,7 @@ export default function BeyondRepoStatus({
               strokeWidth={1.8}
             />
           </button>
-        </button>
+        </div>
 
         {flash && (
           <motion.p
