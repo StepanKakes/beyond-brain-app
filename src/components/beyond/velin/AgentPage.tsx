@@ -798,7 +798,7 @@ export default function AgentPage() {
             </div>
           ))}
           <p className="bb-vel__sub" style={{ marginTop: 6 }}>
-            Nic z toho neopouští brain bez kliknutí: úlohy čtou repo a zapisují zpátky do něj, každý běh se commitne pod svým jménem a jde vrátit. Zprávy klientům i změny vlastních pravidel čekají na schválení.
+            Nic z toho neopouští brain bez kliknutí: úlohy čtou repo a zapisují zpátky do něj, každý běh se commitne pod svým jménem a jde vrátit. Změny vlastních pravidel čekají na schválení, zprávy klientům sám nepíše.
           </p>
         </section>
         )}
