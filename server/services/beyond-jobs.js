@@ -32,7 +32,6 @@ import { userDb } from '../modules/database/index.js';
 import { getPeople } from './beyond-people.js';
 import { resolveBrainPath } from '../utils/brain-path.js';
 import { getJobState, lastOkSummary, listRuns, markJobRan, ranToday } from './beyond-runs.js';
-import { countPending, createProposal, listProposals, sentRecently, slugsWithPending } from './beyond-proposals.js';
 import { usesAlt } from './beyond-alt-model.js';
 import { diffModels } from './beyond-model-watch.js';
 import { broadcast as tgBroadcast, sendTo as tgSendTo, unconfiguredReason as tgReason } from './beyond-telegram.js';
@@ -71,7 +70,7 @@ export function setCurrentJob(name) {
  * reading and bookkeeping, sonnet for summaries and structured writing,
  * opus only where the words go to a client in Tim's voice. Overridable per
  * job from the settings (`BEYOND_JOB_MODELS`, JSON like
- * {"napsat-navrhy":"sonnet"}), and as a whole with `BEYOND_MODEL_JOBS`.
+ * {"wa-check":"sonnet"}), and as a whole with `BEYOND_MODEL_JOBS`.
  */
 export function modelForJob(name) {
   try {
@@ -98,7 +97,6 @@ const JOB_MCP = {
   'zpracuj-call': ['notion'],
   'sync-klientu': ['notion'],
   'wa-check': ['waha'],
-  'napsat-navrhy': [],
   'zkontrolovat-splnene': [],
   'napsat-co-dluzime': [],
   'ranni-brief': [],
@@ -114,7 +112,7 @@ const JOB_MCP = {
 /**
  * How hard each job thinks. Thinking is billed as output and every step
  * carries it forward, so bookkeeping and recipe-following jobs run lighter.
- * Jobs that write words for people (content, call write-ups, proposals) keep
+ * Jobs that write words for people (content, call write-ups) keep
  * the model's default. Overridable per job with `BEYOND_JOB_EFFORT`, JSON
  * like {"sync-klientu":"high"}.
  */
@@ -510,44 +508,6 @@ const processCall = {
       }
 
       queueAfterCallRoutines(call, log);
-
-      // The record is written, but the client has heard nothing. A recap sent
-      // the same day is what makes the next week start from an agreement
-      // rather than from "co jsme si to říkali".
-      const client = (await getBrainIndex()).clients.find((c) => c.slug === call.slug);
-      if (client?.waGroupId) {
-        const recap = await runAgent(
-          [
-            `Napiš shrnutí callu z ${call.dateIso} pro klienta ${client.name},`,
-            'jako WhatsApp zprávu do jeho skupiny.',
-            '',
-            `Vycházej z toho, co je teď zapsané v \`clients/aktivni/${call.slug}/cally.md\``,
-            `a v \`clients/aktivni/${call.slug}/_action-items.md\`.`,
-            '',
-            'Struktura: dvě až tři věty o tom, na čem jsme se shodli, pak co je',
-            'na něm a do kdy. Co dlužíme my, zmiň taky, ať to není jednostranné.',
-            '',
-            'Drž Beyond hlas (`system/beyond-hlas.md`). Žádné emoji, žádné pomlčky,',
-            'tykání, bez vaty. Vejdi se do sedmi řádků.',
-            '',
-            'Odpověz POUZE textem zprávy. Co napíšeš, to se pošle.',
-          ].join('\n'),
-        );
-        const body = String(recap.text || '').trim();
-        if (body.length > 15) {
-          const created = createProposal({
-            kind: 'shrnuti-callu',
-            clientSlug: client.slug,
-            clientName: client.name,
-            channel: 'whatsapp',
-            target: client.waGroupId,
-            title: `Shrnutí callu ${call.dateIso}`,
-            body,
-            reason: 'Call je zapsaný, klient zatím nedostal shrnutí ani úkoly.',
-          });
-          if (!created.skipped) log(`${client.name}: shrnutí připraveno k odeslání`);
-        }
-      }
     }
     return { summary: done.join('\n') };
   },
@@ -854,8 +814,7 @@ const waCheck = {
   model: 'haiku',
   title: 'WhatsApp: nové zprávy klienta',
   description:
-    'Po zprávě od klienta (událost z WAHA) načte živé vlákno, doplní whatsapp.md a profil, ' +
-    'a když je co, připraví návrh odpovědi.',
+    'Po zprávě od klienta (událost z WAHA) načte živé vlákno a doplní whatsapp.md a profil.',
   schedule: { kind: 'manual' },
   async run({ log, context } = {}) {
     const index = await getBrainIndex();
@@ -874,9 +833,7 @@ const waCheck = {
         's `whatsapp.md`, nové zprávy shrň a připiš nahoru (append-only). Hlasovky',
         'přepiš. Když se tím mění profil, uprav jen top-block a týdenní cíl.',
         '',
-        'Když ze zprávy plyne, že klient něco potřebuje od nás (otázka, blok, prosba),',
-        'napiš do `workspace/drafty/wa-' + client.slug + '-' + todayIso() + '.md`',
-        'návrh odpovědi v Beyond hlasu. Nic neodesílej.',
+        'Odpověď klientovi nepiš, ani jako draft. Nic neodesílej.',
         '',
         'Na konci napiš dvě věty: co přišlo a jestli to od nás něco chce.',
       ].join('\n'),
@@ -910,14 +867,12 @@ const morningBrief = {
     const today = todayIso();
     const todaysCalls = calls.calls.filter((c) => todayIso(new Date(c.startIso)) === today);
 
-    if (!needsUs.length && !risks.length && !todaysCalls.length && !systemic.length && !countPending()) {
+    if (!needsUs.length && !risks.length && !todaysCalls.length && !systemic.length) {
       return { skipped: 'nic k hlášení' };
     }
     log(`${needsUs.length} na nás, ${risks.length} rizik, ${todaysCalls.length} hovorů`);
 
-    const waiting = countPending();
     const facts = [
-      waiting ? `PŘIPRAVENO K ODESLÁNÍ: ${waiting}` : null,
       todaysCalls.length
         ? `DNES: ${todaysCalls.map((c) => `${timeLocal(new Date(c.startIso))} ${c.clientName || c.title} (${c.host?.name || '?'})`).join(', ')}`
         : 'DNES: žádný hovor',
@@ -951,8 +906,7 @@ const morningBrief = {
           ? ['Minulý brief (nehlas totéž stejnými slovy, řekni, co se od té doby pohnulo):', previousText.slice(0, 1500), '']
           : []),
         'Napiš z toho krátkou zprávu: co je dnes první věc k řešení, co může počkat',
-        'a co se dnes děje. Když něco čeká na odklepnutí, zmiň to jednou větou',
-        'a řekni, ať se na to mrkne ve Velíně. Drž Beyond hlas',
+        'a co se dnes děje. Drž Beyond hlas',
         '(`system/beyond-hlas.md`). Bez emoji, bez vaty, maximálně deset řádků.',
         'Když je toho málo, napiš málo. Když není nic, napiš jednu větu.',
         '',
@@ -1117,134 +1071,6 @@ const tidyProfiles = {
     return { summary: String(result.text || '').slice(0, 2000) };
   },
 };
-
-/* ------------------------------------------------------------------ */
-/* 6. write the messages, so approving one is a single click           */
-/* ------------------------------------------------------------------ */
-
-/**
- * The assistant part. Looks at what the signals say about each client, decides
- * whether a message is actually warranted, and writes it in the Beyond voice.
- * Nothing is sent: each draft waits on the velín until a person clicks.
- *
- * The bar for proposing is deliberately high. A draft that gets rejected costs
- * more attention than it saves, and an assistant who suggests a message every
- * morning is one you stop reading.
- */
-const prepareProposals = {
-  name: 'napsat-navrhy',
-  model: 'opus',
-  title: 'Připravit zprávy klientům',
-  description:
-    'Kde klient klouže nebo se dlouho neozval, napíše návrh zprávy v Beyond hlasu ' +
-    'a nechá ho čekat na jedno kliknutí. Neodesílá nic.',
-  dailyAt: { hour: 6, minute: 35 },
-  async hasWork() {
-    const index = await getBrainIndex();
-    const calls = await getCalls({ clients: index.clients, people: getPeople() });
-    const candidates = await proposalCandidates(index, calls);
-    return candidates.length ? `${candidates.length} kandidátů na zprávu` : null;
-  },
-  async run({ log }) {
-    const index = await getBrainIndex({ force: true });
-    const calls = await getCalls({ clients: index.clients, people: getPeople() });
-    const candidates = await proposalCandidates(index, calls);
-    if (!candidates.length) return { skipped: 'nikomu není co psát' };
-
-    const written = [];
-    for (const cand of candidates) {
-      log(`píšu ${cand.client.name} · ${cand.kind}`);
-      const result = await runAgent(
-        [
-          `Napiš návrh WhatsApp zprávy pro klienta ${cand.client.name}`,
-          `(\`clients/aktivni/${cand.client.slug}/\`).`,
-          '',
-          `Důvod: ${cand.reason}`,
-          '',
-          'Postup:',
-          `1. Přečti si \`clients/aktivni/${cand.client.slug}/profil.md\`, \`flags.md\``,
-          '   a posledních pár bloků z `whatsapp.md` a `cally.md`, ať víš, kde klient je',
-          '   a co se naposledy řešilo.',
-          '2. Přečti `system/beyond-hlas.md`. To je zdroj pravdy pro tón.',
-          '3. Napiš jednu zprávu. Krátkou. Konkrétní k tomu, co je otevřené,',
-          '   ne obecné „jak to jde".',
-          '',
-          'Pravidla: žádné emoji, žádné pomlčky, tykání, bez vaty a bez',
-          'marketingového nádechu. Vejdi se do pěti řádků.',
-          '',
-          'Ber ohled na to, co je ve `flags.md` citlivé.',
-          '',
-          'Odpověz POUZE textem té zprávy. Žádný úvod, žádné vysvětlení,',
-          'žádné uvozovky kolem. Co napíšeš, to se pošle.',
-        ].join('\n'),
-      );
-
-      const body = String(result.text || '').trim();
-      if (!body || body.length < 15) {
-        log(`${cand.client.name}: model nevrátil použitelný text, přeskakuji`);
-        continue;
-      }
-      const created = createProposal({
-        kind: cand.kind,
-        clientSlug: cand.client.slug,
-        clientName: cand.client.name,
-        channel: 'whatsapp',
-        target: cand.client.waGroupId,
-        title: cand.title,
-        body,
-        reason: cand.reason,
-      });
-      if (created.skipped) {
-        log(`${cand.client.name}: ${created.skipped}`);
-      } else {
-        written.push(`${cand.client.name} — ${cand.title}`);
-      }
-    }
-    if (!written.length) return { skipped: 'nic nového k odklepnutí' };
-    return { summary: `Čeká na odklepnutí:\n${written.map((w) => `- ${w}`).join('\n')}` };
-  },
-};
-
-/**
- * Who is worth writing to today, and why.
- *
- * Only clients we can actually reach (a WhatsApp group in the profile), who do
- * not already have a draft waiting, and who have not heard from us in the last
- * three days. Everything else is left alone.
- */
-async function proposalCandidates(index, calls) {
-  const pending = slugsWithPending();
-  const { rows } = inbox(index.clients, { upcomingCalls: calls.calls });
-  const out = [];
-
-  for (const row of rows) {
-    const c = row.client;
-    if (c.isActive === false) continue;
-    if (!c.waGroupId) continue;
-    if (pending.has(c.slug)) continue;
-    if (sentRecently(c.slug, 72)) continue;
-
-    const quiet = row.signals.find((s) => s.type === 'quiet');
-    const overdue = row.signals.find((s) => s.type === 'their-overdue');
-
-    if (overdue) {
-      out.push({
-        client: c,
-        kind: 'pripomenuti',
-        title: 'Připomenout otevřený slib',
-        reason: `${overdue.detail}. Připomeň konkrétně to, co visí, a zeptej se, co ho brzdí.`,
-      });
-    } else if (quiet) {
-      out.push({
-        client: c,
-        kind: 'ozvat-se',
-        title: 'Ozvat se po tichu',
-        reason: `${quiet.detail}. Ozvi se, navaž na poslední téma, nedělej z toho výslech.`,
-      });
-    }
-  }
-  return out;
-}
 
 /* ------------------------------------------------------------------ */
 /* 7. draft the thing we owe, not a reminder that we owe it            */
@@ -1556,9 +1382,8 @@ function clientsMissingFiles(index) {
 /* ------------------------------------------------------------------ */
 
 /**
- * The agent sees corrections all day and forgets them all night: Tim rewrites
- * a proposed message before sending it, a run hits the same pitfall as last
- * week, a skill says "ask" where Tim always answers the same. This run reads
+ * The agent sees corrections all day and forgets them all night: Tim throws
+ * out a proposed reel, a run hits the same pitfall as last week, a skill says "ask" where Tim always answers the same. This run reads
  * the day back and turns what repeats into a proposal: a patch to a skill, a
  * line in the agent's memory. Nothing is applied here; proposals wait in the
  * velín. Cheaper model on purpose, it is reading, not writing prose.
@@ -1568,26 +1393,20 @@ const learningReview = {
   model: 'sonnet',
   title: 'Co jsme se dnes naučili',
   description:
-    'Projde dnešní běhy a zprávy, které Tim před odesláním upravil, a navrhne úpravy skillů ' +
+    'Projde dnešní běhy a obsah, který Tim schválil nebo zahodil, a navrhne úpravy skillů ' +
     'nebo zápisy do paměti agenta. Návrhy čekají ve Velíně.',
   dailyAt: { hour: 21, minute: 0 },
   async hasWork() {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const edited = listProposals({ status: 'sent', limit: 50 }).filter((p) => p.edited && p.sentAt && p.sentAt >= since);
     const runs = listRuns({ limit: 60 }).filter((r) => r.startedAt >= since && r.status !== 'skipped' && r.job !== 'uceni-review');
-    if (!edited.length && runs.length < 2) return null;
-    return `${edited.length} upravených zpráv, ${runs.length} běhů`;
+    return runs.length < 2 ? null : `${runs.length} běhů`;
   },
   async run({ log }) {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const edited = listProposals({ status: 'sent', limit: 50 }).filter((p) => p.edited && p.sentAt && p.sentAt >= since);
     const runs = listRuns({ limit: 60 }).filter((r) => r.startedAt >= since && r.status !== 'skipped' && r.job !== 'uceni-review');
-    log(`${edited.length} oprav, ${runs.length} běhů`);
+    log(`${runs.length} běhů`);
     if (mozekPending() >= 15) return { skipped: 've Velíně už čeká dost návrhů' };
 
-    const corrections = edited.map((p) =>
-      [`### ${p.clientName || p.clientSlug || '?'} · ${p.kind} · ${p.title}`, 'NAVRHL AGENT:', p.originalBody, '', 'ODESLAL TIM:', p.body].join('\n'),
-    );
     // Content Tim threw away, with his reason when he gave one.
     const discardedItems = listObsah().filter((i) => i.state === 'zahozeno' && i.updatedAt >= since);
     // A mass discard is a clean-up, not a verdict on each piece, so it teaches nothing.
@@ -1605,9 +1424,6 @@ const learningReview = {
       [
         'Jsi kontrola učení. Dnešek je za námi, podívej se, co se opakuje.',
         '',
-        corrections.length ? '## Zprávy, které Tim před odesláním přepsal' : '## Dnes žádná ruční oprava zprávy',
-        ...corrections,
-        '',
         '## Dnešní běhy agenta',
         ...(runNotes.length ? runNotes : ['- žádné']),
         '',
@@ -1617,11 +1433,11 @@ const learningReview = {
         ...(approved.length ? approved : ['- nic']),
         '',
         'Úkol:',
-        '1. Z oprav odvoď, CO Tim mění (tón, délka, oslovení, konkrétnost, co vynechává).',
-        '   Jednotlivá oprava nic neznamená. Vzorec, který vidíš dvakrát nebo víc, ano.',
+        '1. Ze schváleného a zahozeného obsahu odvoď, CO Tim chce a co ne.',
+        '   Jednotlivé rozhodnutí nic neznamená. Vzorec, který vidíš dvakrát nebo víc, ano.',
         '2. Kde vzorec sedí na konkrétní skill nebo na `system/beyond-hlas.md`, navrhni',
         '   patch nástrojem `skill_manage` (action patch, malá změna, reason jednou větou).',
-        '   Lekce, ne log: pravidlo + proč, žádné datum, žádná citace zprávy.',
+        '   Lekce, ne log: pravidlo + proč, žádné datum, žádná citace.',
         '3. Kde jde o trvalé pravidlo práce nebo fakt o lidech, zapiš ho nástrojem `pamet`',
         '   (target agent nebo tim). Krátce.',
         '4. Kde běh selhal na tom samém jako dřív (viz paměť), navrhni opravu skillu.',
@@ -2152,7 +1968,6 @@ export const JOBS = [
   waCheck,
   syncClients,
   checkFinished,
-  prepareProposals,
   morningBrief,
   draftOurWork,
   scaffoldClients,

@@ -58,9 +58,9 @@ export default function BeyondConnectedApps() {
 
   return (
     <section className="mt-8">
-      <p className="mb-1 text-[13.5px] font-medium text-beyond-ink">Úkoly v Claudu a ChatGPT</p>
+      <p className="mb-1 text-[13.5px] font-medium text-beyond-ink">Brain v Claudu a ChatGPT</p>
       <p className="mb-3 text-[12.5px] text-beyond-dim">
-        Adresu vlož v aplikaci jako vlastní konektor a přihlas se svým účtem do brainu
+        Adresu vlož v aplikaci jako vlastní konektor a přihlas se svým účtem do brainu. Úkoly fungují vždycky, čtení klientů a hovorů povolíš při přihlášení
       </p>
 
       {data && (

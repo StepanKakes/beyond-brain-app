@@ -566,15 +566,7 @@ button.bb-today__name:hover { text-decoration: underline; text-underline-offset:
 .bb-uk__expand:hover { color: var(--bb-ink); }
 .bb-uk__prep--open { grid-template-columns: 1fr; }
 .bb-uk__prep--open .bb-uk__pa { grid-column: 1; grid-row: auto; justify-content: flex-start; padding-top: 2px; }
-.bb-uk__edit { grid-column: 1 / -1; width: 100%; min-height: 160px; font: inherit; font-size: 14px; line-height: 1.5; color: var(--bb-ink); background: var(--bb-panel2); border: 1px solid var(--bb-line); border-radius: 10px; padding: 10px 12px; resize: vertical; }
-.bb-uk__edit:focus { outline: 0; border-color: var(--bb-p3); box-shadow: 0 0 0 3px var(--bb-p3-soft); }
 /* the message as the client will see it: a WhatsApp bubble */
-.bb-uk__wa { grid-column: 1 / -1; max-width: 560px; padding: 8px 12px; border-radius: 12px 12px 12px 3px; background: #DCF8C6; color: #111B21; font-size: 14px; line-height: 1.45; }
-.bb-uk__wa p { margin: 0; }
-.bb-uk__wa ul { margin: 0; padding-left: 18px; }
-.bb-uk__wa code { font-family: var(--bb-mono); font-size: 12.5px; }
-.bb-uk__wa--preview { opacity: .92; }
-html.dark .bb-uk__wa, .dark .bb-uk__wa { background: #005C4B; color: #E9EDEF; }
 .bb-uk__diff { grid-column: 1 / -1; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--bb-panel2); font-size: 12px; line-height: 1.5; white-space: pre-wrap; color: var(--bb-ink2); }
 .bb-uk__pa { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .bb-uk__err { font-size: 12px; color: var(--bb-danger); }

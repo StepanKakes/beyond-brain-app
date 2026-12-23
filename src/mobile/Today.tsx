@@ -80,8 +80,7 @@ export function removeTask(task: Task, afterHide?: () => void): void {
 }
 
 const PREP_LABEL: Record<string, string> = {
-  zprava: 'Zpráva',
-  navrh: 'Návrh zprávy',
+  navrh: 'Návrh',
   podklad: 'Podklad',
   obsah: 'Obsah',
 };

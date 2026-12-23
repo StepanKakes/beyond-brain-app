@@ -19,6 +19,8 @@ const STYLE = `
   main { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; }
   img { display: block; width: 40px; height: 40px; margin-bottom: 18px; }
   h1 { font-size: 20px; line-height: 1.3; margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+  .pick { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; font-size: 15px; color: var(--ink); cursor: pointer; }
+  .pick input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; }
   p { margin: 0 0 16px; color: var(--dim); overflow-wrap: anywhere; }
   strong { color: var(--ink); font-weight: 600; }
   label { display: block; margin-bottom: 12px; font-size: 13px; color: var(--dim); }
@@ -61,7 +63,7 @@ const SCRIPT = `
   $('login').addEventListener('submit', function (e) {
     e.preventDefault(); fail(''); $('enter').disabled = true; token = null;
     call('/api/auth/login', { method: 'POST', body: { username: $('user').value.trim(), password: $('pass').value } }).then(function (r) {
-      if (!r.ok || !r.data.token) { fail(r.status === 401 ? 'Jméno nebo heslo nesedí' : 'Přihlášení se nepovedlo, zkus to znovu'); return; }
+      if (!r.ok || !r.data.token) { fail(r.status === 401 ? 'Jméno nebo heslo nesedí' : r.status === 429 ? 'Moc pokusů, zkus to za chvíli znovu' : 'Přihlášení se nepovedlo, zkus to znovu'); return; }
       token = r.data.token; localStorage.setItem(KEY, token); $('pass').value = '';
       return check();
     }).catch(function () { fail('Brain neodpovídá, zkus to znovu'); }).then(function () { $('enter').disabled = false; });
@@ -70,7 +72,7 @@ const SCRIPT = `
   $('no').addEventListener('click', function () { location.href = C.deny; });
   $('yes').addEventListener('click', function () {
     fail(''); $('yes').disabled = true;
-    call('/oauth/approve', { method: 'POST', body: C.request }).then(function (r) {
+    call('/oauth/approve', { method: 'POST', body: Object.assign({}, C.request, { cteni: $('cteni').checked }) }).then(function (r) {
       if (r.ok && r.data.redirect) { location.href = r.data.redirect; return; }
       if (r.status === 401) { token = null; show('login'); return; }
       fail(r.data.error_description || 'Připojení se nepovedlo'); $('yes').disabled = false;
@@ -80,7 +82,7 @@ const SCRIPT = `
 })();
 `;
 
-export function consentPage({ clientName, redirectHost, request, deny, nonce }) {
+export function consentPage({ clientName, redirectHost, request, deny, nonce, read }) {
   return `<!doctype html>
 <html lang="cs">
 <head>
@@ -94,7 +96,7 @@ export function consentPage({ clientName, redirectHost, request, deny, nonce }) 
 <body>
 <main>
   <img src="/logo-128.png" alt="" />
-  <h1>${escapeHtml(clientName)} chce k úkolům v Beyond Brainu</h1>
+  <h1>${escapeHtml(clientName)} chce do Beyond Brainu</h1>
   <p id="wait">Ověřuju přihlášení</p>
   <form id="login" hidden>
     <p>Přihlas se svým účtem do brainu</p>
@@ -104,6 +106,7 @@ export function consentPage({ clientName, redirectHost, request, deny, nonce }) 
   </form>
   <section id="ask" hidden>
     <p>Bude číst, zakládat, upravovat a mazat úkoly týmu jménem <strong id="who"></strong></p>
+    <label class="pick"><input id="cteni" type="checkbox"${read ? ' checked' : ''} /><span>Číst i klienty, hovory a dokumenty v brainu, bez možnosti je měnit</span></label>
     <p>Odpověď půjde na <strong>${escapeHtml(redirectHost)}</strong>, povol to jen když připojení právě zakládáš</p>
     <button class="link" id="other" type="button">Použít jiný účet</button>
     <div class="row"><button id="no" type="button">Zrušit</button><button class="main" id="yes" type="button">Povolit</button></div>

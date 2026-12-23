@@ -2,15 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 
 import { authenticatedFetch } from '../../../utils/api';
-import { HoldToSend, Tabs } from '../ui';
-import { toast } from '../ui/toast';
+import { Tabs } from '../ui';
 import BoardPage from '../board/BoardPage';
 import GlideSelect from '../bits/GlideSelect';
 
 import {
   createQuick,
   deleteTask,
-  editProposal,
   fetchBoard,
   fetchMozekItem,
   fetchUkoly,
@@ -81,42 +79,8 @@ const CHECK = (
   </svg>
 );
 
-/**
- * WhatsApp's own markup: *bold*, _italic_, ~strike~, ```mono```, lines that
- * start with "- " or "• " as bullets. Rendered the way the client will see it,
- * because that is what the click approves.
- */
-function waHtml(text: string): string {
-  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
-  const inline = (t: string) =>
-    esc(t)
-      .replace(/```([^`]+)```/g, '<code>$1</code>')
-      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,!?:;)]|$)/g, '$1<b>$2</b>')
-      .replace(/(^|[\s(])_([^_\n]+)_(?=[\s.,!?:;)]|$)/g, '$1<i>$2</i>')
-      .replace(/(^|[\s(])~([^~\n]+)~(?=[\s.,!?:;)]|$)/g, '$1<s>$2</s>');
-  const lines = text.replace(/\r/g, '').split('\n');
-  const out: string[] = [];
-  let list: string[] = [];
-  const flush = () => {
-    if (list.length) out.push(`<ul>${list.map((l) => `<li>${l}</li>`).join('')}</ul>`);
-    list = [];
-  };
-  for (const raw of lines) {
-    const m = /^\s*(?:[-•*]\s+)(.*)$/.exec(raw);
-    if (m) {
-      list.push(inline(m[1]));
-      continue;
-    }
-    flush();
-    out.push(raw.trim() === '' ? '<br>' : `<p>${inline(raw)}</p>`);
-  }
-  flush();
-  return out.join('');
-}
-
 /** What kind of thing the brain prepared, in one word. */
 function prepKind(kind: string, prep: { images?: string[] | null; clip?: string | null }): string {
-  if (kind === 'zprava') return 'Zpráva';
   if (kind === 'obsah') return prep.clip ? 'Reel' : prep.images?.length ? 'Stories' : 'Obsah';
   if (kind === 'navrh') return 'Návrh';
   return 'Podklad';
@@ -128,8 +92,6 @@ function Prep({ task, onDone, onOpenFile }: { task: Task; onDone: () => void; on
   // Which slide the story opens on; null means the viewer is closed.
   const [viewAt, setViewAt] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(prep?.body || '');
   const [diff, setDiff] = useState<{ removed: string[]; added: string[] } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
@@ -146,8 +108,8 @@ function Prep({ task, onDone, onOpenFile }: { task: Task; onDone: () => void; on
   }, [prep?.clip, expanded]);
   useEffect(() => () => { if (clipUrl) URL.revokeObjectURL(clipUrl); }, [clipUrl]);
   if (!prep) return null;
-  const isMessage = prep.kind === 'zprava';
-  const long = (prep.body || '').length > 160 || (prep.body || '').includes('\n');
+  const body = prep.body || '';
+  const long = body.length > 160 || body.includes('\n');
 
   const run = async (action: string, path?: string) => {
     setErr(null);
@@ -160,16 +122,7 @@ function Prep({ task, onDone, onOpenFile }: { task: Task; onDone: () => void; on
         if (why === null) { setBusy(null); return; }
         await patchObsah(String(prep.ref), { state: 'zahozeno', ...(why.trim() ? { note: `zahozeno: ${why.trim()}` } : {}) });
       }
-      else if (action === 'navrh-odeslat') await prepAct(`/navrhy/${id}/odeslat`);
-      else if (action === 'navrh-zahodit') await prepAct(`/navrhy/${id}/zahodit`);
-      else if (action === 'navrh-upravit') {
-        if (editing) {
-          await editProposal(id, draft);
-          setEditing(false);
-        } else setEditing(true);
-        setBusy(null);
-        return;
-      } else if (action === 'mozek-schvalit') await prepAct(`/agent/mozek/${id}/schvalit`);
+      else if (action === 'mozek-schvalit') await prepAct(`/agent/mozek/${id}/schvalit`);
       else if (action === 'mozek-zahodit') await prepAct(`/agent/mozek/${id}/zahodit`);
       else if (action === 'mozek-diff') {
         if (diff) setDiff(null);
@@ -196,29 +149,20 @@ function Prep({ task, onDone, onOpenFile }: { task: Task; onDone: () => void; on
     }
   };
 
-  const rows = Math.min(24, Math.max(8, draft.split('\n').length + 2));
   // The card already says it once; a second copy of the same sentence is
   // noise, not information.
-  const firstLine = draft.split('\n')[0]?.trim() || '';
-  const echoesTitle = !expanded && !editing && firstLine.length > 0 && task.text.trim().endsWith(firstLine);
+  const firstLine = body.split('\n')[0]?.trim() || '';
+  const echoesTitle = !expanded && firstLine.length > 0 && task.text.trim().endsWith(firstLine);
   return (
-    <div className={`bb-uk__prep${editing || expanded ? ' bb-uk__prep--open' : ''}`} onClick={(e) => e.stopPropagation()} role="presentation">
+    <div className={`bb-uk__prep${expanded ? ' bb-uk__prep--open' : ''}`} onClick={(e) => e.stopPropagation()} role="presentation">
       <div className="bb-uk__ph">
         <span className="bb-uk__kind">{prepKind(prep.kind, prep)}</span>
-        {isMessage && prep.canSend === false && <small>WhatsApp není napojený, odeslat nepůjde</small>}
       </div>
-      {editing ? (
-        <>
-          <textarea className="bb-uk__edit" value={draft} onChange={(e) => setDraft(e.target.value)} rows={rows} spellCheck />
-          <div className="bb-uk__wa bb-uk__wa--preview" aria-label="Náhled jako na WhatsAppu" dangerouslySetInnerHTML={{ __html: waHtml(draft) }} />
-        </>
-      ) : expanded && isMessage ? (
-        <div className="bb-uk__wa" dangerouslySetInnerHTML={{ __html: waHtml(draft) }} />
-      ) : expanded ? (
-        <div className="bb-uk__pb bb-uk__pb--full">{draft}</div>
+      {expanded ? (
+        <div className="bb-uk__pb bb-uk__pb--full">{body}</div>
       ) : echoesTitle ? null : (
         <button type="button" className={`bb-uk__pb${prep.kind === 'navrh' ? ' bb-uk__pb--navrh' : ''}`} onClick={() => long && setExpanded(true)}>
-          {draft.split('\n').filter((l) => l.trim() !== '…').join('\n').trim()}
+          {body.split('\n').filter((l) => l.trim() !== '…').join('\n').trim()}
         </button>
       )}
       {expanded && clipUrl && (
@@ -245,33 +189,22 @@ function Prep({ task, onDone, onOpenFile }: { task: Task; onDone: () => void; on
         {prep.link && (
           <a className="bb-pill bb-pill--sm" href={prep.link.url} target="_blank" rel="noreferrer">{prep.link.label}</a>
         )}
-        {!editing && long && (
+        {long && (
           <button type="button" className="bb-pill bb-pill--sm" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? 'Sbalit' : isMessage ? 'Celá zpráva' : 'Celý text'}
+            {expanded ? 'Sbalit' : 'Celý text'}
           </button>
         )}
-        {prep.actions.map((a) =>
-          a.action === 'navrh-odeslat' ? (
-            <HoldToSend
-              key={a.action}
-              disabled={busy != null || prep.canSend === false}
-              onSend={() => void run(a.action, a.path)}
-              onTap={() => toast('Podrž tlačítko', 'Zpráva odejde, až se tlačítko celé zaplní')}
-            >
-              Podrž a odešli
-            </HoldToSend>
-          ) : (
+        {prep.actions.map((a) => (
           <button
             key={a.action}
             type="button"
             className={`bb-pill bb-pill--sm${a.primary ? ' bb-pill--primary' : ''}`}
-            disabled={busy != null || (a.action === 'navrh-odeslat' && prep.canSend === false)}
+            disabled={busy != null}
             onClick={() => void run(a.action, a.path)}
           >
-            {a.action === 'navrh-upravit' && editing ? 'Uložit text' : a.action === 'mozek-diff' && diff ? 'Skrýt změnu' : a.label}
+            {a.action === 'mozek-diff' && diff ? 'Skrýt změnu' : a.label}
           </button>
-          ),
-        )}
+        ))}
         {err && <span className="bb-uk__err">{err}</span>}
       </div>
     </div>

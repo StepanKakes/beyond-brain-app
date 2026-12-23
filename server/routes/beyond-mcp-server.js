@@ -20,11 +20,16 @@ import { mcpOauthDb, userDb } from '../modules/database/index.js';
 import { personForUser } from '../services/beyond-people.js';
 import { consentPage } from '../services/beyond-mcp-consent.js';
 import { createBrainMcpServer } from '../services/beyond-mcp-server.js';
+import { attemptLimit, callerIp } from '../utils/attempt-limit.js';
 import { findAppRoot, getModuleDir } from '../utils/runtime-paths.js';
 
 const router = express.Router();
 const APP_ROOT = findAppRoot(getModuleDir(import.meta.url));
-const SCOPE = 'ukoly';
+/** Tasks come with every connection; reading clients, calls and documents is the person's choice. */
+const TASKS = 'ukoly';
+const READING = 'cteni';
+const SCOPES = [TASKS, READING];
+const registrations = attemptLimit({ max: 60, windowMs: 60 * 60 * 1000 });
 const AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'];
 
 /** Read per call: .env is loaded by then, and tests run on their own port. */
@@ -61,7 +66,7 @@ router.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protect
     resource: `${mcpBase()}/mcp`,
     authorization_servers: [mcpBase()],
     bearer_methods_supported: ['header'],
-    scopes_supported: [SCOPE],
+    scopes_supported: SCOPES,
     resource_name: 'Beyond Brain',
   });
 });
@@ -80,7 +85,7 @@ router.get(
       grant_types_supported: ['authorization_code', 'refresh_token'],
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: AUTH_METHODS,
-      scopes_supported: [SCOPE],
+      scopes_supported: SCOPES,
       authorization_response_iss_parameter_supported: true,
     });
   },
@@ -97,6 +102,9 @@ router.post('/oauth/register', (req, res) => {
   if (!Array.isArray(uris) || !uris.length || uris.length > 10 || !uris.every(isAllowedRedirect)) {
     return oauthError(res, 400, 'invalid_redirect_uri', 'redirect_uris must be https, or http on localhost');
   }
+  const ip = callerIp(req);
+  if (registrations.wait(ip)) return oauthError(res, 429, 'temporarily_unavailable', 'Too many registrations, try again later');
+  registrations.add(ip);
   const authMethod = AUTH_METHODS.includes(body.token_endpoint_auth_method) ? body.token_endpoint_auth_method : 'none';
   const name = str(body.client_name).trim().slice(0, 80) || new URL(uris[0]).hostname;
   const { clientId, secret } = mcpOauthDb.registerClient({ name, redirectUris: uris, authMethod });
@@ -109,7 +117,7 @@ router.post('/oauth/register', (req, res) => {
     token_endpoint_auth_method: authMethod,
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
-    scope: SCOPE,
+    scope: SCOPES.join(' '),
   });
 });
 
@@ -165,6 +173,8 @@ router.get('/oauth/authorize', (req, res) => {
     },
     deny: backTo(r.redirectUri, { error: 'access_denied', error_description: 'The user denied the request', state: r.state }),
     nonce,
+    // An app that asks for tasks alone gets the box unticked.
+    read: !str(req.query.scope) || str(req.query.scope).split(' ').includes(READING),
   }));
 });
 
@@ -178,6 +188,7 @@ router.post('/oauth/approve', authenticateToken, (req, res) => {
     userId: req.user.id,
     redirectUri: r.redirectUri,
     codeChallenge: r.codeChallenge,
+    scope: req.body?.cteni === true ? SCOPES.join(' ') : TASKS,
   });
   res.set('Cache-Control', 'no-store').json({ redirect: backTo(r.redirectUri, { code, state: r.state }) });
 });
@@ -226,7 +237,7 @@ router.post('/oauth/token', (req, res) => {
     ) {
       return oauthError(res, 400, 'invalid_grant', 'The code is not valid');
     }
-    tokens = mcpOauthDb.issueTokens(client.clientId, code.userId);
+    tokens = mcpOauthDb.issueTokens(client.clientId, code.userId, code.scope);
   } else if (body.grant_type === 'refresh_token') {
     tokens = mcpOauthDb.rotate(str(body.refresh_token), client.clientId);
     if (!tokens) return oauthError(res, 400, 'invalid_grant', 'The refresh token is not valid');
@@ -238,7 +249,7 @@ router.post('/oauth/token', (req, res) => {
     token_type: 'Bearer',
     expires_in: tokens.expiresIn,
     refresh_token: tokens.refreshToken,
-    scope: SCOPE,
+    scope: tokens.scope,
   });
 });
 
@@ -251,13 +262,13 @@ router.post('/oauth/revoke', (req, res) => {
 
 router.all('/mcp', async (req, res) => {
   const token = /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1];
-  const userId = token ? mcpOauthDb.userIdForAccessToken(token) : null;
-  const user = userId ? userDb.getUserById(userId) : null;
+  const access = token ? mcpOauthDb.accessFor(token) : null;
+  const user = access ? userDb.getUserById(access.userId) : null;
   const person = personForUser(user);
   if (!user || !person) {
     const error = token ? ', error="invalid_token"' : '';
     res.set({
-      'WWW-Authenticate': `Bearer resource_metadata="${mcpBase()}/.well-known/oauth-protected-resource/mcp", scope="${SCOPE}"${error}`,
+      'WWW-Authenticate': `Bearer resource_metadata="${mcpBase()}/.well-known/oauth-protected-resource/mcp", scope="${SCOPES.join(' ')}"${error}`,
       'Access-Control-Expose-Headers': 'WWW-Authenticate',
     });
     return oauthError(res, 401, 'invalid_token', 'Log in to Beyond Brain first');
@@ -266,7 +277,12 @@ router.all('/mcp', async (req, res) => {
   if (req.method !== 'POST') {
     return res.set('Allow', 'POST').status(405).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed' }, id: null });
   }
-  const server = createBrainMcpServer({ username: user.username, person });
+  const server = createBrainMcpServer({
+    username: user.username,
+    person,
+    appUrl: mcpBase(),
+    canRead: access.scope.split(' ').includes(READING),
+  });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {
     void transport.close();

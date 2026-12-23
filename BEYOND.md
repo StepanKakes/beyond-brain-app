@@ -240,10 +240,9 @@ obrazovka Agent neukazuje fantoma.
 | `registr-klientu` | denně 05:50 | Notion Clients 1:1 do `clients/_registr.json` (bez modelu) |
 | `notion-raw` | denně 06:00 | Dashboard, cally a úkoly každého aktivního klienta do `raw/notion/*.json` (bez modelu) |
 | `wa-raw` | denně 06:07 | Zprávy klientských skupin přes WAHA do `raw/whatsapp.json`, hlasovky jednou přepsané whisperem a přenášené dál (bez modelu) |
-| `zpracuj-call` | každých 10 min, nebo událost `fathom` | Když v `raw/fathom/` přibude přepis novější než poslední zápis v `cally.md`, přepíše ho do zápisu, vytáhne sliby na obě strany a čísla z check-inu, a připraví klientovi shrnutí do fronty |
-| `wa-check` | jen událost `waha` | Po dávce zpráv od klienta načte živé vlákno přes WAHA, doplní `whatsapp.md`, případně připraví návrh odpovědi |
+| `zpracuj-call` | každých 10 min, nebo událost `fathom` | Když v `raw/fathom/` přibude přepis novější než poslední zápis v `cally.md`, přepíše ho do zápisu, vytáhne sliby na obě strany a čísla z check-inu |
+| `wa-check` | jen událost `waha` | Po dávce zpráv od klienta načte živé vlákno přes WAHA, doplní `whatsapp.md` |
 | `sync-klientu` | denně 06:20 | Skill `sync-client all`, promítne noční raw vrstvu do kurátorských souborů |
-| `napsat-navrhy` | denně 06:35 | Kde klient klouže nebo se dlouho neozval, napíše návrh zprávy a nechá ho čekat na kliknutí |
 | `pripomenout-hovor` | každých 10 min | Hodinu před hovorem pošle na Telegram, s kým je, co je otevřené a na co si dát pozor |
 | `napsat-co-dluzime` | denně 07:10 | U slibů na naší straně zkusí rovnou napsat ten výstup do `workspace/drafty/`. Když nemá podklad, řekne, co chybí |
 | `zalozit-soubory` | denně 07:30 | Aktivnímu klientovi bez `mereni.md` nebo `_action-items.md` je založí podle vzoru |
@@ -252,7 +251,7 @@ obrazovka Agent neukazuje fantoma.
 | `pripravit-hovory` | denně 18:30 | Pro každý hovor do 36 hodin vygeneruje brief skillem `pre-call` do `workspace/briefy/` |
 | `roadmap-check` | pondělí 08:00 | Plán proti realitě u všech aktivních klientů |
 | `srovnat-profily` | pondělí 08:30 | Opraví „Aktuální týden" tam, kde se rozešel s datem startu |
-| `uceni-review` | denně 21:00 | Projde zprávy, které Tim před odesláním přepsal, a dnešní běhy; z toho, co se opakuje, navrhne patch skillu nebo zápis do paměti. Levnější model (`BEYOND_REVIEW_MODEL`, výchozí sonnet) |
+| `uceni-review` | denně 21:00 | Projde dnešní běhy a obsah, který Tim schválil nebo zahodil; z toho, co se opakuje, navrhne patch skillu nebo zápis do paměti. Levnější model (`BEYOND_REVIEW_MODEL`, výchozí sonnet) |
 
 Časy jsou v pásmu `BEYOND_TZ` (výchozí Europe/Prague), ne v pásmu stroje:
 Tim v Thajsku dostane brief ve svých 06:40. Totéž pásmo řídí „dnes" u úkolů
@@ -387,10 +386,12 @@ klienta, termín a případně **přípravu**: co k němu brain nachystal.
 
 Úkoly žijí v brainu v `workspace/ukoly.json` (`server/services/beyond-ukoly.js`),
 takže je agent čte i zakládá stejně jako všechno ostatní (nástroj `ukoly`).
-Připravené zprávy (`beyond_proposals`) a návrhy do mozku (`beyond_mozek`) se
-do souboru nekopírují: `GET /api/beyond/velin/ukoly` je skládá za běhu jako
-úkoly s přípravou (`navrh:<id>`, `mozek:<id>`), jejich stav „pracuje se" je
-ve `stavy`. Odeslaná zpráva ze seznamu prostě zmizí. Úloha
+Návrhy do mozku (`beyond_mozek`) a návrhy obsahu se do souboru nekopírují:
+`GET /api/beyond/velin/ukoly` je skládá za běhu jako úkoly s přípravou
+(`mozek:<id>`, `obsah:<id>`), jejich stav „pracuje se" je ve `stavy`. Hotové
+úkoly starší 14 dní maže každý zápis do seznamu, zůstávají v gitu. Když je
+`ukoly.json` poškozený (konflikt po pullu), změny se odmítnou, dokud ho někdo
+neopraví, aby ho nepřepsaly prázdným seznamem. Úloha
 `napsat-co-dluzime` zakládá úkol s přípravou `podklad` (odkaz na draft).
 
 Rychlé zadání (`POST /ukoly` s `quick`) rozumí `p1` až `p4`, `dnes`,
@@ -413,29 +414,17 @@ nezaloží. Do kolonky s prioritami na dashboardu se od 17. 12. 2026 nepíše. S
 na Velíně. Bez `BEYOND_NOTION_TOKEN` se Notion přeskočí, zápis v brainu
 zůstane a marker `<!-- notion:<id> -->` na konci souboru říká, že už tam je.
 
-### Návrhy zpráv: jedno kliknutí, ale tvoje
+### Zprávy klientům brain sám nepíše
 
-Tohle je jediná cesta, kterou něco opouští brain. Agent napíše zprávu, řekne
-komu a proč, a čeká. Odeslat může jen člověk.
-
-**Pravidlo, ze kterého plyne všechno ostatní: odsouhlasený text odejde doslova.**
-Mezi kliknutím a drátem ho nevidí žádný model. Kdyby se text mohl po přečtení
-změnit, nemělo by čtení smysl. Proto odesílá server přímo přes WAHA REST
-(`server/services/beyond-waha.js`), ne agent přes MCP.
-
-Zábrany proti otravování:
-
-- **Jeden čekající návrh na klienta.** Dvě nevyřízené zprávy jednomu člověku je
-  přesně způsob, jak se z asistenta stane otrava.
-- **Nic tomu, komu jsme psali v posledních 72 hodinách.**
-- **Návrh starší než 48 hodin propadne.** Popíchnutí napsané předevčírem je
-  o situaci, která se mezitím pohnula.
-- **Vysoká laťka na to, aby vůbec vznikl.** Zamítnutý návrh stojí víc
-  pozornosti, než kolik ušetří.
+Návrhy zpráv (úloha `napsat-navrhy`, shrnutí po callu, návrh odpovědi po
+zprávě na WhatsAppu, nástroj `zprava`, fronta na Velíně) jsou od 23. 12. 2026
+zrušené. Tabulka `beyond_proposals` v databázi zůstala jako historie, nic ji
+nečte. Zpráva vznikne, jen když si o ni člověk řekne v chatu, a odesílá se
+přidržením v kartě (`WhatsAppActionCard.tsx`).
 
 Klíč k WhatsAppu se bere z `BEYOND_WAHA_URL` a `BEYOND_WAHA_API_KEY`, a když
 nejsou, přečte se z WAHA MCP záznamu v `~/.claude.json`, který na stroji stejně
-už je. Bez klíče se návrhy pořád píšou a dají přečíst, jen nejdou odeslat.
+už je.
 
 ### Doručování na Telegram
 
@@ -744,7 +733,7 @@ začíná v `src/desktop-entry.jsx`. Appka přidaná na plochu telefonu míří 
 přesměruje se na `/m`, `/?desktop=1` to pro dané spuštění vypne.
 
 - **Obrazovky:** pět tabů (Dnes, Chaty, Klienti, Hovory, Více). `Today.tsx`,
-  `TaskDetail.tsx` (úkol i návrh), `Chats.tsx` + `Chat.tsx`, `Clients.tsx`,
+  `TaskDetail.tsx`, `Chats.tsx` + `Chat.tsx`, `Clients.tsx`,
   `Calls.tsx`, `More.tsx` (Návrhy, Obsah, KPI, Soubory jen ke čtení, nastavení).
   Správa agenta, konektorů a týmu, Google a ICS, úpravy souborů a stříhání klipů
   zůstávají v plné verzi.
@@ -760,7 +749,7 @@ přesměruje se na `/m`, `/?desktop=1` to pro dané spuštění vypne.
 - **Listy:** `Sheet` jde portálem do `.m-root`, jinak zůstane pod navbarem.
 - **Klávesnice:** `MobileApp.tsx` srovnává `visualViewport.height` s největší
   naměřenou výškou, ne s `innerHeight`, ten se v režimu z plochy mění s ní.
-- **Zprávy lidem:** odeslání přes WhatsApp v chatu i návrhy jdou podržením,
+- **Zprávy lidem:** odeslání přes WhatsApp v chatu jde podržením,
   bez volby "vždy povolit".
 - **Rychlost:** kostra a písma ze service workeru, data hned z localStorage
   (`store.ts`) a potichu dohnaná ze serveru, taby zůstávají v DOMu i se scrollem,
@@ -770,7 +759,7 @@ přesměruje se na `/m`, `/?desktop=1` to pro dané spuštění vypne.
 
 **Push:** `pushToEveryone` / `pushToUser` v `notification-orchestrator.js` berou
 `{title, body, url}`, klepnutí otevře `url`. Posílá se ranní brief, připomínka
-hovoru, nový návrh zprávy (`/m/ukol/navrh:<id>`) a konec běhu chatu. Service
+hovoru a konec běhu chatu. Service
 worker cíl navíc uloží do cache, appka si ho vyzvedne i po studeném startu.
 Zapíná se v `/m/vice`, na iPhonu jen z appky na ploše. VAPID `subject` musí být
 platná adresa, Apple jinak push odmítne (`BEYOND_VAPID_SUBJECT`).
@@ -782,13 +771,16 @@ změn a může rozbít `npm ci` na Windows. Novou závislost do něj dopisuj cí
 
 PWA nemůže mít vlastní widget, proto úkoly na dnešek ukazuje skript `public/brain-widget.js` v appce Scriptable. Návod a klíč jsou v appce (Více > Widget na plochu, `/m/widget`). Klíč je osobní, ukáže se jednou a v `widget_keys` je jen jeho hash. API `/api/widget` umí jen číst, přidat a odškrtnout úkoly dané osoby a stojí mimo přihlášení. Klepnutí na kolečko spustí skript, ten úkol odškrtne a zavře se; widget se překreslí, až mu to dovolí iOS.
 
-## MCP server: úkoly v Claudu a ChatGPT
+## MCP server: brain v Claudu a ChatGPT
 
 Adresa `https://brain.growbeyond.cz/mcp` se v Claudu nebo ChatGPT přidá jako vlastní konektor. Každý se přihlásí svým účtem do brainu a appka pak jedná jeho jménem: bez udaného vlastníka čte a zakládá jeho úkoly, úkoly ostatních vidí a upravuje stejně jako ve Velíně. Účet, který není v rosteru (`beyond-people.js`), připojit nejde.
 
-- **Nástroje** (`server/services/beyond-mcp-server.js`): `list_tasks`, `create_task`, `update_task`, `complete_task`, `delete_task`, `team_and_clients`. Všechny jdou přes `beyond-ukoly.js`. Připravené zprávy a návrhy do mozku (`navrh:`, `mozek:`) v nich nejsou, ty se schvalují jen ve Velíně.
-- **Přihlášení** (`server/routes/beyond-mcp-server.js`): OAuth 2.1 s PKCE, appka se registruje sama, souhlas je na `/oauth/authorize`. Tabulky `mcp_oauth_*`, kódy a tokeny jen jako hash, kód platí jednou a 10 minut, přístup 12 hodin, obnova 90 dní a pokaždé se vymění. Vypnutý účet ztrácí přístup hned.
-- **Odpojení**: Konektory, dole Úkoly v Claudu a ChatGPT.
+- **Úkoly** (`server/services/beyond-mcp-server.js`, každé připojení): `list_tasks`, `create_task`, `create_tasks`, `update_task`, `complete_task`, `delete_task`, `team_and_clients`. Všechny jdou přes `beyond-ukoly.js`. Úkol s vlastníkem `all` patří všem. Návrhy do mozku a obsahu v seznamu nejsou, `waiting` jen řekne kolik jich v appce čeká.
+- **Čtení** (jen když ho člověk při přihlášení povolí, oprávnění `cteni`): `client_overview`, `list_calls`, `search_brain`, `read_document`. Nic nemění a nic neposílají. Hledání je v `beyond-brain-search.js`: slova v markdownu, bez modelu a bez indexu na disku. Které složky jsou vidět, říká `AREAS`; smlouvy, faktury, `system/` a `raw/` ne.
+- Připojení z doby před 23. 12. 2026 mají jen úkoly. Kdo chce čtení, konektor odpojí a připojí znovu.
+- Odpovědi jsou bez odsazení a prázdná pole se vynechávají, ať nestojí kontext.
+- **Přihlášení** (`server/routes/beyond-mcp-server.js`): OAuth 2.1 s PKCE, appka se registruje sama, souhlas je na `/oauth/authorize`. Tabulky `mcp_oauth_*`, kódy a tokeny jen jako hash, kód platí jednou a 10 minut, přístup 12 hodin, obnova 90 dní a pokaždé se vymění. Vypnutý účet ztrácí přístup hned. Špatné heslo jde zkusit 10krát za 15 minut z jedné adresy (`utils/attempt-limit.js`).
+- **Odpojení**: Konektory, dole Brain v Claudu a ChatGPT.
 - `BEYOND_PUBLIC_URL` musí sedět s veřejnou adresou, jinak appky připojení odmítnou.
 - `beyond-mcp.js` je opačný směr: konektory, které používá brain.
 

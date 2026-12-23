@@ -54,7 +54,7 @@ export function TaskCard({
           <Chip tone={task.priority === 1 ? 'p1' : 'p2'}><i className="bb-tag" />{PRIORITY_LABEL[task.priority]}</Chip>
         )}
         {task.state === 'work' && <Chip tone="work"><i className="bb-tag bb-tag--work" />Dělá se</Chip>}
-        {task.prep && <Chip icon={<Sparkles size={12} />}>{task.prep.kind === 'zprava' ? 'Zpráva' : 'Podklad'}</Chip>}
+        {task.prep && <Chip icon={<Sparkles size={12} />}>Podklad</Chip>}
       </div>
     </Card>
   );

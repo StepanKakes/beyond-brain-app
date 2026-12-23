@@ -4,9 +4,17 @@ import { userDb } from '../modules/database/index.js';
 import { getConnection } from '../modules/database/connection.js';
 import { generateToken, authenticateToken } from '../middleware/auth.js';
 import { personForUser } from '../services/beyond-people.js';
+import { attemptLimit, callerIp } from '../utils/attempt-limit.js';
 
 const router = express.Router();
 const db = getConnection();
+
+// Wrong passwords only; a correct one clears the count. The name has its own,
+// much higher limit, so guessing from many addresses stops too but a stranger
+// cannot easily lock someone out.
+const FIFTEEN_MIN = 15 * 60 * 1000;
+const badByIp = attemptLimit({ max: 10, windowMs: FIFTEEN_MIN });
+const badByName = attemptLimit({ max: 100, windowMs: FIFTEEN_MIN });
 
 // Check auth status and setup requirements
 router.get('/status', async (req, res) => {
@@ -91,18 +99,32 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Username and password are required' });
     }
     
+    const ip = callerIp(req);
+    const name = String(username).toLowerCase();
+    const wait = Math.max(badByIp.wait(ip), badByName.wait(name));
+    if (wait) {
+      return res.status(429).set('Retry-After', String(wait)).json({ error: 'Moc pokusů, zkus to za chvíli znovu' });
+    }
+    const wrong = () => {
+      badByIp.add(ip);
+      badByName.add(name);
+      return res.status(401).json({ error: 'Invalid username or password' });
+    };
+
     // Get user from database
     const user = userDb.getUserByUsername(username);
     if (!user) {
-      return res.status(401).json({ error: 'Invalid username or password' });
+      return wrong();
     }
     
     // Verify password
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
     if (!isValidPassword) {
-      return res.status(401).json({ error: 'Invalid username or password' });
+      return wrong();
     }
     
+    badByIp.clear(ip);
+
     // Generate token
     const token = generateToken(user);
     

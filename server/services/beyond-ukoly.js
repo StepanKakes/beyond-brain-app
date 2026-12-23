@@ -7,10 +7,10 @@
  *
  * A task has a priority (1 to 4, Todoist style), a state (none, work, done),
  * an owner, who created it (a person or the agent), a client, a due day, and
- * optionally a "prep": something the brain already prepared for it. The
- * prepared messages waiting to be sent and the proposed changes to the brain's
- * rules are not stored here; they are folded in at read time as tasks with a
- * prep, so the morning list is one list. Their state (work) lives in `stavy`.
+ * optionally a "prep": something the brain already prepared for it. Proposed
+ * changes to the brain's rules and proposed content are not stored here; they
+ * are folded in at read time as tasks with a prep, so the morning list is one
+ * list. Their state (work) lives in `stavy`.
  *
  * Quick add understands "p1 dnes zavolat Pavlovi": priority, due day, client
  * by first name, `@štěpán` for the owner. The rest is the text.
@@ -28,7 +28,7 @@ const FILE = path.join('workspace', 'ukoly.json');
 const STATES = new Set(['none', 'work', 'done']);
 const DONE_KEEP_DAYS = 14;
 
-let cache = { mtimeMs: -1, data: null };
+let cache = { mtimeMs: -1, data: null, broken: false };
 
 function filePath() {
   return path.join(resolveBrainPath(), FILE);
@@ -36,7 +36,7 @@ function filePath() {
 
 function emptyFile() {
   return {
-    _: 'Úkoly lidí i agenta. Priorita 1 až 4, stav none/work/done, owner = klíč osoby (tim, stepan), createdBy = osoba nebo agent. Připravené zprávy a návrhy do mozku tady nejsou, skládají se za běhu; jejich stav je ve `stavy`.',
+    _: 'Úkoly lidí i agenta. Priorita 1 až 4, stav none/work/done, owner = klíč osoby (tim, stepan), createdBy = osoba nebo agent. Návrhy do mozku a obsahu tady nejsou, skládají se za běhu; jejich stav je ve `stavy`.',
     ukoly: [],
     stavy: {},
   };
@@ -55,20 +55,60 @@ export function readFile() {
     const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
     cache = {
       mtimeMs: stat.mtimeMs,
+      broken: false,
       data: { ...emptyFile(), ...parsed, ukoly: Array.isArray(parsed.ukoly) ? parsed.ukoly : [], stavy: parsed.stavy && typeof parsed.stavy === 'object' ? parsed.stavy : {} },
     };
   } catch (err) {
     console.warn('[ukoly] workspace/ukoly.json se nedá přečíst:', err?.message || err);
-    cache = { mtimeMs: stat.mtimeMs, data: emptyFile() };
+    cache = { mtimeMs: stat.mtimeMs, broken: true, data: emptyFile() };
   }
   return cache.data;
 }
 
+/**
+ * A file that cannot be read (a merge conflict, a write cut short) looks empty
+ * on the screen. Saving on top of it would throw every task away, so every
+ * change starts here and stops until someone repairs it.
+ */
+export function assertReadable() {
+  readFile();
+  if (cache.broken) throw new Error('seznam úkolů (workspace/ukoly.json) je poškozený a nejde přečíst, oprav ho z gitu');
+}
+
+function dataToChange() {
+  assertReadable();
+  return structuredClone(readFile());
+}
+
+/**
+ * Finished tasks leave after two weeks, git keeps them. What was a draft for
+ * something we owe leaves its marker behind, or the same task would come back.
+ */
+function dropOldDone(data) {
+  const cutoff = Date.now() - DONE_KEEP_DAYS * 24 * 60 * 60 * 1000;
+  data.ukoly = data.ukoly.filter((t) => {
+    if (!(t.state === 'done' && Date.parse(t.doneAt || t.updatedAt) < cutoff)) return true;
+    if (t.client && t.prep?.kind === 'podklad') data.stavy[debtKey(t.client, debtText(t))] = 'done';
+    return false;
+  });
+}
+
 async function write(data, message) {
+  dropOldDone(data);
   const p = filePath();
   fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-  cache = { mtimeMs: -1, data: null };
+  const text = `${JSON.stringify(data, null, 2)}\n`;
+  // Written aside and swapped in, so a crash leaves the old list whole. On
+  // Windows the swap fails while anything has the file open; then write over it.
+  const tmp = `${p}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, p);
+  } catch {
+    fs.writeFileSync(p, text, 'utf8');
+    fs.rmSync(tmp, { force: true });
+  }
+  cache = { mtimeMs: -1, data: null, broken: false };
   // The screen gets its answer now; git catches up right behind.
   void commitBrainLater(message, { paths: [FILE] });
 }
@@ -173,10 +213,9 @@ export function getTask(id) {
   return readFile().ukoly.find((t) => t.id === id) || null;
 }
 
-export async function createTask({ text, priority = 4, client = null, owner, createdBy, due = null, note = null, prep = null, state = 'none' }) {
+function newTask({ text, priority = 4, client = null, owner, createdBy, due = null, note = null, prep = null, state = 'none' }) {
   if (!text || !String(text).trim()) throw new Error('text chybí');
-  const data = structuredClone(readFile());
-  const task = {
+  return {
     id: `u-${randomBytes(4).toString('hex')}`,
     text: String(text).trim().slice(0, 300),
     priority: Math.min(4, Math.max(1, Number(priority) || 4)),
@@ -191,13 +230,26 @@ export async function createTask({ text, priority = 4, client = null, owner, cre
     updatedAt: new Date().toISOString(),
     doneAt: null,
   };
-  data.ukoly.unshift(task);
-  await write(data, `Úkol: ${task.text.slice(0, 60)} (${task.createdBy})`);
-  return task;
+}
+
+/** All of them or none, in one write. The first one given ends up on top. */
+export async function createTasks(list) {
+  const made = list.map(newTask);
+  const data = dataToChange();
+  data.ukoly.unshift(...made);
+  const [first] = made;
+  await write(data, made.length === 1
+    ? `Úkol: ${first.text.slice(0, 60)} (${first.createdBy})`
+    : `Úkoly: ${made.length} nových, ${first.text.slice(0, 50)} (${first.createdBy})`);
+  return made;
+}
+
+export async function createTask(input) {
+  return (await createTasks([input]))[0];
 }
 
 export async function updateTask(id, patch, { by = 'app' } = {}) {
-  const data = structuredClone(readFile());
+  const data = dataToChange();
   const t = data.ukoly.find((x) => x.id === id);
   if (!t) throw new Error(`úkol ${id} neexistuje`);
   if (patch.text != null) t.text = String(patch.text).trim().slice(0, 300);
@@ -219,7 +271,7 @@ export async function updateTask(id, patch, { by = 'app' } = {}) {
 }
 
 export async function removeTask(id, { by = 'app' } = {}) {
-  const data = structuredClone(readFile());
+  const data = dataToChange();
   const i = data.ukoly.findIndex((x) => x.id === id);
   if (i < 0) throw new Error(`úkol ${id} neexistuje`);
   const [t] = data.ukoly.splice(i, 1);
@@ -234,25 +286,15 @@ export function virtualState(key) {
 
 export async function setVirtualState(key, state, { by = 'app' } = {}) {
   if (!STATES.has(state)) throw new Error('stav musí být none, work nebo done');
-  const data = structuredClone(readFile());
+  const data = dataToChange();
   if (state === 'none') delete data.stavy[key];
   else data.stavy[key] = state;
   await write(data, `Úkol ${key} → ${state} (${by})`);
   return state;
 }
 
-/** Drop done tasks older than two weeks so the file does not grow for ever. */
-export async function pruneDone() {
-  const data = structuredClone(readFile());
-  const cutoff = Date.now() - DONE_KEEP_DAYS * 24 * 60 * 60 * 1000;
-  const before = data.ukoly.length;
-  data.ukoly = data.ukoly.filter((t) => !(t.state === 'done' && t.doneAt && Date.parse(t.doneAt) < cutoff));
-  const stale = Object.keys(data.stavy);
-  if (data.ukoly.length !== before) await write(data, `Úkoly: ${before - data.ukoly.length} hotových starších 14 dní smazáno`);
-  return { removed: before - data.ukoly.length, virtualKeys: stale.length };
-}
-
 const debtKey = (client, text) => `dluh:${client}:${String(text).trim()}`;
+const debtText = (task) => task.text.replace(/^(Sehnat podklad|Projít a poslat): /, '').trim();
 
 /**
  * Has this promise of ours ever had a drafted task? One task per promise, not
@@ -264,8 +306,7 @@ export function isDebtHandled(client, text) {
   if (data.stavy?.[debtKey(client, text)]) return true;
   const wanted = String(text).trim();
   return data.ukoly.some(
-    (t) => t.client === client && t.prep?.kind === 'podklad'
-      && t.text.replace(/^(Sehnat podklad|Projít a poslat): /, '').trim() === wanted,
+    (t) => t.client === client && t.prep?.kind === 'podklad' && debtText(t) === wanted,
   );
 }
 

@@ -44,16 +44,6 @@ import { startTelegramBot } from '../services/beyond-telegram-bot.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveBrainPath } from '../utils/brain-path.js';
-import {
-  countPending,
-  editProposal,
-  getProposal,
-  listProposals,
-  markFailed,
-  markSent,
-  rejectProposal,
-} from '../services/beyond-proposals.js';
-import { isConfigured as wahaConfigured, sendText } from '../services/beyond-waha.js';
 import { mcpBase } from './beyond-mcp-server.js';
 
 const router = express.Router();
@@ -155,7 +145,6 @@ router.get('/', async (req, res) => {
         next: calls.calls.find((c) => !c.live) || null,
         calendars: calendarStatus(),
       },
-      proposals: { waiting: countPending(), canSend: wahaConfigured() },
       totals: {
         clients: index.clients.filter((c) => c.isActive !== false).length,
         finished: index.clients.filter((c) => c.isActive === false).length,
@@ -338,9 +327,9 @@ function dueLabel(due, today) {
 }
 
 /**
- * The task list as the velín shows it: the stored tasks, plus every prepared
- * message and every proposed brain change folded in as a task with a prep.
- * Nothing is duplicated into the file; a sent message simply stops appearing.
+ * The task list as the velín shows it: the stored tasks, plus every proposed
+ * brain change and piece of content folded in as a task with a prep. Nothing
+ * is duplicated into the file; a decided one simply stops appearing.
  */
 function composeTasks(index, today) {
   const nameOf = (slug) => index.clients.find((c) => c.slug === slug)?.name || null;
@@ -362,35 +351,6 @@ function composeTasks(index, today) {
     createdAt: t.createdAt,
     doneAt: t.doneAt,
     virtual: false,
-  }));
-
-  const messages = listProposals({ status: 'pending' }).map((p) => ({
-    id: `navrh:${p.id}`,
-    text: p.kind === 'shrnuti-callu' ? 'Poslat shrnutí callu' : p.kind === 'pripomenuti' ? 'Připomenout se' : 'Ozvat se',
-    priority: p.kind === 'shrnuti-callu' ? 1 : 2,
-    state: ukoly.virtualState(`navrh:${p.id}`),
-    client: shapeClient(p.clientSlug),
-    owner: DEFAULT_OWNER(),
-    createdBy: 'agent',
-    due: today,
-    dueLabel: 'dnes',
-    dueKind: 'today',
-    note: p.reason,
-    prep: {
-      kind: 'zprava',
-      title: 'Brain připravil zprávu na WhatsApp',
-      body: p.body,
-      ref: p.id,
-      canSend: wahaConfigured(),
-      actions: [
-        { label: 'Odeslat', action: 'navrh-odeslat', primary: true },
-        { label: 'Upravit', action: 'navrh-upravit' },
-        { label: 'Zahodit', action: 'navrh-zahodit' },
-      ],
-    },
-    createdAt: p.createdAt,
-    doneAt: null,
-    virtual: true,
   }));
 
   const brain = mozek.listProposals({ status: 'pending' }).map((m) => ({
@@ -462,7 +422,7 @@ function composeTasks(index, today) {
     };
   });
 
-  return [...stored, ...messages, ...brain, ...content];
+  return [...stored, ...brain, ...content];
 }
 
 function fmtSec(sec) {
@@ -699,7 +659,7 @@ router.get('/pocty', async (req, res) => {
       velin: tasks.filter((t) => (t.owner === me || t.owner === 'all') && t.due && t.due <= today).length,
       klienti: index.clients.filter((c) => c.isActive !== false).length,
       obsah: obsah.pending().length,
-      navrhy: countPending(),
+      navrhy: mozek.countPending(),
     });
   } catch (err) {
     res.status(500).json({ error: err?.message || 'počty selhaly' });
@@ -781,7 +741,7 @@ router.patch('/ukoly/:id', async (req, res) => {
   try {
     const by = req.user?.username || 'velin';
     const id = req.params.id;
-    if (id.startsWith('navrh:') || id.startsWith('mozek:') || id.startsWith('obsah:')) {
+    if (id.startsWith('mozek:') || id.startsWith('obsah:')) {
       if (req.body?.state == null) return res.status(400).json({ ok: false, error: 'u připravené věci jde měnit jen stav' });
       await ukoly.setVirtualState(id, req.body.state, { by });
       return res.json({ ok: true, id, state: req.body.state });
@@ -810,86 +770,6 @@ router.get('/soubor', (req, res) => {
     res.json({ path: rel, text: fs.readFileSync(path.join(resolveBrainPath(), rel), 'utf8') });
   } catch {
     res.status(404).json({ error: 'soubor neexistuje' });
-  }
-});
-
-/* ------------------------------------------------------------------ */
-/* prepared messages                                                   */
-/* ------------------------------------------------------------------ */
-
-/** What is written and waiting for a click. */
-router.get('/navrhy', (req, res) => {
-  try {
-    res.json({
-      canSend: wahaConfigured(),
-      pending: listProposals({ status: 'pending' }),
-      recent: listProposals({ status: 'all', limit: 20 }).filter((p) => p.status !== 'pending'),
-    });
-  } catch (err) {
-    console.error('[velin] /navrhy failed', err);
-    res.status(500).json({ error: err?.message || 'návrhy selhaly' });
-  }
-});
-
-/** Edit the text before sending. */
-router.patch('/navrhy/:id', (req, res) => {
-  try {
-    const updated = editProposal(Number(req.params.id), req.body?.body, req.user?.username);
-    res.json({ ok: true, proposal: updated });
-  } catch (err) {
-    res.status(400).json({ ok: false, error: err?.message || 'úprava selhala' });
-  }
-});
-
-router.post('/navrhy/:id/zahodit', (req, res) => {
-  try {
-    res.json({ ok: true, proposal: rejectProposal(Number(req.params.id), req.user?.username) });
-  } catch (err) {
-    res.status(400).json({ ok: false, error: err?.message || 'nešlo zahodit' });
-  }
-});
-
-/** WAHA's answer in words that say what to do about it. */
-function explainWaha(message) {
-  const m = String(message);
-  if (/\b401\b/.test(m)) return 'WhatsApp (WAHA) odmítl klíč: v nastavení je starý BEYOND_WAHA_API_KEY';
-  if (/\b404\b/.test(m)) return 'WAHA nezná tuhle session nebo chat, zpráva se neodeslala';
-  if (/422/.test(m)) return 'WAHA zprávu odmítla, nejspíš neplatné číslo nebo skupina';
-  if (/neodpověděla/.test(m)) return m;
-  return m;
-}
-
-/**
- * Send it. The stored text goes out untouched — the point of the click is that
- * what was read is what leaves, so nothing re-renders it here.
- */
-router.post('/navrhy/:id/odeslat', async (req, res) => {
-  const id = Number(req.params.id);
-  try {
-    const p = getProposal(id);
-    if (!p) return res.status(404).json({ ok: false, error: 'Návrh neexistuje' });
-    if (p.status !== 'pending') {
-      return res.status(409).json({ ok: false, error: `Návrh je ve stavu ${p.status}` });
-    }
-    if (p.channel !== 'whatsapp') {
-      return res.status(400).json({ ok: false, error: `Kanál ${p.channel} zatím neumíme` });
-    }
-    // Leaves from the number of whoever pressed send. No fallback to the other
-    // number on failure: a client must not get a message from someone who didn't send it.
-    const session = personForUser(req.user)?.wahaSession || undefined;
-    console.log(`[velin] ${req.user?.username} odesílá návrh ${id} klientovi ${p.clientSlug} (session ${session || 'default'})`);
-    await sendText({ chatId: p.target, text: p.body, session });
-    res.json({ ok: true, proposal: markSent(id, req.user?.username) });
-  } catch (err) {
-    const message = err?.message || 'odeslání selhalo';
-    console.error(`[velin] odeslání návrhu ${id} selhalo:`, message);
-    try {
-      markFailed(id, message);
-    } catch { /* keep the original error */ }
-    // 200 with ok:false on purpose: a 5xx gets swapped for the proxy's own
-    // error page on the way through Cloudflare, and the screen then shows
-    // "HTTP 502" instead of the reason WhatsApp gave.
-    res.json({ ok: false, error: explainWaha(message) });
   }
 });
 

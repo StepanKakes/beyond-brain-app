@@ -34,18 +34,6 @@ const base = {
 };
 
 const tasks = [
-  {
-    ...base,
-    id: 'navrh:7',
-    text: 'Poslat Pavlovi shrnutí hovoru',
-    priority: 1,
-    state: 'none',
-    client: { slug: 'pavel', name: 'Pavel Sedláček' },
-    dueLabel: 'dnes',
-    dueKind: 'today',
-    virtual: true,
-    prep: { kind: 'navrh', title: 'Shrnutí', body: 'Text', ref: '7', actions: [] },
-  },
   { ...base, id: 'u-1', text: 'Dopsat scénář na reel o prodejním hovoru', priority: 2, state: 'work', dueLabel: 'dnes', dueKind: 'today' },
   { ...base, id: 'u-2', text: 'Zavolat účetní kvůli fakturám za říjen', priority: 1, state: 'none', dueLabel: 'včera', dueKind: 'over' },
   {
@@ -70,20 +58,6 @@ const tasks = [
     state: 'none',
   })),
 ];
-
-const proposal = {
-  id: 7,
-  kind: 'shrnuti-callu',
-  clientSlug: 'pavel',
-  clientName: 'Pavel Sedláček',
-  channel: 'whatsapp',
-  target: '420000000000',
-  title: 'Shrnutí hovoru',
-  body: 'Ahoj Pavle, díky za dnešek\n\nDomluvili jsme tři věci: nový hook pro reel, cenu programu a termín dalšího hovoru ve čtvrtek\n\nDej vědět, kdyby něco nesedělo',
-  reason: 'Hovor skončil před hodinou a shrnutí ještě neodešlo',
-  status: 'pending',
-  error: null,
-};
 
 const history = [
   { kind: 'text', role: 'user', content: 'Co mám dneška nejdůležitějšího?' },
@@ -348,10 +322,6 @@ export function mockApi(path: string, options: Options): unknown {
       ],
     };
   }
-  if (path.startsWith('/api/beyond/velin/navrhy')) {
-    if (options.method === 'POST') return { ok: true, proposal };
-    return { canSend: true, pending: [proposal], recent: [] };
-  }
   if (path.startsWith('/api/beyond/sessions/')) {
     if (path.includes('__universal__')) {
       return {
@@ -369,7 +339,7 @@ export function mockApi(path: string, options: Options): unknown {
   return {};
 }
 
-const REPLY = 'Jasně, koukám na to. Návrh pro Pavla je připravený, stačí ho otevřít v úkolech a podržet tlačítko\n\n## Přehled klientů\n\n| Klient | Týden | Stav | Další hovor |\n|---|---|---|---|\n| Pavel Sedláček | 5 z 12 | Neodpovídá 9 dní | sobota 14:00 |\n| Lucie Nováková | 8 z 12 | Chybí měření | dnes 19:36 |\n| Jana Horáková | 11 z 12 | V pořádku | úterý 10:00 |\n\nZačal bych **Pavlem**, zabere to minutu';
+const REPLY = 'Jasně, koukám na to. Pro Pavla máš otevřený jeden úkol\n\n## Přehled klientů\n\n| Klient | Týden | Stav | Další hovor |\n|---|---|---|---|\n| Pavel Sedláček | 5 z 12 | Neodpovídá 9 dní | sobota 14:00 |\n| Lucie Nováková | 8 z 12 | Chybí měření | dnes 19:36 |\n| Jana Horáková | 11 z 12 | V pořádku | úterý 10:00 |\n\nZačal bych **Pavlem**, zabere to minutu';
 
 export function mockSocket(message: Record<string, unknown>, emit: (m: Record<string, unknown>) => void): void {
   if (message.type !== 'claude-command') return;

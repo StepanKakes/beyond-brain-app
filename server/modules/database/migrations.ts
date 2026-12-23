@@ -446,6 +446,12 @@ export const runMigrations = (db: Database) => {
       db.exec('DROP TABLE workspace_original_paths');
     }
 
+    // Connections made before reading had its own permission keep tasks only.
+    for (const table of ['mcp_oauth_codes', 'mcp_oauth_tokens'].filter((t) => tableExists(db, t))) {
+      const names = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((column) => column.name);
+      addColumnToTableIfNotExists(db, table, names, 'scope', "TEXT NOT NULL DEFAULT 'ukoly'");
+    }
+
     db.exec(LAST_SCANNED_AT_SQL);
     console.log('Database migrations completed successfully');
   } catch (error: any) {

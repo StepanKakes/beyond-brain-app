@@ -6,156 +6,10 @@ import { Icon } from './icons';
 import { back, navigate, UNIVERSAL } from './router';
 import { refresh, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH, patchLocal, removeTask, setTaskState } from './Today';
-import type { Prep, Proposal, ProposalsResponse, Task, TaskAction, TasksResponse } from './types';
-import { Empty, HoldButton, LinkRow, Markdown, Picker, PushedBar, Section, Sheet, toast } from './ui';
+import type { Prep, Task, TaskAction, TasksResponse } from './types';
+import { Empty, LinkRow, Markdown, Picker, PushedBar, Section, Sheet, toast } from './ui';
 
-export const PROPOSALS_KEY = 'navrhy';
-export const PROPOSALS_PATH = '/api/beyond/velin/navrhy';
 const VELIN = '/api/beyond/velin';
-
-const STATUS_TEXT: Record<Proposal['status'], string> = {
-  pending: 'Čeká na schválení',
-  sent: 'Odesláno',
-  rejected: 'Zahozeno',
-  failed: 'Odeslání selhalo',
-  expired: 'Propadlo',
-};
-
-const afterProposal = () =>
-  Promise.all([refresh(PROPOSALS_KEY, PROPOSALS_PATH), refresh(TASKS_KEY, TASKS_PATH)]);
-
-function ProposalView({ proposalId }: { proposalId: number }) {
-  const { data, error } = useResource<ProposalsResponse>(PROPOSALS_KEY, PROPOSALS_PATH);
-  const proposal =
-    data?.pending.find((p) => p.id === proposalId) ?? data?.recent.find((p) => p.id === proposalId) ?? null;
-  const [draft, setDraft] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  if (!proposal) {
-    return (
-      <>
-        <PushedBar title="Návrh zprávy" />
-        <div className="m-scroll m-detail">
-          {data ? <Empty title="Návrh už tu není">Mezitím se vyřešil nebo propadl</Empty> : null}
-          {!data && error ? <Empty title="Návrh se nenačetl">{error}</Empty> : null}
-        </div>
-      </>
-    );
-  }
-
-  const pending = proposal.status === 'pending';
-  const who = proposal.clientName || proposal.target || 'Příjemce neznámý';
-
-  const save = async () => {
-    if (draft === null) return;
-    setBusy(true);
-    try {
-      await api(`${PROPOSALS_PATH}/${proposal.id}`, { method: 'PATCH', body: { body: draft } });
-      await afterProposal();
-      setDraft(null);
-    } catch (e) {
-      toast((e as Error).message);
-    }
-    setBusy(false);
-  };
-
-  const send = async () => {
-    setBusy(true);
-    try {
-      await api(`${PROPOSALS_PATH}/${proposal.id}/odeslat`, { method: 'POST' });
-      await afterProposal();
-      toast(`Odesláno: ${who}`);
-      back();
-    } catch (e) {
-      toast((e as Error).message);
-      setBusy(false);
-    }
-  };
-
-  const discard = async () => {
-    setBusy(true);
-    try {
-      await api(`${PROPOSALS_PATH}/${proposal.id}/zahodit`, { method: 'POST' });
-      await afterProposal();
-      back();
-    } catch (e) {
-      toast((e as Error).message);
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <PushedBar title={proposal.title || 'Návrh zprávy'} />
-      <div className="m-scroll m-detail">
-        <p className="m-detail-label">Pro</p>
-        <p className="m-detail-who" title={who}>
-          {who}
-        </p>
-        {draft !== null ? (
-          <textarea
-            className="m-textarea"
-            value={draft}
-            autoFocus
-            aria-label="Text zprávy"
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        ) : (
-          <div className="m-bubble-preview">{proposal.body}</div>
-        )}
-        {proposal.reason ? (
-          <>
-            <p className="m-detail-label">Proč</p>
-            <p className="m-detail-note">{proposal.reason}</p>
-          </>
-        ) : null}
-        {!pending ? <p className="m-detail-note">{STATUS_TEXT[proposal.status]}</p> : null}
-        {proposal.error ? <p className="m-detail-note is-error">{proposal.error}</p> : null}
-      </div>
-      {pending ? (
-        <footer className="m-actions">
-          {draft !== null ? (
-            <>
-              <Button onClick={() => setDraft(null)} disabled={busy}>
-                Zrušit
-              </Button>
-              <Button variant="filled" onClick={() => void save()} disabled={busy || !draft.trim()}>
-                Uložit
-              </Button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="m-icon-btn"
-                aria-label="Zahodit"
-                onClick={() => void discard()}
-                disabled={busy}
-              >
-                <Icon name="trash" />
-              </button>
-              <button
-                type="button"
-                className="m-icon-btn"
-                aria-label="Upravit"
-                onClick={() => setDraft(proposal.body)}
-                disabled={busy}
-              >
-                <Icon name="compose" />
-              </button>
-              <HoldButton
-                label="Podrž a odešli"
-                busy={busy}
-                disabled={data ? !data.canSend : true}
-                onConfirm={() => void send()}
-              />
-            </>
-          )}
-        </footer>
-      ) : null}
-    </>
-  );
-}
 
 function isoPlus(days: number): string {
   const d = new Date();
@@ -207,10 +61,6 @@ function PrepBlock({ task, prep }: { task: Task; prep: Prep }) {
       navigate(`/m/soubory?p=${encodeURIComponent(action.path)}`);
       return;
     }
-    if (action.action === 'navrh-upravit') {
-      navigate(`/m/ukol/navrh:${id}`);
-      return;
-    }
     if (action.action === 'obsah-zahodit') {
       setDiscarding(true);
       return;
@@ -219,10 +69,6 @@ function PrepBlock({ task, prep }: { task: Task; prep: Prep }) {
     try {
       if (action.action === 'obsah-schvalit') {
         await api(`${VELIN}/obsah/${encodeURIComponent(String(id))}`, { method: 'PATCH', body: { state: 'schvaleno' } });
-      } else if (action.action === 'navrh-odeslat') {
-        await api(`${VELIN}/navrhy/${id}/odeslat`, { method: 'POST' });
-      } else if (action.action === 'navrh-zahodit') {
-        await api(`${VELIN}/navrhy/${id}/zahodit`, { method: 'POST' });
       } else if (action.action === 'mozek-schvalit') {
         await api(`${VELIN}/agent/mozek/${id}/schvalit`, { method: 'POST' });
       } else if (action.action === 'mozek-zahodit') {
@@ -288,26 +134,16 @@ function PrepBlock({ task, prep }: { task: Task; prep: Prep }) {
       ) : null}
       {prep.actions.length ? (
         <div className="m-prep-actions">
-          {prep.actions.map((action) =>
-            action.action === 'navrh-odeslat' ? (
-              <HoldButton
-                key={action.action}
-                label="Podrž a odešli"
-                busy={busy}
-                disabled={prep.canSend === false}
-                onConfirm={() => void run(action)}
-              />
-            ) : (
-              <Button
-                key={action.action + (action.path || '')}
-                variant={action.primary ? 'filled' : undefined}
-                disabled={busy}
-                onClick={() => void run(action)}
-              >
-                {action.action === 'mozek-diff' && diff ? 'Skrýt změnu' : action.label}
-              </Button>
-            ),
-          )}
+          {prep.actions.map((action) => (
+            <Button
+              key={action.action + (action.path || '')}
+              variant={action.primary ? 'filled' : undefined}
+              disabled={busy}
+              onClick={() => void run(action)}
+            >
+              {action.action === 'mozek-diff' && diff ? 'Skrýt změnu' : action.label}
+            </Button>
+          ))}
         </div>
       ) : null}
       {discarding ? (
@@ -537,10 +373,6 @@ function TaskView({ task, data }: { task: Task; data: TasksResponse }) {
 
 export function TaskDetail({ id }: { id: string }) {
   const { data, error } = useResource<TasksResponse>(TASKS_KEY, TASKS_PATH);
-
-  // Návrh jde otevřít přímo z notifikace, i když ještě není v seznamu úkolů.
-  const proposal = /^navrh:(\d+)$/.exec(id);
-  if (proposal) return <ProposalView proposalId={Number(proposal[1])} />;
 
   const task = data?.tasks.find((t) => t.id === id);
   if (task && data) return <TaskView task={task} data={data} />;

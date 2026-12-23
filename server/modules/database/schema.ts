@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS mcp_oauth_codes (
     redirect_uri TEXT NOT NULL,
     code_challenge TEXT NOT NULL,
     expires_at INTEGER NOT NULL,
+    scope TEXT NOT NULL DEFAULT 'ukoly',
     FOREIGN KEY (client_id) REFERENCES mcp_oauth_clients(client_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -100,6 +101,7 @@ CREATE TABLE IF NOT EXISTS mcp_oauth_tokens (
     refresh_expires_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
     last_used_at INTEGER,
+    scope TEXT NOT NULL DEFAULT 'ukoly',
     FOREIGN KEY (client_id) REFERENCES mcp_oauth_clients(client_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );

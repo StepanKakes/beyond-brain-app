@@ -6,7 +6,6 @@ import CountUp from '../bits/CountUp';
 
 import { authenticatedFetch } from '../../../utils/api';
 import { Empty, SectionHead, ago, usePolled } from './bits';
-import Proposals from './Proposals';
 
 /**
  * Beyond Brain — what the agent did, and the switch that stops it.
@@ -606,10 +605,7 @@ export default function AgentPage() {
         />
 
         {tab === 'prehled' && (
-          <>
-            <Proposals />
-            <MozekQueue onChange={() => void reload()} />
-          </>
+          <MozekQueue onChange={() => void reload()} />
         )}
 
         {tab === 'ulohy' && (

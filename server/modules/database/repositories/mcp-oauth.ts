@@ -26,12 +26,12 @@ export type McpOauthClient = {
   authMethod: string;
 };
 
-export type McpOauthTokens = { accessToken: string; refreshToken: string; expiresIn: number };
+export type McpOauthTokens = { accessToken: string; refreshToken: string; expiresIn: number; scope: string };
 
 const hashOf = (value: string): string => createHash('sha256').update(value).digest('hex');
 const secretWith = (prefix: string): string => `${prefix}${randomBytes(32).toString('base64url')}`;
 
-function newPair(): { tokens: McpOauthTokens; row: [string, string, number, number] } {
+function newPair(): { tokens: Omit<McpOauthTokens, 'scope'>; row: [string, string, number, number] } {
   const now = Date.now();
   const tokens = {
     accessToken: secretWith('bbat_'),
@@ -75,41 +75,41 @@ export const mcpOauthDb = {
     return Boolean(secret) && hashOf(String(secret)) === client.secretHash;
   },
 
-  issueCode(input: { clientId: string; userId: number; redirectUri: string; codeChallenge: string }): string {
+  issueCode(input: { clientId: string; userId: number; redirectUri: string; codeChallenge: string; scope: string }): string {
     const db = getConnection();
     const now = Date.now();
     const code = secretWith('bbac_');
     db.prepare('DELETE FROM mcp_oauth_codes WHERE expires_at < ?').run(now);
     db.prepare('UPDATE mcp_oauth_clients SET approved_at = ? WHERE client_id = ?').run(now, input.clientId);
     db.prepare(
-      `INSERT INTO mcp_oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(hashOf(code), input.clientId, input.userId, input.redirectUri, input.codeChallenge, now + CODE_TTL);
+      `INSERT INTO mcp_oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at, scope)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(hashOf(code), input.clientId, input.userId, input.redirectUri, input.codeChallenge, now + CODE_TTL, input.scope);
     return code;
   },
 
   /** Takes the code out for good, whatever the caller then finds wrong with it. */
-  consumeCode(code: string): { clientId: string; userId: number; redirectUri: string; codeChallenge: string } | null {
+  consumeCode(code: string): { clientId: string; userId: number; redirectUri: string; codeChallenge: string; scope: string } | null {
     const row = getConnection()
       .prepare('DELETE FROM mcp_oauth_codes WHERE code_hash = ? RETURNING *')
       .get(hashOf(code)) as
-      | { client_id: string; user_id: number; redirect_uri: string; code_challenge: string; expires_at: number }
+      | { client_id: string; user_id: number; redirect_uri: string; code_challenge: string; expires_at: number; scope: string }
       | undefined;
     if (!row || row.expires_at < Date.now()) return null;
-    return { clientId: row.client_id, userId: row.user_id, redirectUri: row.redirect_uri, codeChallenge: row.code_challenge };
+    return { clientId: row.client_id, userId: row.user_id, redirectUri: row.redirect_uri, codeChallenge: row.code_challenge, scope: row.scope };
   },
 
-  issueTokens(clientId: string, userId: number): McpOauthTokens {
+  issueTokens(clientId: string, userId: number, scope: string): McpOauthTokens {
     const db = getConnection();
     const now = Date.now();
     const { tokens, row } = newPair();
     db.prepare('DELETE FROM mcp_oauth_tokens WHERE refresh_expires_at < ?').run(now);
     db.prepare(
       `INSERT INTO mcp_oauth_tokens
-         (access_hash, refresh_hash, access_expires_at, refresh_expires_at, client_id, user_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(...row, clientId, userId, now);
-    return tokens;
+         (access_hash, refresh_hash, access_expires_at, refresh_expires_at, client_id, user_id, created_at, scope)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(...row, clientId, userId, now, scope);
+    return { ...tokens, scope };
   },
 
   /** New pair for the same connection, or null when the refresh token is not (or no longer) good. */
@@ -119,22 +119,22 @@ export const mcpOauthDb = {
       .prepare(
         `UPDATE mcp_oauth_tokens
             SET access_hash = ?, refresh_hash = ?, access_expires_at = ?, refresh_expires_at = ?
-          WHERE refresh_hash = ? AND client_id = ? AND refresh_expires_at > ?`
+          WHERE refresh_hash = ? AND client_id = ? AND refresh_expires_at > ? RETURNING scope`
       )
-      .run(...row, hashOf(refreshToken), clientId, Date.now());
-    return done.changes ? tokens : null;
+      .get(...row, hashOf(refreshToken), clientId, Date.now()) as { scope: string } | undefined;
+    return done ? { ...tokens, scope: done.scope } : null;
   },
 
-  /** Whose access token this is, or null. Marks the connection as used. */
-  userIdForAccessToken(accessToken: string): number | null {
+  /** Whose access token this is and what it opens, or null. Marks the connection as used. */
+  accessFor(accessToken: string): { userId: number; scope: string } | null {
     const now = Date.now();
     const row = getConnection()
       .prepare(
         `UPDATE mcp_oauth_tokens SET last_used_at = ?
-          WHERE access_hash = ? AND access_expires_at > ? RETURNING user_id`
+          WHERE access_hash = ? AND access_expires_at > ? RETURNING user_id, scope`
       )
-      .get(now, hashOf(accessToken), now) as { user_id: number } | undefined;
-    return row?.user_id ?? null;
+      .get(now, hashOf(accessToken), now) as { user_id: number; scope: string } | undefined;
+    return row ? { userId: row.user_id, scope: row.scope } : null;
   },
 
   /** The app hands a token back (RFC 7009). Either of the pair ends the connection. */

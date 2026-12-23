@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,7 +15,19 @@ import express from 'express';
 const dir = mkdtempSync(path.join(tmpdir(), 'brain-mcp-'));
 const brain = path.join(dir, 'brain');
 mkdirSync(path.join(brain, 'workspace'), { recursive: true });
-mkdirSync(path.join(brain, 'clients', 'aktivni'), { recursive: true });
+const doc = (rel: string, text: string) => {
+  mkdirSync(path.dirname(path.join(brain, rel)), { recursive: true });
+  writeFileSync(path.join(brain, rel), text);
+};
+const ukolyFile = path.join(brain, 'workspace', 'ukoly.json');
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+doc('clients/aktivni/pavel-novak/profil.md', '# Pavel Novák\n\n**Stav:** Aktivní\n');
+doc('clients/aktivni/pavel-novak/_action-items.md', '# Action items\n\n## Dlužíme my (Tim → Pavel)\n- [ ] Poslat Pavlovi šablonu nabídky\n\n## Dluží klient (Pavel → Tim)\n- [ ] Natočit tři reely\n');
+doc('clients/aktivni/pavel-novak/cally.md', '# Cally\n\n## 2026-12-10 — Pavel, Tim\n\nŘešili jsme cenu programu a námitky na hovoru.\n');
+doc('clients/aktivni/pavel-novak/smlouva/2026-01-01-podpis.md', 'Tajná smlouva o ceně programu');
+doc('second-brain/_raw/cally/2026-12-10-pavel-novak-1.md', `${'Úvod hovoru. '.repeat(200)}Klient se bál zvednout cenu svého programu.`);
+doc('system/provoz.md', 'Interní provoz a cena programu');
+symlinkSync(path.join(brain, 'system', 'provoz.md'), path.join(brain, 'clients', 'aktivni', 'pavel-novak', 'odkaz.md'));
 Object.assign(process.env, { DATABASE_PATH: path.join(dir, 'auth.db'), BEYOND_BRAIN_PATH: brain, JWT_SECRET: 'test', BEYOND_PEOPLE: '' });
 
 const REDIRECT = 'https://claude.example/callback';
@@ -65,23 +77,23 @@ async function register(extra: object = {}) {
   return (await res.json()) as { client_id: string; client_secret?: string };
 }
 
-async function approve(username: string, clientId: string) {
+async function approve(username: string, clientId: string, cteni = false) {
   const verifier = randomBytes(32).toString('base64url');
   const request = {
     client_id: clientId, redirect_uri: REDIRECT, state: 's1', response_type: 'code',
-    code_challenge: s256(verifier), code_challenge_method: 'S256',
+    code_challenge: s256(verifier), code_challenge_method: 'S256', cteni,
   };
   const res = await post('/oauth/approve', request, { Authorization: `Bearer ${jwtFor(username)}` });
   return { res, verifier, request };
 }
 
-async function login(username: string) {
+async function login(username: string, cteni = false) {
   const { client_id } = await register();
-  const { res, verifier } = await approve(username, client_id);
+  const { res, verifier } = await approve(username, client_id, cteni);
   const back = new URL(((await res.json()) as { redirect: string }).redirect);
   assert.equal(back.searchParams.get('state'), 's1');
   const exchange = { grant_type: 'authorization_code', client_id, code: back.searchParams.get('code')!, redirect_uri: REDIRECT, code_verifier: verifier };
-  const tokens = (await (await form('/oauth/token', exchange)).json()) as { access_token: string; refresh_token: string };
+  const tokens = (await (await form('/oauth/token', exchange)).json()) as { access_token: string; refresh_token: string; scope: string };
   assert.ok(tokens.access_token);
   return { ...tokens, client_id, exchange };
 }
@@ -115,11 +127,11 @@ test('a stranger gets a 401 that leads to the login', async () => {
 test('each person works with their own tasks', async () => {
   const tim = await connect((await login('tim')).access_token);
   const stepan = await connect((await login('stepan')).access_token);
-  assert.equal((await tim.client.listTools()).tools.length, 6);
+  assert.equal((await tim.client.listTools()).tools.length, 7);
 
   const made = (await tim.call('create_task', { text: 'po hovoru poslat smlouvu', due: '2020-01-01', priority: 1 })).data.task;
   assert.equal(made.owner, 'tim');
-  assert.equal(made.created_by, 'tim');
+  assert.equal(made.created_by, undefined, 'said only when someone else made it');
   assert.equal(made.text, 'po hovoru poslat smlouvu', 'text is kept as given, not parsed for day words');
   assert.equal(made.overdue, true);
 
@@ -135,7 +147,7 @@ test('each person works with their own tasks', async () => {
   assert.equal((await tim.call('list_tasks', { search: 'SMLOUVU' })).data.total, 1);
 
   const moved = (await tim.call('update_task', { id: made.id, due: null, state: 'in_progress' })).data.task;
-  assert.equal(moved.due, null);
+  assert.equal(moved.due, undefined);
   assert.equal(moved.state, 'in_progress');
   assert.equal(moved.priority, 1, 'what was not sent stays');
   assert.equal((await tim.call('complete_task', { id: made.id })).data.task.state, 'done');
@@ -198,11 +210,12 @@ test('consent holds only for a known app, its own address and someone from the t
   assert.equal((await post('/oauth/approve', request)).status, 401, 'no login');
   assert.equal((await post('/oauth/approve', { ...request, redirect_uri: 'https://evil.example/' }, { Authorization: `Bearer ${jwtFor('tim')}` })).status, 400);
 
+  const { cteni: _cteni, ...asked } = request;
   const open = (q: Record<string, string>) => fetch(`${base}/oauth/authorize?${new URLSearchParams(q)}`, { redirect: 'manual' });
-  assert.equal((await open({ ...request, redirect_uri: 'https://evil.example/' })).status, 400);
-  const noPkce = await open({ ...request, code_challenge: '' });
+  assert.equal((await open({ ...asked, redirect_uri: 'https://evil.example/' })).status, 400);
+  const noPkce = await open({ ...asked, code_challenge: '' });
   assert.equal(new URL(noPkce.headers.get('location')!).searchParams.get('error'), 'invalid_request');
-  const page = await open({ ...request, state: '</script><script>alert(1)' });
+  const page = await open({ ...asked, state: '</script><script>alert(1)' });
   const html = await page.text();
   assert.equal(page.headers.get('x-frame-options'), 'DENY');
   assert.ok(html.includes('&lt;img src=x&gt;') && !html.includes('<img src=x>'));
@@ -224,4 +237,103 @@ test('disconnecting an app and switching an account off both end access', async 
   assert.equal(await mcpStatus(jirka.access_token), 200);
   deactivate('jirka');
   assert.equal(await mcpStatus(jirka.access_token), 401);
+});
+
+test('team tasks, several at once and words in any order', async () => {
+  const jan = await connect((await login('stepan')).access_token);
+  const made = (await jan.call('create_tasks', { tasks: [{ text: 'Objednat kameru pro tým', owner: 'all' }, { text: 'Domluvit studio', client: 'Pavel Novák' }] })).data.tasks;
+  assert.deepEqual(made.map((t: { owner: string }) => t.owner), ['all', 'stepan']);
+  assert.equal(made[1].client, 'pavel-novak');
+  const tim = await connect((await login('tim')).access_token);
+  assert.equal((await tim.call('list_tasks', { search: 'tym kameru' })).data.total, 1, 'a team task is on everyone\'s list');
+  const before = readFileSync(ukolyFile, 'utf8');
+  const bad = await jan.call('create_tasks', { tasks: [{ text: 'Dobrý' }, { text: 'Špatný', client: 'nikdo' }] });
+  assert.ok(bad.error && bad.text.includes('úkol 2'));
+  assert.equal(readFileSync(ukolyFile, 'utf8'), before, 'all or none');
+});
+
+test('old finished tasks leave, and a damaged list is never overwritten', async () => {
+  const stepan = await connect((await login('stepan')).access_token);
+  const { isDebtHandled } = await import('@/services/beyond-ukoly.js');
+  const data = JSON.parse(readFileSync(ukolyFile, 'utf8'));
+  const old = { priority: 2, state: 'done', owner: 'tim', createdBy: 'agent', client: 'pavel-novak', doneAt: daysAgo(20) };
+  data.ukoly.push(
+    { ...old, id: 'u-stary', text: 'Sehnat podklad: šablona', prep: { kind: 'podklad' } },
+    { ...old, id: 'u-novy', text: 'Nedávno hotový', doneAt: daysAgo(3) },
+    { ...old, id: 'u-dlouho', text: 'Dlouho otevřený', state: 'none', doneAt: null, createdAt: daysAgo(90) },
+  );
+  writeFileSync(ukolyFile, JSON.stringify(data));
+  await stepan.call('create_task', { text: 'Spouští úklid' });
+  const ids = JSON.parse(readFileSync(ukolyFile, 'utf8')).ukoly.map((t: { id: string }) => t.id);
+  assert.ok(!ids.includes('u-stary') && ids.includes('u-novy') && ids.includes('u-dlouho'));
+  assert.equal(isDebtHandled('pavel-novak', 'šablona'), true, 'the debt does not come back as a new task');
+
+  const good = readFileSync(ukolyFile, 'utf8');
+  writeFileSync(ukolyFile, `<<<<<<< HEAD\n${good}`);
+  assert.equal((await stepan.call('list_tasks')).error, true, 'says so instead of "no tasks"');
+  assert.equal((await stepan.call('create_task', { text: 'Přepsal by všechno' })).error, true);
+  assert.ok(readFileSync(ukolyFile, 'utf8').startsWith('<<<<<<<'));
+  writeFileSync(ukolyFile, good);
+  assert.equal((await stepan.call('list_tasks')).error, false);
+});
+
+test('reading needs its own yes and stays inside the open folders', async () => {
+  const tasksOnly = await login('tim');
+  assert.equal(tasksOnly.scope, 'ukoly');
+  const closed = await connect(tasksOnly.access_token);
+  assert.ok(!(await closed.client.listTools()).tools.some((t) => t.name === 'client_overview'));
+  assert.equal((await closed.client.callTool({ name: 'client_overview', arguments: { client: 'pavel-novak' } })).isError, true);
+
+  const first = await login('tim', true);
+  assert.equal(first.scope, 'ukoly cteni');
+  const next = (await (await form('/oauth/token', { grant_type: 'refresh_token', client_id: first.client_id, refresh_token: first.refresh_token })).json()) as { access_token: string; scope: string };
+  assert.equal(next.scope, 'ukoly cteni', 'refreshing keeps what was allowed');
+  const tim = await connect(next.access_token);
+  assert.equal((await tim.client.listTools()).tools.length, 11);
+
+  const c = (await tim.call('client_overview', { client: 'novák' })).data;
+  assert.equal(c.slug, 'pavel-novak');
+  assert.equal(c.we_owe.length, 1);
+  assert.equal(c.client_owes.length, 1);
+  assert.equal(c.recent_calls[0].date, '2026-12-10');
+  assert.equal((await tim.call('list_calls', { days: 1 })).error, false);
+
+  const found = (await tim.call('search_brain', { query: 'ceny programů' })).data;
+  const paths = found.results.map((r: { path: string }) => r.path);
+  assert.deepEqual([...paths].sort(), ['clients/aktivni/pavel-novak/cally.md', 'second-brain/_raw/cally/2026-12-10-pavel-novak-1.md']);
+  const call = found.results.find((r: { path: string }) => r.path.startsWith('second-brain'));
+  assert.ok(call.excerpt.includes('zvednout cenu'));
+  const page = (await tim.call('read_document', { path: call.path, offset: call.offset, max_chars: 500 })).data;
+  assert.ok(page.text.includes('zvednout cenu'), 'offset leads to the place found');
+
+  for (const p of [
+    'clients/aktivni/pavel-novak/smlouva/2026-01-01-podpis.md', 'clients/aktivni/pavel-novak/odkaz.md', 'system/provoz.md',
+    'knowledge/../system/provoz.md', '../auth.db', 'workspace/ukoly.json', '/etc/passwd', 'clients\\aktivni\\..\\..\\system\\provoz.md',
+  ]) assert.equal((await tim.call('read_document', { path: p })).error, true, p);
+});
+
+test('guessing passwords stops after ten tries from one address', async () => {
+  const { attemptLimit } = await import('@/utils/attempt-limit.js');
+  let now = 0;
+  const limit = attemptLimit({ max: 2, windowMs: 1000, now: () => now });
+  limit.add('a');
+  assert.equal(limit.wait('a'), 0);
+  limit.add('a');
+  assert.equal(limit.wait('a'), 1);
+  assert.equal(limit.wait('b'), 0);
+  now = 1001;
+  assert.equal(limit.wait('a'), 0);
+
+  const { default: auth } = await import('@/routes/auth.js');
+  const app = express().use(express.json()).use(auth);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/login`;
+  const tryIt = async (ip: string) =>
+    (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ username: 'nikdo', password: 'x' }) })).status;
+  for (let i = 0; i < 10; i += 1) assert.equal(await tryIt('1.1.1.1'), 401);
+  assert.equal(await tryIt('1.1.1.1'), 429);
+  assert.equal(await tryIt('2.2.2.2'), 401);
+  server.closeAllConnections();
+  server.close();
 });

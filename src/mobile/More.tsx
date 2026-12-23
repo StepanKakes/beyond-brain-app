@@ -6,11 +6,10 @@ import { Icon } from './icons';
 import { disablePush, enablePush, pushStatus, sendTestPush, type PushStatus } from './push';
 import { back, navigate } from './router';
 import { clearCache, refresh, useResource } from './store';
-import { PROPOSALS_KEY, PROPOSALS_PATH } from './TaskDetail';
 import { TASKS_KEY, TASKS_PATH, meKey } from './Today';
 import { Planner } from '../planner/Planner';
 import type { Request as PlannerRequest } from '../planner/model';
-import type { Counts, KpiMetric, KpiPeriod, KpiResponse, MozekItem, ObsahItem, ProposalsResponse, TasksResponse } from './types';
+import type { Counts, KpiMetric, KpiPeriod, KpiResponse, MozekItem, ObsahItem, TasksResponse } from './types';
 import { Empty, LinkRow, Markdown, Picker, PushedBar, Section, Sheet, Skeleton, TabScreen, toast } from './ui';
 
 const VELIN = '/api/beyond/velin';
@@ -192,56 +191,21 @@ function MozekSheet({ item, onClose, onDone }: { item: MozekItem; onClose: () =>
   );
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  sent: 'Odesláno',
-  rejected: 'Zahozeno',
-  failed: 'Selhalo',
-  expired: 'Propadlo',
-};
-
 export function ProposalsScreen() {
-  const { data, error } = useResource<ProposalsResponse>(PROPOSALS_KEY, PROPOSALS_PATH);
-  const mozek = useResource<{ items: MozekItem[] }>('mozek', `${VELIN}/agent/mozek`);
+  const { data, error } = useResource<{ items: MozekItem[] }>('mozek', `${VELIN}/agent/mozek`);
   const [open, setOpen] = useState<MozekItem | null>(null);
-  const pending = data?.pending || [];
-  const memory = mozek.data?.items || [];
+  const items = data?.items || [];
   return (
     <>
       <PushedBar title="Návrhy" />
       <div className="m-scroll m-pushed-list">
         {!data && !error ? <Skeleton /> : null}
         {!data && error ? <Empty title="Návrhy se nenačetly">{error}</Empty> : null}
-        {data && !pending.length && !memory.length ? (
-          <Empty title="Nic nečeká">Nové návrhy se objeví tady a přijde na ně notifikace</Empty>
-        ) : null}
-        {pending.length ? (
-          <Section title="Zprávy">
-            {pending.map((proposal) => (
-              <LinkRow
-                key={proposal.id}
-                title={proposal.clientName || proposal.target || 'Příjemce neznámý'}
-                sub={proposal.body}
-                onClick={() => navigate(`/m/ukol/navrh:${proposal.id}`)}
-              />
-            ))}
-          </Section>
-        ) : null}
-        {memory.length ? (
+        {data && !items.length ? <Empty title="Nic nečeká">Nové návrhy změn paměti se objeví tady</Empty> : null}
+        {items.length ? (
           <Section title="Změny paměti">
-            {memory.map((item) => (
+            {items.map((item) => (
               <LinkRow key={item.id} title={item.title || item.path || 'Změna paměti'} sub={item.reason} onClick={() => setOpen(item)} />
-            ))}
-          </Section>
-        ) : null}
-        {data?.recent.length ? (
-          <Section title="Nedávno">
-            {data.recent.slice(0, 15).map((proposal) => (
-              <LinkRow
-                key={proposal.id}
-                title={proposal.clientName || proposal.target || 'Příjemce neznámý'}
-                sub={STATUS_LABEL[proposal.status] || proposal.status}
-                onClick={() => navigate(`/m/ukol/navrh:${proposal.id}`)}
-              />
             ))}
           </Section>
         ) : null}

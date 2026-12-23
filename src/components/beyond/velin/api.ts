@@ -202,11 +202,10 @@ export type CallsPage = {
 
 export type PrepAction = { label: string; action: string; primary?: boolean; path?: string };
 export type Prep = {
-  kind: 'zprava' | 'navrh' | 'podklad' | 'obsah';
+  kind: 'navrh' | 'podklad' | 'obsah';
   title: string;
   body: string;
   ref: number | string;
-  canSend?: boolean;
   /** Rendered slides, when the brain already made pictures. */
   images?: string[];
   /** The cut moment, as an authenticated path to fetch, when it is ready. */
@@ -377,7 +376,6 @@ export const patchRutina = (name: string, patch: Partial<RutinaDraft> & { enable
 export const deleteRutina = (name: string) => send<{ ok: boolean }>(`/rutiny/${encodeURIComponent(name)}`, 'DELETE');
 export const runRutina = (name: string) => send<{ ok: boolean }>(`/rutiny/${encodeURIComponent(name)}/spustit`, 'POST');
 export const prepAct = (path: string, body?: unknown) => send<{ ok: boolean; error?: string }>(path, 'POST', body);
-export const editProposal = (id: number, body: string) => send<{ ok: boolean }>(`/navrhy/${id}`, 'PATCH', { body });
 export const fetchObsah = () => get<{ items: ObsahItem[] }>('/obsah');
 export const patchObsah = (id: string, patch: Partial<ObsahItem>) => send<{ ok: boolean; item: ObsahItem }>(`/obsah/${encodeURIComponent(id)}`, 'PATCH', patch);
 export const cutObsah = (id: string) => send<{ ok: boolean }>(`/obsah/${encodeURIComponent(id)}/strih`, 'POST');
