@@ -349,10 +349,12 @@ a {
   transform: scale(0.88);
 }
 
+.m-check.is-checked,
 .m-check[aria-checked='true'] {
   background: var(--ring);
 }
 
+.m-check.is-checked::after,
 .m-check[aria-checked='true']::after {
   content: '';
   position: absolute;
@@ -1034,7 +1036,7 @@ a {
 }
 
 .m-link:active,
-.m-client:active,
+.m-client:has(.m-client-main:active),
 .m-signal:active,
 .m-picker-row:active,
 .m-row-more:active,
@@ -1636,8 +1638,196 @@ textarea.m-detail-title {
 
 /* Klienti */
 .m-client {
-  gap: 12px;
+  gap: 6px;
   min-height: 62px;
+}
+
+.m-client-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+/* Etapa a týden se na úzký displej vedle dluhů nemusí vejít na jeden řádek. */
+.m-client-main .m-row-sub {
+  white-space: normal;
+}
+
+/* Dluhy v řádku klienta, klepnutí otevře seznam k odklikání. */
+.m-debts {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  min-width: 78px;
+  margin-right: -14px;
+  padding: 0 14px 0 6px;
+  color: var(--bb-ink2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-debts b {
+  font-weight: 600;
+  color: var(--bb-ink);
+}
+
+.m-debts .is-over,
+.m-debts .is-over b {
+  color: var(--bb-danger);
+}
+
+.m-debts:active {
+  opacity: 0.6;
+}
+
+.m-debts-sheet .m-scope,
+.m-debts-sheet .m-section,
+.m-debts-sheet .m-disclosure {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.m-debts-sheet .lg-segmented {
+  --lg-tab-width: calc((100vw - 48px) / 2);
+}
+
+.m-debts-sheet .m-section {
+  margin-bottom: 14px;
+}
+
+/* Odložené kreslení řádků by při výjezdu listu ukázalo prázdné místo. */
+.m-debts-sheet .m-row {
+  content-visibility: visible;
+  padding-left: 4px;
+  padding-right: 0;
+}
+
+.m-debts-sheet .m-row + .m-row::before {
+  left: 4px;
+}
+
+.m-debt-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.m-debt-title {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.m-task.is-done .m-debt-title {
+  color: var(--bb-ink3);
+  text-decoration: line-through;
+}
+
+.m-debt-act {
+  margin-top: 7px;
+}
+
+.m-debt-none,
+.m-debt-error {
+  margin: 0;
+  color: var(--bb-ink2);
+  font-size: 15px;
+}
+
+.m-debt-error {
+  color: var(--bb-danger);
+}
+
+.m-warn {
+  margin: 0 var(--m-gutter) 18px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bb-warn-soft);
+  color: var(--bb-warn);
+  font-size: 14px;
+}
+
+/* Etapy programu. Barvu štítku (--et) dává tokens.css podle data-barva. */
+.m-etapy > h2 {
+  margin: 0 var(--m-gutter) 8px calc(var(--m-gutter) + 4px);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--bb-ink2);
+}
+
+.m-etapy-chips {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 0 var(--m-gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.m-etapy-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.m-etapy-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--et);
+}
+
+.m-etapy-now {
+  opacity: 0.65;
+  font-weight: 500;
+}
+
+.m-etapy .m-section {
+  margin-bottom: 14px;
+}
+
+.m-etapy-open {
+  display: flex;
+  align-items: center;
+}
+
+.m-etapa {
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.m-etapa > svg {
+  flex: none;
+  color: var(--bb-ink3);
+}
+
+.m-etapa-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.m-etapa-tags > span {
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--et) 20%, transparent);
+  font-size: 13px;
+}
+
+.m-file-image {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 14px;
 }
 
 .m-initials {
@@ -1837,6 +2027,10 @@ textarea.m-detail-title {
 
 .m-kpi-value.is-good {
   color: var(--bb-work);
+}
+
+.m-kpi-value.is-close {
+  color: var(--bb-warn);
 }
 
 .m-kpi-value.is-bad {

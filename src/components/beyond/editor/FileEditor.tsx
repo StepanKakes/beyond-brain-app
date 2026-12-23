@@ -9,7 +9,7 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 
 import { dirname, fetchFile, reviseFile, saveFile, SaveConflict, type FilePayload } from '../files/api';
-import { classifyFile } from '../beyondFilePaths';
+import { classifyFile, resolveRelative } from '../beyondFilePaths';
 
 import { CommentMarks, commentsPrompt, findQuote, type NoteComment, type Revision } from './comments';
 import { PROSE } from './MarkdownDoc';
@@ -34,16 +34,6 @@ const AUTOSAVE_MS = 1000;
 /** Words a minute of speech for a reel, a touch faster than a lecture. */
 const WORDS_PER_SECOND = 2.5;
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
-
-function resolveRelative(fromDir: string, target: string): string {
-  const parts: string[] = [];
-  const base = target.startsWith('/') ? [] : fromDir ? fromDir.split('/') : [];
-  for (const seg of [...base, ...target.replace(/^\//, '').split('/')]) {
-    if (!seg || seg === '.') continue;
-    if (seg === '..') parts.pop(); else parts.push(seg);
-  }
-  return parts.join('/');
-}
 
 export default function FileEditor({
   path,

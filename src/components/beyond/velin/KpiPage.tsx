@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import { paceOfMonth, paceOfWeek, statusOf, type KpiStatus as Status } from '../../../kpi';
 import { Tabs } from '../ui';
 
 import { fetchKpi, type Kpi, type KpiArea, type KpiMetric, type KpiWeek } from './api';
@@ -19,7 +20,6 @@ import { Empty, SectionHead, formatDay, usePolled } from './bits';
  */
 
 type Mode = 'week' | 'month';
-type Status = 'good' | 'warn' | 'bad' | 'none' | 'missing';
 
 const STATUS_LABEL: Record<Status, string> = {
   good: 'splněno',
@@ -39,9 +39,6 @@ const AREAS: { key: KpiArea; title: string; monthly: boolean }[] = [
 
 /** The top row, in reading order: the goal first, then what feeds it. */
 const HEADLINE = ['icpHappened', 'icpBooked', 'showUp', 'revenue', 'newLeads', 'unread', 'adSpend', 'costPerIcpCall', 'reels', 'youtube'];
-
-/** Unread above zero is amber up to this many, red beyond. */
-const ZERO_TOLERANCE = 3;
 
 const MONTHS_CS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
 
@@ -67,41 +64,11 @@ function fmtShort(v: number, unit: KpiMetric['unit']): string {
   return Number.isInteger(v) ? String(v) : v.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
 }
 
-/** `pace` is the share of the period that has passed (1 for a closed one). */
-function statusOf(value: number | null | undefined, target: number | null | undefined, m: KpiMetric, pace = 1): Status {
-  if (value == null) return 'missing';
-  if (target == null) return 'none';
-  if (m.dir === 'max') {
-    const expected = m.agg === 'sum' ? target * pace : target;
-    if (expected <= 0) return 'good';
-    const pct = (value / expected) * 100;
-    return pct >= 100 ? 'good' : pct >= 60 ? 'warn' : 'bad';
-  }
-  if (value <= target) return 'good';
-  if (target <= 0) return value <= ZERO_TOLERANCE ? 'warn' : 'bad';
-  const pct = (target / value) * 100;
-  return pct >= 60 ? 'warn' : 'bad';
-}
-
 function pctOf(value: number | null | undefined, target: number | null | undefined, m: KpiMetric): number | null {
   if (value == null || target == null) return null;
   if (m.dir === 'max') return target > 0 ? Math.round((value / target) * 100) : null;
   if (value <= 0) return 100;
   return target > 0 ? Math.round((target / value) * 100) : null;
-}
-
-/** Share of the current week or month that has passed, in days. */
-function paceOfWeek(w: KpiWeek): number {
-  if (w.status !== 'current') return 1;
-  const days = Math.floor((Date.now() - Date.parse(`${w.from}T00:00:00`)) / 86_400_000) + 1;
-  return Math.min(1, Math.max(1 / 7, days / 7));
-}
-function paceOfMonth(month: string): number {
-  const now = new Date();
-  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  if (ym !== month) return ym > month ? 1 : 0;
-  const daysIn = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  return Math.max(1 / daysIn, now.getDate() / daysIn);
 }
 
 export default function KpiPage() {

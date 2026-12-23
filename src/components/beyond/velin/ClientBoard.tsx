@@ -1,8 +1,9 @@
 import { Fragment, useCallback, useState, type MouseEvent } from 'react';
 
+import { byStav, denZ, etapaLabel, predDny, souhrnKlientu, useDluhy } from '../../../klienti';
+
 import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './api';
 import { Empty, formatDay, usePolled } from './bits';
-import { etapaLabel } from './etapa';
 
 /**
  * Beyond Brain — klienti.
@@ -14,9 +15,6 @@ import { etapaLabel } from './etapa';
  */
 
 const STAV = { pozornost: 'Pozornost', pracuje: 'Pracuje', skvely: 'Skvělý' } as const;
-
-const byStav = (a: BoardClient, b: BoardClient) =>
-  (b.stavKlienta?.vaha ?? -1) - (a.stavKlienta?.vaha ?? -1) || a.name.localeCompare(b.name, 'cs');
 
 export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: string) => void }) {
   const load = useCallback(() => fetchBoard(), []);
@@ -37,7 +35,6 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
 
   const clients = data.clients.filter((c) => c.isActive).sort(byStav);
   const finished = data.clients.filter((c) => !c.isActive).sort((a, b) => a.name.localeCompare(b.name, 'cs'));
-  const waiting = clients.filter((c) => c.stavKlienta?.key === 'pozornost').length;
 
   return (
     <div className="bb-vel">
@@ -45,9 +42,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
         <header className="bb-vel__head">
           <div>
             <h1 className="bb-vel__title">Klienti</h1>
-            <p className="bb-vel__sub">
-              {clients.length} aktivních{waiting > 0 && `, ${waiting} ${waiting === 1 ? 'potřebuje' : waiting < 5 ? 'potřebují' : 'potřebuje'} pozornost`}
-            </p>
+            <p className="bb-vel__sub">{souhrnKlientu(data.clients)}</p>
           </div>
         </header>
 
@@ -169,53 +164,30 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
   );
 }
 
-type Done = { text: string; short: string; akce: 'hotovo' | 'vyradit' };
-
 /**
  * Otevřené věci jednoho klienta k odklikání: hotovo, nebo nesmysl. Co se
  * odklikne, zůstane tu přeškrtnuté a jde vrátit, dokud je seznam otevřený.
  */
 function Debts({ client, side, onChanged }: { client: BoardClient; side: PromiseSide; onChanged: () => void }) {
-  const [done, setDone] = useState<Done[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [showRest, setShowRest] = useState(false);
-
-  const isDone = (text: string) => done.some((d) => d.text === text);
-  const items = client.sliby[side].filter((p) => !isDone(p.text));
-  const ongoing = client.sliby.ongoing.filter((p) => p.side === side && !isDone(p.text));
-  const dropped = client.sliby.dropped.filter((p) => p.side === side && !isDone(p.text));
+  const { items, ongoing, dropped, done, busy, error, move } = useDluhy(client.sliby, side, async (text, akce) => {
+    await movePromise(client.slug, text, akce);
+    onChanged();
+  });
   const rest = ongoing.length + dropped.length;
-
-  const move = async (item: { text: string; short: string }, akce: 'hotovo' | 'vyradit' | 'vratit') => {
-    setBusy(item.text);
-    setError(null);
-    try {
-      await movePromise(client.slug, item.text, akce);
-      setDone((list) => {
-        const others = list.filter((d) => d.text !== item.text);
-        return akce === 'vratit' ? others : [...others, { text: item.text, short: item.short, akce }];
-      });
-      onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nepovedlo se uložit');
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const openRow = (p: { text: string; short: string }) => (
     <li key={p.text}>
       <span title={p.text}>{p.short}</span>
-      <button type="button" className="bb-pill" disabled={busy !== null} onClick={() => void move(p, 'hotovo')}>Hotovo</button>
-      <button type="button" className="bb-pill" disabled={busy !== null} onClick={() => void move(p, 'vyradit')}>Blbost</button>
+      <button type="button" className="bb-pill" disabled={busy} onClick={() => void move(p, 'hotovo')}>Hotovo</button>
+      <button type="button" className="bb-pill" disabled={busy} onClick={() => void move(p, 'vyradit')}>Blbost</button>
     </li>
   );
   const backRow = (p: { text: string; short: string }, label: string) => (
     <li key={p.text} data-done="true">
       <span title={p.text}>{p.short}</span>
       <em>{label}</em>
-      <button type="button" className="bb-pill" disabled={busy !== null} onClick={() => void move(p, 'vratit')}>Vrátit</button>
+      <button type="button" className="bb-pill" disabled={busy} onClick={() => void move(p, 'vratit')}>Vrátit</button>
     </li>
   );
 
@@ -254,16 +226,13 @@ function NextCall({ iso }: { iso: string | null }) {
   );
 }
 
-/** "před 7 dny" a pod tím datum. Dny se počítají podle kalendáře, ne po 24 hodinách. */
+/** "před 7 dny" a pod tím datum. */
 function When({ iso, none }: { iso: string | null; none: string }) {
   if (!iso) return <span className="dim">{none}</span>;
-  const day = new Date(iso.length <= 10 ? `${iso}T12:00:00` : iso);
-  const noon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime();
-  const n = Math.round((noon(new Date()) - noon(day)) / 86_400_000);
   return (
     <>
-      {n <= 0 ? 'dnes' : n === 1 ? 'včera' : `před ${n} dny`}
-      <small>{day.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}</small>
+      {predDny(iso)}
+      <small>{denZ(iso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}</small>
     </>
   );
 }

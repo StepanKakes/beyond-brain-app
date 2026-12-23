@@ -1,3 +1,9 @@
+import type { BoardClient, ClientDetail as WebDetail } from '../components/beyond/velin/api';
+import type { Sliby } from '../klienti';
+
+export type { BoardClient, Flag as ClientFlag } from '../components/beyond/velin/api';
+export type BoardResponse = { waOdKdy?: string | null; clients: BoardClient[] };
+
 export type TaskAction = { label: string; action: string; primary?: boolean; path?: string };
 
 export type Prep = {
@@ -94,29 +100,6 @@ export type VelinResponse = {
 
 export type Counts = { velin?: number; klienti?: number; obsah?: number; navrhy?: number };
 
-export type BoardClient = {
-  slug: string;
-  name: string;
-  stav: string | null;
-  isActive: boolean;
-  programWeek: number | null;
-  totalWeeks: number | null;
-  daysToEnd: number | null;
-  notionUrl: string | null;
-  openOurs: number;
-  openTheirs: number;
-  openFlags: number;
-  lastCallIso: string | null;
-  stavKlienta?: { key: 'pozornost' | 'pracuje' | 'skvely'; vaha: number } | null;
-  nextCall: Call | null;
-  score: number;
-  worst: Severity | null;
-  counts: { critical: number; watch: number };
-  signals: Signal[];
-};
-
-export type ClientPromise = { text: string; short?: string; dueIso: string | null; person: string | null };
-export type ClientFlag = { severity: 'critical' | 'watch' | 'ok'; title: string; stav: string | null; open: boolean; body: string };
 export type TimelineItem = {
   kind: 'call' | 'whatsapp' | 'fathom' | 'booked';
   dateIso: string;
@@ -128,13 +111,16 @@ export type TimelineItem = {
 
 export type TickedItem = { id: string; at: string; kind: 'ukol' | 'slib'; text: string; zdroj: string; dukaz: string };
 
+// Server posílá v detailu klienta z indexu brainu, ne řádek ze seznamu. Další
+// hovor, poslední call a příznak před startem jsou jen v seznamu.
+type DetailClient = Pick<
+  WebDetail['client'],
+  | 'slug' | 'name' | 'stav' | 'isActive' | 'programWeek' | 'totalWeeks' | 'daysToEnd' | 'priceCzk' | 'hladina'
+  | 'notionUrl' | 'etapa' | 'spine' | 'measurements' | 'flags' | 'has'
+> & { promises: Sliby };
+
 export type ClientResponse = {
-  client: BoardClient & {
-    measurements: { isoWeek: string; range: string | null; values: Record<string, number | null> }[];
-    promises: { ours: ClientPromise[]; theirs: ClientPromise[] };
-    flags: ClientFlag[];
-    daysSinceLastCall: number | null;
-  };
+  client: DetailClient;
   signals: Signal[];
   hidden?: Signal[];
   ticked?: TickedItem[];
@@ -159,7 +145,7 @@ export type ObsahItem = {
   clip?: { status: 'cutting' | 'ready' | 'error'; error?: string } | null;
 };
 
-export type KpiMetric = { key: string; area: string; label: string; unit: 'count' | 'czk' | 'pct'; dir: 'max' | 'min' };
+export type KpiMetric = { key: string; area: string; label: string; unit: 'count' | 'czk' | 'pct'; dir: 'max' | 'min'; agg: 'sum' | 'ratio' | null };
 export type KpiPeriod = { values: Record<string, number | null>; targets: Record<string, number | null> };
 export type KpiResponse = {
   configured: boolean;

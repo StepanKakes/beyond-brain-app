@@ -1032,12 +1032,15 @@
 .pl-mobile .pl-toolbar-end .pl-btn.is-ghost { display: none; }
 .pl-mobile .pl-tabs { flex: 1; }
 .pl-mobile .pl-tab { flex: 1 1 auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
-/* Nový nápad plave dole, palec na něj dosáhne. */
-.pl-mobile .pl-add-btn {
+/* Nový nápad a Naplánovat reel plavou dole vedle sebe, palec na ně dosáhne. */
+.pl-mobile .pl-toolbar-end {
   position: fixed;
   z-index: 20;
   right: var(--m-gutter, 16px);
   bottom: calc(20px + env(safe-area-inset-bottom));
+  gap: 8px;
+}
+.pl-mobile .pl-add-btn {
   min-height: 48px;
   padding: 0 18px;
   border-radius: 14px;

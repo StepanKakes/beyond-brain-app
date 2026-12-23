@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { SegmentedControl } from 'glisse';
 
+import { zaJakDlouho } from '../hovory';
+
 import { navigate } from './router';
 import { useResource } from './store';
 import { CALLS_KEY, CALLS_PATH, TASKS_KEY, TASKS_PATH, meKey } from './Today';
@@ -16,10 +18,12 @@ function dayLabel(day: string): string {
   return date.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function CallRow({ call, showHost }: { call: Call; showHost: boolean }) {
+function CallRow({ call, showHost, today }: { call: Call; showHost: boolean; today: boolean }) {
   const name = call.clientName || call.title;
-  const soon = call.live || (call.startsInMin !== null && call.startsInMin >= 0 && call.startsInMin <= 15);
+  const over = Date.parse(call.endIso) <= Date.now();
+  const when = !today || call.block ? '' : over ? 'proběhlo' : call.live ? 'právě běží' : zaJakDlouho(call.startIso);
   const sub = [
+    when,
     call.clientName && call.title !== call.clientName ? call.title : null,
     showHost ? call.host?.name : null,
   ]
@@ -29,7 +33,6 @@ function CallRow({ call, showHost }: { call: Call; showHost: boolean }) {
     if (call.clientSlug) navigate(`/m/klient/${encodeURIComponent(call.clientSlug)}`);
     else if (call.meetingUrl) window.open(call.meetingUrl, '_blank', 'noreferrer');
   };
-  const over = Date.parse(call.endIso) <= Date.now();
   return (
     <div className={`m-row m-call${call.block ? ' is-block' : ''}${over ? ' is-over' : ''}`}>
       <button type="button" className="m-call-main" onClick={open}>
@@ -44,7 +47,7 @@ function CallRow({ call, showHost }: { call: Call; showHost: boolean }) {
           {sub ? <span className="m-row-sub">{sub}</span> : null}
         </span>
       </button>
-      {soon && call.meetingUrl && !call.block ? (
+      {today && !over && call.meetingUrl && !call.block ? (
         <a className="m-pill is-solid" href={call.meetingUrl} target="_blank" rel="noreferrer">
           Připojit
         </a>
@@ -90,7 +93,7 @@ export function CallsScreen() {
       {days.map((day) => (
         <Section key={day.day} title={dayLabel(day.day)} tone={dayLabel(day.day) === 'Dnes' ? 'today' : undefined}>
           {day.calls.map((call) => (
-            <CallRow key={call.uid || call.id} call={call} showHost={scope === 'vsechny'} />
+            <CallRow key={call.uid || call.id} call={call} showHost={scope === 'vsechny'} today={dayLabel(day.day) === 'Dnes'} />
           ))}
         </Section>
       ))}

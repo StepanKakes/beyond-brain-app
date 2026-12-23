@@ -13,15 +13,15 @@ import { Button } from 'glisse';
 import { createPortal } from 'react-dom';
 
 import { Icon, type IconName } from './icons';
-import { back } from './router';
+import { back, useRouter } from './router';
 
 const MarkdownBody = lazy(() => import('./Markdown'));
 
 /** Dokud se Markdown nedonačte, je vidět prostý text, nic neproblikne prázdné. */
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, path }: { text: string; path?: string }) {
   return (
     <Suspense fallback={<div className="m-md m-md-plain">{text}</div>}>
-      <MarkdownBody text={text} />
+      <MarkdownBody text={text} path={path} />
     </Suspense>
   );
 }
@@ -140,6 +140,13 @@ export function Sheet({
   const scrim = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
+
+  // Odkaz z listu otevře další obrazovku pod ním, list proto musí pryč.
+  const depth = useRouter().stack.length;
+  const openedAt = useRef(depth);
+  useEffect(() => {
+    if (depth > openedAt.current) onClose();
+  }, [depth, onClose]);
 
   useLayoutEffect(() => {
     panel.current?.animate([{ transform: 'translate3d(0,100%,0)' }, { transform: 'none' }], {
@@ -615,6 +622,43 @@ export function SwipeRow({
       <div ref={content} className="m-swipe-content">
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Listování obdobím šipkami. Nula je nejnovější. */
+export function PeriodStepper({
+  label,
+  offset,
+  count,
+  onChange,
+}: {
+  label: string;
+  offset: number;
+  count: number;
+  onChange: (offset: number) => void;
+}) {
+  return (
+    <div className="m-period">
+      <button
+        type="button"
+        className="m-icon-btn"
+        aria-label="Starší období"
+        disabled={offset >= count - 1}
+        onClick={() => onChange(offset + 1)}
+      >
+        <Icon name="back" size={20} />
+      </button>
+      <strong>{label}</strong>
+      <button
+        type="button"
+        className="m-icon-btn m-flip"
+        aria-label="Novější období"
+        disabled={offset === 0}
+        onClick={() => onChange(offset - 1)}
+      >
+        <Icon name="back" size={20} />
+      </button>
     </div>
   );
 }

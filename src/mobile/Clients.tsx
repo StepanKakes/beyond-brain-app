@@ -1,64 +1,122 @@
 import { useMemo, useState } from 'react';
 import { Button, SearchField, SegmentedControl } from 'glisse';
 
+import type { PromiseSide } from '../components/beyond/velin/api';
+import { byStav, denZ, etapaLabel, predDny, souhrnKlientu, type DluhAkce } from '../klienti';
+
 import { api } from './api';
+import { DebtList } from './Debts';
+import { EtapaRow, EtapyBoard } from './Etapy';
 import { Icon } from './icons';
 import { navigate } from './router';
 import { refresh, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH, TaskRow } from './Today';
-import type { BoardClient, ClientFlag, ClientPromise, ClientResponse, Signal, TasksResponse, TickedItem, TimelineItem } from './types';
-import { Empty, Initials, Markdown, PushedBar, Section, Sheet, Skeleton, TabScreen, ago, timeOf, toast } from './ui';
+import type { BoardClient, BoardResponse, ClientFlag, ClientResponse, Signal, TasksResponse, TickedItem, TimelineItem } from './types';
+import { Empty, Initials, Markdown, PeriodStepper, PushedBar, Section, Sheet, Skeleton, TabScreen, plural, timeOf, toast } from './ui';
 
 const BOARD_KEY = 'klienti';
 const BOARD_PATH = '/api/beyond/velin/board';
 
-function clientLine(client: BoardClient): string {
-  const week =
-    client.programWeek !== null
-      ? client.totalWeeks
-        ? `Týden ${client.programWeek} z ${client.totalWeeks}`
-        : `Týden ${client.programWeek}`
-      : client.stav;
-  const call = client.nextCall
-    ? `další hovor ${new Date(client.nextCall.startIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}`
-    : 'další hovor nedomluveno';
-  return [week, client.isActive ? call : null].filter(Boolean).join(' · ');
+const clientPath = (slug: string) => `/api/beyond/velin/client/${encodeURIComponent(slug)}`;
+
+function reload(slug: string): void {
+  void refresh(`klient.${slug}`, clientPath(slug));
+  void refresh(BOARD_KEY, BOARD_PATH);
+  void refresh(TASKS_KEY, TASKS_PATH);
 }
 
-function ClientRow({ client }: { client: BoardClient }) {
-  const count = client.counts.critical + client.counts.watch;
+/** Odkliknutí dluhu. Chybu ukáže seznam sám. */
+const saveDebt = (slug: string) => async (text: string, akce: DluhAkce) => {
+  await api(`${clientPath(slug)}/slib`, { method: 'POST', body: { text, akce } });
+  reload(slug);
+};
+
+function weekLine(client: Pick<BoardClient, 'programWeek' | 'totalWeeks' | 'stav'>, beforeStart?: boolean): string | null {
+  if (beforeStart) return 'Před startem';
+  if (client.programWeek === null) return client.stav;
+  return client.totalWeeks ? `Týden ${client.programWeek} z ${client.totalWeeks}` : `Týden ${client.programWeek}`;
+}
+
+function ClientRow({ client, onDebts }: { client: BoardClient; onDebts?: () => void }) {
+  const next = client.nextCall?.startIso;
+  const hasDebts = client.openOurs + client.openTheirs > 0;
   return (
-    <button
-      type="button"
-      className="m-row m-client"
-      onClick={() => navigate(`/m/klient/${encodeURIComponent(client.slug)}`)}
-    >
-      <Initials name={client.name} />
-      <span className="m-link-text">
-        <span className="m-row-title" title={client.name}>
-          {client.name}
+    <div className="m-row m-client">
+      <button type="button" className="m-client-main" onClick={() => navigate(`/m/klient/${encodeURIComponent(client.slug)}`)}>
+        <Initials name={client.name} />
+        <span className="m-link-text">
+          <span className="m-row-title" title={client.name}>
+            {client.name}
+          </span>
+          <span className="m-row-sub">
+            {[weekLine(client, client.beforeStart), etapaLabel(client.etapa)].filter(Boolean).join(' · ')}
+          </span>
+          {client.isActive ? (
+            <>
+              <span className="m-row-sub">
+                {client.lastCallIso ? `Poslední call ${predDny(client.lastCallIso)}` : 'Zatím žádný call'}
+              </span>
+              <span className={`m-row-sub${next ? '' : ' is-over'}`}>
+                {next
+                  ? `Další ${new Date(next).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })} v ${timeOf(next)}`
+                  : 'Další call nedomluveno'}
+              </span>
+            </>
+          ) : null}
         </span>
-        <span className="m-row-sub">{clientLine(client)}</span>
-      </span>
-      {count && client.worst ? (
-        <span className={`m-count ${client.worst}`} aria-label={`Upozornění: ${count}`}>
-          {count}
-        </span>
+      </button>
+      {onDebts && hasDebts ? (
+        <button
+          type="button"
+          className="m-debts"
+          aria-label={`Dluhy, ${client.name}: dlužíme ${client.openOurs}, dluží ${client.openTheirs}`}
+          onClick={onDebts}
+        >
+          <span className={client.openOurs ? 'is-over' : undefined}>
+            Dlužíme <b>{client.openOurs}</b>
+          </span>
+          <span>
+            Dluží <b>{client.openTheirs}</b>
+          </span>
+        </button>
       ) : null}
-    </button>
+    </div>
+  );
+}
+
+/** Dluhy klienta rovnou ze seznamu, obě strany v jednom listu. */
+function DebtsSheet({ client, onClose }: { client: BoardClient; onClose: () => void }) {
+  const [side, setSide] = useState<PromiseSide>(client.openOurs ? 'ours' : 'theirs');
+  return (
+    <Sheet title={client.name} onClose={onClose}>
+      <div className="m-debts-sheet">
+        <div className="m-scope m-scope-2">
+          <SegmentedControl
+            aria-label="Kdo dluží"
+            value={side}
+            onValueChange={(value) => setSide(value as PromiseSide)}
+            items={[
+              { value: 'ours', label: `Dlužíme (${client.openOurs})` },
+              { value: 'theirs', label: `Dluží (${client.openTheirs})` },
+            ]}
+          />
+        </div>
+        <DebtList key={side} sliby={client.sliby} side={side} save={saveDebt(client.slug)} />
+      </div>
+    </Sheet>
   );
 }
 
 export function ClientsScreen() {
-  const { data, error } = useResource<{ clients: BoardClient[] }>(BOARD_KEY, BOARD_PATH);
+  const { data, error } = useResource<BoardResponse>(BOARD_KEY, BOARD_PATH);
   const [query, setQuery] = useState('');
   const [showDone, setShowDone] = useState(false);
+  const [debts, setDebts] = useState<string | null>(null);
 
   const groups = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('cs');
     const list = (data?.clients || []).filter((c) => !needle || c.name.toLocaleLowerCase('cs').includes(needle));
-    const vaha = (c: BoardClient) => c.stavKlienta?.vaha ?? 0;
-    const active = list.filter((c) => c.isActive).sort((a, b) => vaha(b) - vaha(a) || a.name.localeCompare(b.name, 'cs'));
+    const active = list.filter((c) => c.isActive).sort(byStav);
     const inState = (key: string) => active.filter((c) => (c.stavKlienta?.key ?? 'pracuje') === key);
     return {
       attention: inState('pozornost'),
@@ -69,36 +127,34 @@ export function ClientsScreen() {
   }, [data, query]);
 
   const nothing = data && !groups.attention.length && !groups.working.length && !groups.great.length && !groups.done.length;
+  const inDebts = data?.clients.find((c) => c.slug === debts);
+  const section = (title: string, list: BoardClient[]) =>
+    list.length ? (
+      <Section title={title}>
+        {list.map((client) => (
+          <ClientRow key={client.slug} client={client} onDebts={client.sliby ? () => setDebts(client.slug) : undefined} />
+        ))}
+      </Section>
+    ) : null;
 
   return (
-    <TabScreen title="Klienti">
+    <TabScreen title="Klienti" subtitle={data?.clients.length ? souhrnKlientu(data.clients) : undefined}>
       <div className="m-search">
         <SearchField aria-label="Hledat klienta" placeholder="Hledat" value={query} onValueChange={setQuery} />
       </div>
+      {data?.waOdKdy ? (
+        <p className="m-warn" role="status">
+          {`WhatsApp se nestahuje${
+            data.waOdKdy === 'nikdy' ? '' : ` od ${denZ(data.waOdKdy).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}`
+          }, ticho v chatu se proto teď do stavu nepočítá`}
+        </p>
+      ) : null}
       {!data && !error ? <Skeleton rows={6} /> : null}
       {!data && error ? <Empty title="Klienti se nenačetli">{error}</Empty> : null}
       {nothing ? <Empty title="Nikdo nenalezen">{query ? 'Zkus jiné jméno' : 'Zatím tu nejsou žádní klienti'}</Empty> : null}
-      {groups.attention.length ? (
-        <Section title="Pozornost">
-          {groups.attention.map((client) => (
-            <ClientRow key={client.slug} client={client} />
-          ))}
-        </Section>
-      ) : null}
-      {groups.working.length ? (
-        <Section title="Pracují">
-          {groups.working.map((client) => (
-            <ClientRow key={client.slug} client={client} />
-          ))}
-        </Section>
-      ) : null}
-      {groups.great.length ? (
-        <Section title="Skvělí">
-          {groups.great.map((client) => (
-            <ClientRow key={client.slug} client={client} />
-          ))}
-        </Section>
-      ) : null}
+      {section('Pozornost', groups.attention)}
+      {section('Pracují', groups.working)}
+      {section('Skvělí', groups.great)}
       {groups.done.length ? (
         <button type="button" className="m-disclosure" onClick={() => setShowDone((v) => !v)}>
           {showDone ? 'Skrýt vypnuté' : `Vypnutí (${groups.done.length})`}
@@ -111,6 +167,7 @@ export function ClientsScreen() {
           ))}
         </Section>
       ) : null}
+      {inDebts ? <DebtsSheet client={inDebts} onClose={() => setDebts(null)} /> : null}
     </TabScreen>
   );
 }
@@ -135,36 +192,15 @@ function SignalRow({ signal, onOpen }: { signal: Signal; onOpen: () => void }) {
   );
 }
 
-function Promises({ title, list, onOpen }: { title: string; list: ClientPromise[]; onOpen: (promise: ClientPromise) => void }) {
-  if (!list.length) return null;
-  return (
-    <Section title={title}>
-      {list.map((promise) => (
-        <button type="button" className="m-row m-row-main" key={`${promise.text}-${promise.dueIso}`} onClick={() => onOpen(promise)}>
-          <span className="m-row-title">{promise.short || promise.text}</span>
-          {promise.dueIso ? (
-            <span className="m-row-sub">
-              {new Date(promise.dueIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long' })}
-            </span>
-          ) : null}
-        </button>
-      ))}
-    </Section>
-  );
-}
-
 /** Co se s klientem dá udělat. Po každé akci se detail i seznam klientů načtou znovu. */
 function useClientActions(slug: string) {
-  const path = `/api/beyond/velin/client/${encodeURIComponent(slug)}`;
   const [busy, setBusy] = useState(false);
 
   const act = async (suffix: string, body: unknown, done?: string): Promise<boolean> => {
     setBusy(true);
     try {
-      await api(`${path}/${suffix}`, { method: 'POST', body });
-      void refresh(`klient.${slug}`, path);
-      void refresh(BOARD_KEY, BOARD_PATH);
-      void refresh(TASKS_KEY, TASKS_PATH);
+      await api(`${clientPath(slug)}/${suffix}`, { method: 'POST', body });
+      reload(slug);
       if (done) toast(done);
       return true;
     } catch (err) {
@@ -182,6 +218,7 @@ function useClientActions(slug: string) {
     closePromise: (text: string) => act('slib', { text }, 'Odškrtnuto'),
     moveFlag: (title: string, action: 'uzavrit' | 'trva') =>
       act('vlajka', { title, action }, action === 'uzavrit' ? 'Vlajka uzavřená' : 'Potvrzeno, že trvá'),
+    setEtapa: (etapa: string | null) => act('etapa', { etapa }, 'Etapa uložená'),
     takeBack: (id: string) => act(`odskrtnuto/${encodeURIComponent(id)}/vratit`, {}, 'Vráceno mezi otevřené'),
   };
 }
@@ -286,13 +323,13 @@ const humanKey = (key: string): string =>
 type Tab = 'osa' | 'sliby' | 'mereni' | 'vlajky';
 
 export function ClientDetailScreen({ slug }: { slug: string }) {
-  const path = `/api/beyond/velin/client/${encodeURIComponent(slug)}`;
-  const { data, error } = useResource<ClientResponse>(`klient.${slug}`, path);
+  const { data, error } = useResource<ClientResponse>(`klient.${slug}`, clientPath(slug));
+  const board = useResource<BoardResponse>(BOARD_KEY, BOARD_PATH);
   const tasks = useResource<TasksResponse>(TASKS_KEY, TASKS_PATH);
   const [tab, setTab] = useState<Tab>('osa');
   const actions = useClientActions(slug);
   const [openSignal, setOpenSignal] = useState<string | null>(null);
-  const [openPromise, setOpenPromise] = useState<ClientPromise | null>(null);
+  const [weekOffset, setWeekOffset] = useState(0);
   const [openFlag, setOpenFlag] = useState<ClientFlag | null>(null);
   const [openItem, setOpenItem] = useState<TimelineItem | null>(null);
   const [openTicked, setOpenTicked] = useState<TickedItem | null>(null);
@@ -304,7 +341,24 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
   const open = (tasks.data?.tasks || []).filter((t) => t.client?.slug === slug && t.state !== 'done');
   const flags = client?.flags.filter((f) => f.open) || [];
   const measurements = client?.measurements || [];
-  const latest = measurements[measurements.length - 1];
+  // Server je řadí od nejnovějšího.
+  const week = measurements[weekOffset];
+  const metrics = client?.spine.length ? client.spine : Object.keys(week?.values || {});
+  const card = board.data?.clients.find((c) => c.slug === slug);
+  const nextCall = card?.nextCall ?? data?.calls[0] ?? null;
+  const sliby = client?.promises;
+  const headLine = client
+    ? [
+        weekLine(client, card?.beforeStart),
+        client.daysToEnd === null
+          ? null
+          : `${client.daysToEnd < 0 ? 'po termínu' : 'zbývá'} ${Math.abs(client.daysToEnd)} ${plural(Math.abs(client.daysToEnd), 'den', 'dny', 'dní')}`,
+        client.priceCzk ? `${client.priceCzk.toLocaleString('cs-CZ')} Kč` : null,
+        client.hladina,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
   const signals = data?.signals || [];
   const hidden = data?.hidden || [];
   const forPeople = signals.filter((signal) => signal.actor !== 'agent');
@@ -319,7 +373,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
         <header className="m-client-head">
           <Initials name={title} size={72} />
           <h1 title={title}>{title}</h1>
-          {client ? <p>{clientLine(client)}</p> : null}
+          {headLine ? <p>{headLine}</p> : null}
           <div className="m-client-actions">
             <button
               type="button"
@@ -329,8 +383,8 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
               <Icon name="chat" size={22} />
               <span>Chat</span>
             </button>
-            {client?.nextCall?.meetingUrl ? (
-              <a className="m-action" href={client.nextCall.meetingUrl} target="_blank" rel="noreferrer">
+            {nextCall?.meetingUrl ? (
+              <a className="m-action" href={nextCall.meetingUrl} target="_blank" rel="noreferrer">
                 <Icon name="video" size={22} />
                 <span>Hovor</span>
               </a>
@@ -355,6 +409,9 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
           </Section>
         ) : null}
 
+        {client ? <EtapaRow value={client.etapa ?? null} onPick={(etapa) => void actions.setEtapa(etapa)} /> : null}
+        {client?.etapa ? <EtapyBoard key={client.etapa} slug={slug} current={client.etapa} /> : null}
+
         {data?.ticked?.length ? (
           <Section title="Brain odškrtl">
             {data.ticked.map((item) => (
@@ -366,13 +423,13 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
           </Section>
         ) : null}
 
-        {client?.nextCall ? (
+        {nextCall ? (
           <Section title="Další hovor">
             <div className="m-row m-row-main">
-              <span className="m-row-title">{client.nextCall.title}</span>
+              <span className="m-row-title">{nextCall.title}</span>
               <span className="m-row-sub">
-                {new Date(client.nextCall.startIso).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' })}
-                {`, ${timeOf(client.nextCall.startIso)}`}
+                {new Date(nextCall.startIso).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {`, ${timeOf(nextCall.startIso)}`}
               </span>
             </div>
           </Section>
@@ -426,27 +483,35 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
               )
             ) : null}
 
-            {tab === 'sliby' && client ? (
-              client.promises.ours.length || client.promises.theirs.length ? (
+            {tab === 'sliby' && sliby ? (
+              client?.has.actionItems ? (
                 <>
-                  <Promises title="Slíbili jsme" list={client.promises.ours} onOpen={setOpenPromise} />
-                  <Promises title="Slíbil klient" list={client.promises.theirs} onOpen={setOpenPromise} />
+                  <DebtList title="Dlužíme" sliby={sliby} side="ours" save={saveDebt(slug)} />
+                  <DebtList title="Dluží" sliby={sliby} side="theirs" save={saveDebt(slug)} />
                 </>
               ) : (
-                <Empty title="Žádné otevřené sliby" />
+                <Empty title="O slibech nevíme nic">Klient zatím nemá soubor s úkoly z hovorů</Empty>
               )
             ) : null}
 
             {tab === 'mereni' ? (
-              latest ? (
-                <Section title={latest.range || latest.isoWeek}>
-                  {Object.entries(latest.values).map(([key, value]) => (
-                    <div className="m-row m-row-setting" key={key}>
-                      <span className="m-row-title">{humanKey(key)}</span>
-                      <span className="m-kpi-value">{value ?? 'Chybí'}</span>
-                    </div>
-                  ))}
-                </Section>
+              week ? (
+                <>
+                  <PeriodStepper
+                    label={week.range ? `${week.isoWeek}, ${week.range}` : week.isoWeek}
+                    offset={weekOffset}
+                    count={measurements.length}
+                    onChange={setWeekOffset}
+                  />
+                  <Section>
+                    {metrics.map((key) => (
+                      <div className="m-row m-row-setting" key={key}>
+                        <span className="m-row-title">{humanKey(key)}</span>
+                        <span className="m-kpi-value">{week.values[key]?.toLocaleString('cs-CZ') ?? 'Chybí'}</span>
+                      </div>
+                    ))}
+                  </Section>
+                </>
               ) : (
                 <Empty title="Žádná měření" />
               )
@@ -497,23 +562,6 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
 
       {shownSignal ? (
         <SignalSheet signal={shownSignal} slug={slug} actions={actions} onClose={() => setOpenSignal(null)} />
-      ) : null}
-
-      {openPromise ? (
-        <Sheet title="Slib" onClose={() => setOpenPromise(null)}>
-          <div className="m-signal-sheet">
-            <p className="m-signal-detail">{openPromise.short || openPromise.text}</p>
-            <div className="m-signal-actions">
-              <Button
-                variant="filled"
-                disabled={actions.busy}
-                onClick={() => void actions.closePromise(openPromise.text).then((ok) => ok && setOpenPromise(null))}
-              >
-                Hotovo
-              </Button>
-            </div>
-          </div>
-        </Sheet>
       ) : null}
 
       {openFlag ? (

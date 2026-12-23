@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 
+import { ETAPY } from '../../../klienti';
 import { ExternalLink } from '../icons';
 
 import { fetchEtapy } from './api';
 import { Empty, usePolled } from './bits';
-import { ETAPY } from './etapa';
 
 /** Přepínač, ve které etapě klient právě je. */
 export function EtapaSelect({ value, onChange }: { value: string | null; onChange: (etapa: string | null) => void }) {

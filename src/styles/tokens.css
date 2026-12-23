@@ -144,6 +144,17 @@ html.dark, .dark {
   --bb-tint: rgba(255, 255, 255, 0.07);
 }
 
+/* Barvy štítků jako v Notionu (nástěnka Etapy). --et je základ, pozadí se z něj míchá. */
+[data-barva] { --et: #8E939C; }
+[data-barva="brown"] { --et: #976D57; }
+[data-barva="orange"] { --et: #D9730D; }
+[data-barva="yellow"] { --et: #CB912F; }
+[data-barva="green"] { --et: #448361; }
+[data-barva="blue"] { --et: #337EA9; }
+[data-barva="purple"] { --et: #9065B0; }
+[data-barva="pink"] { --et: #C14C8A; }
+[data-barva="red"] { --et: #D44C47; }
+
 /* Tmavý režim mobilu je čistě černý jako systémové appky na iPhonu. */
 html.m-html.dark {
   --bb-bg: #000;

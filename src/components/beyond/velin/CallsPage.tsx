@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import { zaJakDlouho } from '../../../hovory';
+
 import { fetchCalls, type Call, type CallsPage as CallsData } from './api';
 import { Tabs } from '../ui';
 import { Empty, LiveCall, SectionHead, formatTime, usePolled } from './bits';
@@ -20,15 +22,6 @@ const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('cs-CZ', DAY_FMT);
-
-/** "za 25 min", "za 3 h 10 min" for a call later today. */
-function startsIn(call: Call): string {
-  const mins = Math.round((Date.parse(call.startIso) - Date.now()) / 60_000);
-  if (!Number.isFinite(mins) || mins <= 0) return '';
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `za ${[h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ')}`;
-}
 
 export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: string) => void }) {
   const load = useCallback(() => fetchCalls(21), []);
@@ -149,7 +142,7 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
 /** Today's call: the one thing on this page to prepare for. Finished ones step back. */
 function TodayRow({ call, onOpenClient }: { call: Call; onOpenClient: (slug: string) => void }) {
   const over = Date.parse(call.endIso) <= Date.now();
-  const when = over ? 'proběhlo' : call.live ? 'právě běží' : startsIn(call);
+  const when = over ? 'proběhlo' : call.live ? 'právě běží' : zaJakDlouho(call.startIso);
   const slug = call.clientSlug;
   const name = call.clientName || call.title;
   return (

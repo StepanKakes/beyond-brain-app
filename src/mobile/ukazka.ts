@@ -80,7 +80,37 @@ const signal = (title: string, detail: string, severity: string, slug: string, n
   clientName: name,
 });
 
-const client = (slug: string, name: string, week: number, worst: string | null, score: number, signals: unknown[] = []) => ({
+const slib = (side: 'ours' | 'theirs', text: string, extra: object = {}) => ({
+  side,
+  text,
+  short: text,
+  dueIso: null,
+  originIso: day(-9),
+  person: side === 'ours' ? 'stepan' : null,
+  section: '',
+  ...extra,
+});
+
+const sliby = (slug: string) => ({
+  ours:
+    slug === 'pavel'
+      ? [
+          slib('ours', 'Poslat šablonu nabídky', { dueIso: day(-1) }),
+          slib('ours', 'Projít ceník před dalším hovorem a napsat k němu poznámky, ať má z čeho vycházet'),
+        ]
+      : [],
+  theirs: slug === 'jana' ? [] : [slib('theirs', 'Natočit tři reely', { dueIso: day(3) })],
+  ongoing: slug === 'pavel' ? [slib('theirs', 'Každý den projít zprávy na Instagramu')] : [],
+  dropped: slug === 'pavel' ? [{ side: 'ours', text: 'Založit druhý účet', short: 'Založit druhý účet', reason: 'už neplatí' }] : [],
+});
+
+const client = (
+  slug: string,
+  name: string,
+  week: number,
+  stav: { key: string; vaha: number },
+  extra: { etapa?: string | null; next?: number; last?: number; beforeStart?: boolean; signals?: unknown[] } = {},
+) => ({
   slug,
   name,
   stav: 'Aktivní',
@@ -88,25 +118,67 @@ const client = (slug: string, name: string, week: number, worst: string | null, 
   programWeek: week,
   totalWeeks: 12,
   daysToEnd: (12 - week) * 7,
+  priceCzk: 90000,
   notionUrl: 'https://example.com',
-  openOurs: 1,
-  openTheirs: 2,
-  openFlags: worst ? 1 : 0,
-  lastCallIso: iso(-4 * 1440),
-  nextCall: null,
-  score,
-  worst,
-  counts: { critical: worst === 'critical' ? 1 : 0, watch: worst === 'watch' ? 1 : 0 },
-  signals,
+  openOurs: sliby(slug).ours.length,
+  openTheirs: sliby(slug).theirs.length,
+  sliby: sliby(slug),
+  openFlags: 1,
+  lastCallIso: extra.last === undefined ? null : day(-extra.last),
+  etapa: extra.etapa ?? null,
+  beforeStart: Boolean(extra.beforeStart),
+  stavKlienta: stav,
+  nextCall: extra.next === undefined ? null : call(`n-${slug}`, 'Coaching', name, extra.next),
+  score: 0,
+  worst: null,
+  counts: { critical: 0, watch: 0 },
+  signals: extra.signals ?? [],
 });
 
 const pavelSignals = [signal('Neodpovídá 9 dní', 'Poslední zpráva od něj byla minulý týden', 'critical', 'pavel', 'Pavel Sedláček')];
 const board = [
-  client('pavel', 'Pavel Sedláček', 5, 'critical', 90, pavelSignals),
-  client('lucie', 'Lucie Nováková', 8, 'watch', 40, [signal('Chybí měření', 'Tento týden neposlala čísla', 'watch', 'lucie', 'Lucie Nováková')]),
-  client('dlouhy', 'Klient s opravdu hodně dlouhým jménem a příjmením s.r.o.', 2, null, 0),
-  client('jana', 'Jana Horáková', 11, null, 0),
+  client('pavel', 'Pavel Sedláček', 5, { key: 'pozornost', vaha: 209 }, { etapa: '2', last: 9, signals: pavelSignals }),
+  client('lucie', 'Lucie Nováková', 8, { key: 'pracuje', vaha: 50 }, {
+    etapa: '3',
+    last: 4,
+    next: 40,
+    signals: [signal('Chybí měření', 'Tento týden neposlala čísla', 'watch', 'lucie', 'Lucie Nováková')],
+  }),
+  client('dlouhy', 'Klient s opravdu hodně dlouhým jménem a příjmením s.r.o.', 2, { key: 'pracuje', vaha: 50 }, {
+    etapa: 'start',
+    beforeStart: true,
+    next: 2900,
+  }),
+  client('jana', 'Jana Horáková', 11, { key: 'skvely', vaha: 0 }, { last: 1, next: 4300 }),
+  { ...client('karel', 'Karel Dvořák', 12, { key: 'pracuje', vaha: 50 }), isActive: false, stav: 'Doběhl', stavKlienta: null },
 ];
+
+const karta = (id: string, nazev: string, typ: string, barva: string, stav: string | null, poznamka: string | null = null) => ({
+  id,
+  url: 'https://example.com',
+  nazev,
+  typ: { nazev: typ, barva },
+  stav: stav ? { nazev: stav, barva: stav === 'Hotovo' ? 'green' : 'blue' } : null,
+  poznamka,
+  obal: null,
+});
+const etapy = {
+  url: 'https://example.com',
+  sloupce: [
+    { nazev: 'Etapa 1: Profil a cílovka', barva: 'blue', cislo: '1', karty: [karta('e1', 'Popsat ideálního klienta', 'Úkol', 'orange', 'Hotovo')] },
+    {
+      nazev: 'Etapa 2: Nabídka',
+      barva: 'purple',
+      cislo: '2',
+      karty: [
+        karta('e2', 'Sestavit nabídku podle šablony', 'Úkol', 'orange', 'Dělá se', 'Začni výsledkem, který klient chce, cenu řeš až nakonec'),
+        karta('e3', 'Jak mluvit o ceně, aby hovor neskončil u slevy a klient pochopil, co za ni dostane', 'Video', 'pink', null),
+      ],
+    },
+    { nazev: 'Etapa 3: Marketing', barva: 'yellow', cislo: '3', karty: [karta('e4', 'Plán obsahu na měsíc', 'Šablona', 'brown', null)] },
+    { nazev: 'Etapa 4: Prodej', barva: 'green', cislo: '4', karty: [] },
+  ],
+};
 
 export function mockApi(path: string, options: Options): unknown {
   if (path.startsWith('/api/beyond/velin/ukoly/parse')) {
@@ -132,18 +204,34 @@ export function mockApi(path: string, options: Options): unknown {
   if (path.startsWith('/api/beyond/velin/widget')) return { klic: false, vytvoren: null, pouzit: null };
   if (path.startsWith('/api/beyond/velin/rutiny')) return mockRoutines(path, options);
   if (path.startsWith('/api/beyond/velin/pocty')) return { navrhy: 1, obsah: 2, klienti: 2, velin: 3 };
-  if (path.startsWith('/api/beyond/velin/board')) return { clients: board };
+  if (path.startsWith('/api/beyond/velin/board')) return { waOdKdy: iso(-3 * 1440), clients: board };
   if (path.startsWith('/api/beyond/velin/client/')) {
+    if (options.method && options.method !== 'GET') return { ok: true };
+    if (path.endsWith('/etapy')) return { etapy: path.includes('/lucie/') ? null : etapy };
     const slug = decodeURIComponent(path.split('/').pop() || '');
     const found = board.find((c) => c.slug === slug) || board[0];
     return {
+      // Jen to, co posílá server: další a poslední call jsou v seznamu klientů.
       client: {
-        ...found,
-        measurements: [{ isoWeek: '2026-W44', range: '26. 10. až 1. 11.', values: { sledujici: 1240, leady: 18, cally: 6 } }],
-        promises: {
-          ours: [{ text: 'Poslat šablonu nabídky', dueIso: iso(1440), person: 'Štěpán' }],
-          theirs: [{ text: 'Natočit tři reely', dueIso: iso(4320), person: found.name }],
-        },
+        slug: found.slug,
+        name: found.name,
+        stav: found.stav,
+        isActive: found.isActive,
+        programWeek: found.programWeek,
+        totalWeeks: found.totalWeeks,
+        daysToEnd: found.daysToEnd,
+        priceCzk: found.priceCzk,
+        hladina: null,
+        notionUrl: found.notionUrl,
+        etapa: found.etapa,
+        has: { actionItems: true, mereni: true },
+        spine: ['sledujici', 'leady', 'cally'],
+        // Nejnovější týden je první, stejně jako ze serveru.
+        measurements: [
+          { isoWeek: 'W44', range: '26. 10. až 1. 11.', values: { sledujici: 1240, leady: 18, cally: null } },
+          { isoWeek: 'W43', range: '19. 10. až 25. 10.', values: { sledujici: 1180, leady: 12, cally: 4 } },
+        ],
+        promises: { ...found.sliby, signals: [], syncedAt: null },
         flags: [{ severity: 'watch', title: 'Váhá nad cenou', stav: null, open: true, body: 'Zmínil to na posledním hovoru' }],
         daysSinceLastCall: 4,
       },
@@ -258,7 +346,7 @@ export function mockApi(path: string, options: Options): unknown {
     };
   }
   if (path.startsWith('/api/beyond/velin/kpi')) {
-    const metric = (key: string, area: string, label: string, unit: string, dir = 'max') => ({ key, area, label, unit, dir });
+    const metric = (key: string, area: string, label: string, unit: string, dir = 'max') => ({ key, area, label, unit, dir, agg: key === 'cpl' ? 'ratio' : 'sum' });
     const period = {
       values: { leady: 42, cally: 11, trzby: 184000, cpl: 95 },
       targets: { leady: 50, cally: 10, trzby: 150000, cpl: 120 },
@@ -288,7 +376,7 @@ export function mockApi(path: string, options: Options): unknown {
       ],
     };
   }
-  if (path.startsWith('/api/beyond/file')) return { content: '# Pavel\n\nDvanáctitýdenní program, pátý týden' };
+  if (path.startsWith('/api/beyond/file')) return { content: '# Pavel\n\nDvanáctitýdenní program, pátý týden\n\nZápisy jsou v [hovorech](cally.md), plán leží v `clients/pavel/roadmap.md`' };
   if (path.startsWith('/api/beyond/models')) {
     return { models: [{ value: 'opus', displayName: 'Opus', description: 'Nejschopnější' }, { value: 'sonnet', displayName: 'Sonnet', description: 'Rychlejší' }] };
   }

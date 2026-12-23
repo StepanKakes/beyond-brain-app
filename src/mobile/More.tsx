@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, SegmentedControl, Switch } from 'glisse';
 
+import { classifyFile, fileBasename } from '../components/beyond/beyondFilePaths';
+import { paceOfMonth, paceOfWeek, statusOf, type KpiStatus } from '../kpi';
+import { Planner } from '../planner/Planner';
+import type { Request as PlannerRequest } from '../planner/model';
+
 import { UKAZKA, api, fetchBlobUrl, setToken } from './api';
 import { Icon } from './icons';
 import { disablePush, enablePush, pushStatus, sendTestPush, type PushStatus } from './push';
 import { back, navigate } from './router';
 import { clearCache, refresh, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH, meKey } from './Today';
-import { Planner } from '../planner/Planner';
-import type { Request as PlannerRequest } from '../planner/model';
 import type { Counts, KpiMetric, KpiPeriod, KpiResponse, MozekItem, ObsahItem, TasksResponse } from './types';
-import { Empty, LinkRow, Markdown, Picker, PushedBar, Section, Sheet, Skeleton, TabScreen, toast } from './ui';
+import { Empty, LinkRow, Markdown, PeriodStepper, Picker, PushedBar, Section, Sheet, Skeleton, TabScreen, toast } from './ui';
 
 const VELIN = '/api/beyond/velin';
 
@@ -395,7 +398,16 @@ export function ObsahDetailScreen({ id }: { id: string }) {
           </Button>
         ) : null}
         {next ? (
-          <Button variant="filled" disabled={busy} onClick={() => void patch({ state: next.state })}>
+          <Button
+            variant="filled"
+            disabled={busy}
+            onClick={() =>
+              void patch({
+                state: next.state,
+                ...(next.state === 'zverejneno' ? { publishedAt: new Date().toISOString() } : {}),
+              })
+            }
+          >
             {next.label}
           </Button>
         ) : null}
@@ -442,32 +454,27 @@ const AREA_LABEL: Record<string, string> = {
   obsah: 'Obsah',
 };
 
-function kpiTone(metric: KpiMetric, period: KpiPeriod): string {
-  const value = period.values[metric.key];
-  const target = period.targets[metric.key];
-  if (value === null || value === undefined || !target) return '';
-  const ok = metric.dir === 'max' ? value >= target : value <= target;
-  return ok ? 'is-good' : 'is-bad';
-}
+const KPI_TONE: Partial<Record<KpiStatus, string>> = { good: 'is-good', warn: 'is-close', bad: 'is-bad' };
 
 export function KpiScreen() {
   const { data, error } = useResource<KpiResponse>('kpi', `${VELIN}/kpi`);
   const [mode, setMode] = useState<'tyden' | 'mesic'>('tyden');
   const [offset, setOffset] = useState(0);
 
-  const periods = useMemo<(KpiPeriod & { label: string })[]>(() => {
+  const periods = useMemo<(KpiPeriod & { label: string; pace: number })[]>(() => {
     if (!data) return [];
     if (mode === 'tyden') {
       return data.weeks
         .filter((w) => w.status !== 'future')
         .map((w) => ({
           ...w,
+          pace: paceOfWeek(w),
           label: `${new Date(w.from).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })} až ${new Date(w.to).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}`,
         }))
         .reverse();
     }
     return data.months
-      .map((m) => ({ ...m, label: new Date(`${m.month}-15`).toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' }) }))
+      .map((m) => ({ ...m, pace: paceOfMonth(m.month) || 1, label: new Date(`${m.month}-15`).toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' }) }))
       .reverse();
   }, [data, mode]);
 
@@ -496,27 +503,7 @@ export function KpiScreen() {
         {!data && error ? <Empty title="KPI se nenačetla">{error}</Empty> : null}
         {data && !period ? <Empty title="Zatím žádná čísla" /> : null}
         {period ? (
-          <div className="m-period">
-            <button
-              type="button"
-              className="m-icon-btn"
-              aria-label="Starší období"
-              disabled={offset >= periods.length - 1}
-              onClick={() => setOffset((v) => v + 1)}
-            >
-              <Icon name="back" size={20} />
-            </button>
-            <strong>{period.label}</strong>
-            <button
-              type="button"
-              className="m-icon-btn m-flip"
-              aria-label="Novější období"
-              disabled={offset === 0}
-              onClick={() => setOffset((v) => Math.max(0, v - 1))}
-            >
-              <Icon name="back" size={20} />
-            </button>
-          </div>
+          <PeriodStepper label={period.label} offset={offset} count={periods.length} onChange={setOffset} />
         ) : null}
         {period
           ? areas.map((area) => (
@@ -527,7 +514,7 @@ export function KpiScreen() {
                     <div className="m-row m-kpi" key={metric.key}>
                       <span className="m-row-title">{metric.label}</span>
                       <span className="m-kpi-numbers">
-                        <span className={`m-kpi-value ${kpiTone(metric, period)}`}>{formatKpi(period.values[metric.key], metric.unit)}</span>
+                        <span className={`m-kpi-value ${KPI_TONE[statusOf(period.values[metric.key], period.targets[metric.key], metric, period.pace)] ?? ''}`}>{formatKpi(period.values[metric.key], metric.unit)}</span>
                         {period.targets[metric.key] ? <small>cíl {formatKpi(period.targets[metric.key], metric.unit)}</small> : null}
                       </span>
                     </div>
@@ -556,8 +543,26 @@ function findNode(nodes: TreeNode[], path: string): TreeNode | null {
 function FileBody({ path }: { path: string }) {
   const [text, setText] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [image, setImage] = useState<string | null>(null);
+  const isImage = classifyFile(path) === 'image';
   useEffect(() => {
     let live = true;
+    if (isImage) {
+      let url: string | null = null;
+      fetchBlobUrl(`/api/beyond/raw-file?path=${encodeURIComponent(path)}`)
+        .then((value) => {
+          url = value;
+          if (live) setImage(value);
+          else URL.revokeObjectURL(value);
+        })
+        .catch((error: Error) => {
+          if (live) setProblem(error.message);
+        });
+      return () => {
+        live = false;
+        if (url) URL.revokeObjectURL(url);
+      };
+    }
     api<{ content?: string; text?: string; binary?: boolean; encoding?: string }>(`/api/beyond/file?path=${encodeURIComponent(path)}`)
       .then((file) => {
         if (!live) return;
@@ -570,10 +575,11 @@ function FileBody({ path }: { path: string }) {
     return () => {
       live = false;
     };
-  }, [path]);
+  }, [path, isImage]);
   if (problem) return <Empty title="Soubor se neotevřel">{problem}</Empty>;
+  if (image) return <img className="m-file-image" src={image} alt={fileBasename(path)} />;
   if (text === null) return <Skeleton />;
-  if (/\.(md|markdown|txt)$/i.test(path)) return <Markdown text={text} />;
+  if (/\.(md|markdown|txt)$/i.test(path)) return <Markdown text={text} path={path} />;
   return <pre className="m-pre">{text}</pre>;
 }
 
@@ -583,7 +589,7 @@ export function FilesScreen({ path }: { path: string }) {
   const node = path && roots ? findNode(roots, path) : null;
   const list = path ? node?.children : roots;
   const isFile = Boolean(path) && (!roots || !node || node.type === 'file');
-  const name = path ? path.slice(path.lastIndexOf('/') + 1) : 'Soubory';
+  const name = path ? fileBasename(path) : 'Soubory';
 
   return (
     <>

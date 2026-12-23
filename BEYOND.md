@@ -723,7 +723,7 @@ otevře terminál s `claude /login` (událost `beyond:open-claude-login`, také 
 
 ## KPI (15.10.2026)
 
-Obrazovka `/kpi` (sidebar KPI) čte `GET /api/beyond/velin/kpi` (`server/services/beyond-kpi.js`, cache 60 s, `?force=1` obejde). Tři zdroje: cíle `workspace/kpi/cile.json` (ručně), týdenní soubory od úlohy `kpi-raw` (Beo a Meta Ads přes MCP `beo`, `meta-ads`) a Cal.com živě (ICP cally = typy událostí z `cile.json` → `cally.udalosti`, výchozí `strategicky-hovor`, `webinar-2030-hovor`; no show z `attendees[].absent`). Neznámé je `null`, v grafu mezera, na dlaždici „chybí data". Aktuální týden se barví podle tempa (cíl krát uplynulé dny), jinak by každé pondělí svítilo červeně.
+Obrazovka `/kpi` (sidebar KPI, na mobilu Více > KPI) čte `GET /api/beyond/velin/kpi` (`server/services/beyond-kpi.js`, cache 60 s, `?force=1` obejde). Tři zdroje: cíle `workspace/kpi/cile.json` (ručně), týdenní soubory od úlohy `kpi-raw` (Beo a Meta Ads přes MCP `beo`, `meta-ads`) a Cal.com živě (ICP cally = typy událostí z `cile.json` → `cally.udalosti`, výchozí `strategicky-hovor`, `webinar-2030-hovor`; no show z `attendees[].absent`). Neznámé je `null`, v grafu mezera, na dlaždici „chybí data". Aktuální týden se barví podle tempa (cíl krát uplynulé dny, `src/kpi.ts` pro web i mobil), jinak by každé pondělí svítilo červeně.
 
 ## Mobilní appka (4.11.2026)
 
@@ -736,7 +736,19 @@ přesměruje se na `/m`, `/?desktop=1` to pro dané spuštění vypne.
   `TaskDetail.tsx`, `Chats.tsx` + `Chat.tsx`, `Clients.tsx`,
   `Calls.tsx`, `More.tsx` (Návrhy, Obsah, KPI, Soubory jen ke čtení, nastavení).
   Správa agenta, konektorů a týmu, Google a ICS, úpravy souborů a stříhání klipů
-  zůstávají v plné verzi.
+  zůstávají v plné verzi. Stejně tak vnitřní karty (Cmd klik) a roztažení karty obsahu
+  na celou plochu, na telefonu je karta spodní list.
+- **Společná logika s webem:** `src/klienti.ts` (etapy, řazení podle stavu, počítání dnů,
+  odklikávání dluhů), `src/hovory.ts`, `src/kpi.ts` (barva čísla podle tempa), `src/rutiny.ts`,
+  `src/planner/`. Tvary klienta z API bere `mobile/types.ts` z `velin/api.ts`. Změna pravidla
+  patří tam, ne do jedné z obrazovek.
+- **Klienti:** místo tabulky řádek s týdnem, etapou, posledním a dalším callem. Čísla Dlužíme
+  a Dluží vpravo otevřou list k odklikání (`Debts.tsx`), stejný seznam je v detailu pod Sliby.
+  Nástěnka Etapy (`Etapy.tsx`) ukazuje jednu etapu a přepíná se nahoře, obaly karet se
+  nekreslí, protože odkazy na ně z Notionu vyprší dřív než data v telefonu. Další hovor a
+  poslední call jsou jen v odpovědi `/board`, detail klienta je v `/client/:slug` nemá.
+- **Odkazy na soubory** v odpovědích a poznámkách otevře čtečka v appce (`/m/soubory?p=`),
+  umí text a obrázky.
 - **Komponenty:** tab bar, přepínače a tlačítka z knihovny `glisse`. Horní lišta je
   plná barva bez `backdrop-filter`: na skutečném iPhonu rozmazával i vlastní obsah
   lišty (v simulátoru to vidět nebylo). Čára pod ní se ukáže až po odscrollování

@@ -138,3 +138,14 @@ export function fileDirname(path: string): string {
   const idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
   return idx > 0 ? path.slice(0, idx) : '';
 }
+
+/** A link inside a note, resolved against the folder the note lies in. */
+export function resolveRelative(fromDir: string, target: string): string {
+  const parts: string[] = [];
+  const base = target.startsWith('/') ? [] : fromDir ? fromDir.split('/') : [];
+  for (const seg of [...base, ...target.replace(/^\//, '').split('/')]) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop(); else parts.push(seg);
+  }
+  return parts.join('/');
+}
