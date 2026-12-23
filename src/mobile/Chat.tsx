@@ -773,7 +773,7 @@ export function ChatScreen({
       command,
       options: {
         model,
-        connectors: [],
+        // Pole connectors se neposílá: prázdné by vypnulo to, co je v chatu zapnuté na webu.
         ...(images.length ? { images } : {}),
         ...(uuidRef.current
           ? { sessionId: uuidRef.current, resume: true }

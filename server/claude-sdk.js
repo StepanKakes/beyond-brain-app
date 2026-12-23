@@ -749,6 +749,25 @@ function chatMcpAllow(options = {}) {
   return fromEnv ? fromEnv.split(/[,\s]+/).filter(Boolean) : [];
 }
 
+// Connectors a chat had when its process ended. A screen without the connectors
+// menu (the phone) sends no list, and its next message resumes the chat in a
+// fresh process that would otherwise start with none.
+const endedChatMcp = new Map();
+
+function rememberEndedChatMcp(entry) {
+  if (!entry.sdkSessionId) return;
+  endedChatMcp.delete(entry.chatKey);
+  endedChatMcp.set(entry.chatKey, entry.mcpAllow || []);
+  if (endedChatMcp.size > 200) endedChatMcp.delete(endedChatMcp.keys().next().value);
+}
+
+/** What a fresh process of this chat starts with: the screen's own choice, or
+ *  what the chat had before, or the default. */
+function startingMcpAllow(options, chatKey) {
+  if (Array.isArray(options.connectors)) return chatMcpAllow(options);
+  return endedChatMcp.get(chatKey) || chatMcpAllow(options);
+}
+
 /**
  * `setMcpServers` replaces EVERY server the SDK added, and the brain's own
  * in-process tools (tasks, content, messages, memory, connectors) are one of
@@ -1101,6 +1120,22 @@ async function buildBeyondUserMessage(command, options, entry) {
 }
 
 /**
+ * Every message says which model the person has picked. The live process was
+ * started with one, so a different pick has to be switched before the turn.
+ */
+async function applyTurnModel(entry, model) {
+  if (!model || model === entry.model) return;
+  if (typeof entry.queryInstance?.setModel !== 'function') return;
+  try {
+    await entry.queryInstance.setModel(model);
+    entry.model = model;
+  } catch (err) {
+    // The turn still runs, only with the previous model.
+    console.warn('[beyond-stream] model switch failed:', err?.message || err);
+  }
+}
+
+/**
  * Push a single user turn onto an already-running streaming session and
  * resolve when the SDK emits the `result` event marking the end of that turn.
  */
@@ -1137,6 +1172,7 @@ function runTurnOnBeyondStream(entry, command, options, ws) {
       entry.mcpAuthFingerprint = null;
     }
     refreshLiveMcpIfNeeded(entry)
+      .then(() => applyTurnModel(entry, options.model))
       .then(() => buildBeyondUserMessage(command, options, entry))
       .then((msg) => {
         if (entry.sdkSessionId) recordSdkMessage(entry.sdkSessionId, msg);
@@ -1261,11 +1297,12 @@ async function startNewBeyondStream(command, options, ws) {
   // read the latest ws / sdkSessionId on each invocation.
   const sdkOptions = mapCliOptionsToSDK(options);
   entry.sdkOptions = sdkOptions;
+  entry.model = sdkOptions.model;
 
   // MCP config + strict mode (same as one-shot path). A chat carries the list
   // of connectors it wants; the rest never reach the model, because their tool
   // schemas would be re-sent with every turn.
-  entry.mcpAllow = chatMcpAllow(options);
+  entry.mcpAllow = startingMcpAllow(options, entry.chatKey);
   const mcpServers = pickMcpServers(await loadMcpConfig(options.cwd), entry.mcpAllow);
   if (mcpServers) {
     sdkOptions.mcpServers = mcpServers;
@@ -1461,6 +1498,7 @@ async function startNewBeyondStream(command, options, ws) {
       if (entry.stallTimer) { clearInterval(entry.stallTimer); entry.stallTimer = null; }
       if (entry.graceTimer) { clearTimeout(entry.graceTimer); entry.graceTimer = null; }
       beyondStreamSessions.delete(entry.chatKey);
+      rememberEndedChatMcp(entry);
       if (entry.sdkSessionId) removeSession(entry.sdkSessionId);
       await cleanupTempFiles(entry.tempImagePaths, entry.tempDir);
       console.log('[beyond-stream] iteration ended for session:', entry.sdkSessionId || tempKey);
@@ -2038,6 +2076,7 @@ async function setClaudeSDKSessionModel(sessionId, model) {
   }
   try {
     await session.instance.setModel(model);
+    if (session.beyond) session.beyond.model = model;
     return true;
   } catch (error) {
     console.error(`Error setting model for session ${sessionId}:`, error);
@@ -2451,4 +2490,8 @@ export {
   describeBeyondStreams,
   runSdkOneShot,
   resolveSpawnCwd,
+  // For tests.
+  runTurnOnBeyondStream,
+  rememberEndedChatMcp,
+  startingMcpAllow,
 };
