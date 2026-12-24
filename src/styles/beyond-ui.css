@@ -285,3 +285,12 @@ select.bb-inp:hover { background-color: var(--bb-fill2); }
 
 /* Dialog je světlejší než stránka, jezdec přepínače v něm potřebuje větší odstup. */
 .dark .bb-dialog { --bb-seg-on: #5A5A5E; }
+
+/* Přihlášení a první účet */
+.bb-auth { min-height: 100dvh; display: grid; place-items: center; padding: 32px 24px; background: var(--bb-bg); color: var(--bb-ink); }
+.bb-auth__in { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; }
+.bb-auth h1 { margin: 20px 0 0; font-family: var(--bb-display); font-size: var(--bb-fs-xxl); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; text-wrap: balance; }
+.bb-auth__d { margin: 8px 0 0; font-size: var(--bb-fs-m); color: var(--bb-ink2); text-align: center; text-wrap: pretty; }
+.bb-auth .bb-form { width: 100%; margin-top: 28px; }
+.bb-auth .bb-inp { min-height: 44px; }
+.bb-auth__go { width: 100%; min-height: 44px; margin-top: 4px; }

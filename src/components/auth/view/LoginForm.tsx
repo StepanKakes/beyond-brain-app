@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import AuthErrorAlert from './AuthErrorAlert';
 import AuthInputField from './AuthInputField';
@@ -23,7 +22,6 @@ const initialState: LoginFormState = {
  * attributes) so that password managers can offer to fill saved credentials.
  */
 export default function LoginForm() {
-  const { t } = useTranslation('auth');
   const { login } = useAuth();
 
   const [formState, setFormState] = useState<LoginFormState>(initialState);
@@ -41,7 +39,7 @@ export default function LoginForm() {
 
       // Keep form validation local so each auth screen owns its own UI feedback.
       if (!formState.username.trim() || !formState.password) {
-        setErrorMessage(t('login.errors.requiredFields'));
+        setErrorMessage('Vyplň jméno i heslo');
         return;
       }
 
@@ -52,32 +50,27 @@ export default function LoginForm() {
       }
       setIsSubmitting(false);
     },
-    [formState.password, formState.username, login, t],
+    [formState.password, formState.username, login],
   );
 
   return (
-    <AuthScreenLayout
-      title="Vítej zpátky"
-      description="Beyond — tvůj druhý mozek."
-      footerText="Přihlas se a pokračujeme tam, kde jsme skončili."
-    >
-      <form onSubmit={handleSubmit} className="space-y-6">
+    <AuthScreenLayout title="Beyond Brain">
+      <form onSubmit={handleSubmit} className="bb-form" noValidate>
         <AuthInputField
           id="username"
-          label={t('login.username')}
+          label="Uživatel"
           value={formState.username}
           onChange={(value) => updateField('username', value)}
-          placeholder=""
           isDisabled={isSubmitting}
           autoComplete="username"
+          autoFocus
         />
 
         <AuthInputField
           id="password"
-          label={t('login.password')}
+          label="Heslo"
           value={formState.password}
           onChange={(value) => updateField('password', value)}
-          placeholder=""
           isDisabled={isSubmitting}
           type="password"
           autoComplete="current-password"
@@ -85,15 +78,9 @@ export default function LoginForm() {
 
         <AuthErrorAlert errorMessage={errorMessage} />
 
-        <div className="flex justify-center pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="beyond-pill disabled:opacity-50"
-          >
-            <BusyLabel busy={isSubmitting} during="Přihlašuju" failed={Boolean(errorMessage)}>Přihlásit se</BusyLabel>
-          </button>
-        </div>
+        <button type="submit" disabled={isSubmitting} className="bb-pill bb-pill--primary bb-auth__go">
+          <BusyLabel busy={isSubmitting} during="Přihlašuju" failed={Boolean(errorMessage)}>Přihlásit se</BusyLabel>
+        </button>
       </form>
     </AuthScreenLayout>
   );

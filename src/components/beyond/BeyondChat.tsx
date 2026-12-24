@@ -202,6 +202,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     }
   });
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const askRef = useRef<HTMLDivElement>(null);
   const [allowedTools, setAllowedTools] = useState<string[]>(() => readAllowedTools());
   const allowedToolsRef = useRef<string[]>(allowedTools);
   allowedToolsRef.current = allowedTools;
@@ -850,6 +851,15 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       });
     });
   }, [subscribeMessages]);
+
+  // Dokud neodpovíš, chat stojí. Otázka proto nesmí zůstat schovaná pod polem na psaní.
+  const waitingFor = askRequest?.requestId ?? permRequest?.requestId;
+  useEffect(() => {
+    if (!waitingFor) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const frame = requestAnimationFrame(() => askRef.current?.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }));
+    return () => cancelAnimationFrame(frame);
+  }, [waitingFor]);
 
   // Stream handler — server emits NormalizedMessage shapes with `kind`.
   //
@@ -1767,6 +1777,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
             />
           )}
 
+          <div ref={askRef} className="bb-asks">
           {askRequest && (
             <AskPanel
               request={askRequest}
@@ -1814,6 +1825,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
               <PermissionPanel request={permRequest} onDecision={handlePermDecision} />
             )
           )}
+          </div>
 
           {!isConnected && (
             <p className="text-center text-[13px] text-beyond-faint">

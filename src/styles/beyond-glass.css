@@ -273,6 +273,10 @@ body { background: var(--bb-bg) !important; color: var(--bb-ink); font-family: v
 .bb-hist__row:hover .bb-hist__x, .bb-hist__row:focus-within .bb-hist__x { opacity: 1; }
 .bb-hist__none { margin: 0; padding: 12px 10px; font-size: var(--bb-fs-s); color: var(--bb-ink3); }
 
+/* Otázka nebo žádost o povolení v chatu, prázdná nezabírá mezeru */
+.bb-asks:empty { display: none; }
+.bb-asks { scroll-margin-bottom: 24px; }
+
 /* Oprávnění chatu */
 .bb-perm { display: flex; flex-direction: column; }
 .bb-perm[data-off] { opacity: .5; }

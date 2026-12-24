@@ -17,6 +17,7 @@ import { TaskDetail } from './TaskDetail';
 import { TASKS_KEY, TASKS_PATH, TodayScreen } from './Today';
 import { refresh } from './store';
 import { AskHost, ToastHost, toast } from './ui';
+import { loginError } from '../prihlaseni';
 import BusyLabel from '../components/beyond/motion/BusyLabel';
 
 const TABS: { value: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
@@ -40,7 +41,7 @@ function Login() {
         setBusy(true);
         setError(null);
         login(username.trim(), password).catch((e: Error) => {
-          setError(e.message);
+          setError(loginError(e.message));
           setBusy(false);
         });
       }}

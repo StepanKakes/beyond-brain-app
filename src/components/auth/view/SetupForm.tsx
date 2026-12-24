@@ -25,19 +25,19 @@ const initialState: SetupFormState = {
  */
 function validateSetupForm(formState: SetupFormState): string | null {
   if (!formState.username.trim() || !formState.password || !formState.confirmPassword) {
-    return 'Please fill in all fields.';
+    return 'Vyplň jméno i obě hesla';
   }
 
   if (formState.username.trim().length < 3) {
-    return 'Username must be at least 3 characters long.';
+    return 'Jméno musí mít aspoň 3 znaky';
   }
 
   if (formState.password.length < 6) {
-    return 'Password must be at least 6 characters long.';
+    return 'Heslo musí mít aspoň 6 znaků';
   }
 
   if (formState.password !== formState.confirmPassword) {
-    return 'Passwords do not match.';
+    return 'Hesla se neshodují';
   }
 
   return null;
@@ -83,20 +83,19 @@ export default function SetupForm() {
 
   return (
     <AuthScreenLayout
-      title="Beyond"
-      description="Tvůj druhý mozek. Začneme."
-      footerText="Tohle je jednouživatelský systém."
+      title="První účet"
+      description="Další lidi přidáš v Nastavení, Tým"
     >
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="bb-form" noValidate>
         <AuthInputField
           id="username"
           name="username"
           label="Uživatel"
           value={formState.username}
           onChange={(value) => updateField('username', value)}
-          placeholder=""
           isDisabled={isSubmitting}
           autoComplete="username"
+          autoFocus
         />
 
         <AuthInputField
@@ -105,7 +104,6 @@ export default function SetupForm() {
           label="Heslo"
           value={formState.password}
           onChange={(value) => updateField('password', value)}
-          placeholder=""
           isDisabled={isSubmitting}
           type="password"
           autoComplete="new-password"
@@ -117,7 +115,6 @@ export default function SetupForm() {
           label="Heslo znovu"
           value={formState.confirmPassword}
           onChange={(value) => updateField('confirmPassword', value)}
-          placeholder=""
           isDisabled={isSubmitting}
           type="password"
           autoComplete="new-password"
@@ -125,15 +122,9 @@ export default function SetupForm() {
 
         <AuthErrorAlert errorMessage={errorMessage} />
 
-        <div className="flex justify-center pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="beyond-pill disabled:opacity-50"
-          >
-            <BusyLabel busy={isSubmitting} during="Zakládám" failed={Boolean(errorMessage)}>Vytvořit účet</BusyLabel>
-          </button>
-        </div>
+        <button type="submit" disabled={isSubmitting} className="bb-pill bb-pill--primary bb-auth__go">
+          <BusyLabel busy={isSubmitting} during="Zakládám" failed={Boolean(errorMessage)}>Vytvořit účet</BusyLabel>
+        </button>
       </form>
     </AuthScreenLayout>
   );

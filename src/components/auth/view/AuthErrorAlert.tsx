@@ -1,15 +1,6 @@
-type AuthErrorAlertProps = {
-  errorMessage: string;
-};
+import { loginError } from '../../../prihlaseni';
 
-/**
- * Beyond v2 — inline error line, no alert box. Subtle and de-emphasized.
- */
-export default function AuthErrorAlert({ errorMessage }: AuthErrorAlertProps) {
+export default function AuthErrorAlert({ errorMessage }: { errorMessage: string }) {
   if (!errorMessage) return null;
-  return (
-    <p className="text-center text-[13px] text-[#a13a3a]" role="alert">
-      {errorMessage}
-    </p>
-  );
+  return <p className="bb-sg__err" role="alert">{loginError(errorMessage)}</p>;
 }
