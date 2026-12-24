@@ -16,7 +16,7 @@ import { Stack } from './Stack';
 import { TaskDetail } from './TaskDetail';
 import { TASKS_KEY, TASKS_PATH, TodayScreen } from './Today';
 import { refresh } from './store';
-import { ToastHost, toast } from './ui';
+import { AskHost, ToastHost, toast } from './ui';
 import BusyLabel from '../components/beyond/motion/BusyLabel';
 
 const TABS: { value: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
@@ -257,6 +257,7 @@ export default function MobileApp() {
   return (
     <div className="m-root">
       {authed ? <Shell /> : <Login />}
+      <AskHost />
       <ToastHost />
     </div>
   );

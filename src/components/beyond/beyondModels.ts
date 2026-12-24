@@ -10,6 +10,7 @@
 
 import { authenticatedFetch } from '../../utils/api';
 import { CLAUDE_MODELS } from '../../../shared/modelConstants';
+import { modelName } from '../../modely';
 
 export type BeyondModelOption = {
   value: string;
@@ -18,16 +19,6 @@ export type BeyondModelOption = {
   /** Concise version-bearing label for the chip, e.g. "Opus 4.7". */
   short: string;
 };
-
-/** Extract a tight "Name 4.7" label from a model's description/displayName. */
-export function shortModelLabel(m: { displayName: string; description?: string }): string {
-  const desc = m.description || '';
-  // Descriptions look like "Opus 4.7 with 1M context · Most capable …" or
-  // "Sonnet 4.6 · Best for everyday tasks" — grab the leading "Name <version>".
-  const match = desc.match(/^([A-Za-z][A-Za-z ]*?\s[\d][\d.]*)/);
-  if (match) return match[1].trim();
-  return m.displayName;
-}
 
 /** Static fallback derived from the shared model constants (no version info). */
 export function fallbackModelOptions(): BeyondModelOption[] {
@@ -51,26 +42,9 @@ export async function fetchBeyondModels(): Promise<BeyondModelOption[]> {
       .map((m) => {
         const displayName = m.displayName || m.value;
         const description = m.description || '';
-        return { value: m.value, displayName, description, short: shortModelLabel({ displayName, description }) };
+        return { value: m.value, displayName, description, short: modelName({ value: m.value, displayName, description }) };
       });
   } catch {
     return [];
   }
-}
-
-/** Claude Code describes its models in English; the menu speaks Czech. A
- *  description it has not seen yet is left out rather than shown in English. */
-const NOTES: [RegExp, string][] = [
-  [/hardest and longest/i, 'Na nejtěžší a nejdelší práci'],
-  [/toughest/i, 'Na nejtěžší úkoly'],
-  [/complex work and everyday/i, 'Na složitou i běžnou práci'],
-  [/everyday, complex/i, 'Na každodenní i složitou práci'],
-  [/simpler tasks/i, 'Úsporný na jednodušší úkoly'],
-  [/routine/i, 'Úsporný na rutinu'],
-  [/quick answers/i, 'Nejrychlejší na krátké odpovědi'],
-];
-
-export function czechNote(description?: string): string {
-  if (!description) return '';
-  return NOTES.find(([re]) => re.test(description))?.[1] ?? '';
 }

@@ -158,7 +158,7 @@ function UsageSection() {
                       <b>
                         <CountUp to={w.percent} duration={0.8} /> %
                         {b && (share != null
-                          ? <em title={otherShare != null ? `Zbytek (${otherShare} %) je použití, které appka nevidí — Claude web/app, jiný stroj bez reportéru.` : undefined}> · brain ~{share} %{segYou > 0 ? ` · ty ~${youShare} %` : ''}{otherShare ? ` · ostatní ${otherShare} %` : ''}</em>
+                          ? <em title={otherShare != null ? `Zbytek (${otherShare} %) je použití, které appka nevidí, třeba Claude na webu nebo na jiném stroji` : undefined}> · brain ~{share} %{segYou > 0 ? ` · ty ~${youShare} %` : ''}{otherShare ? ` · ostatní ${otherShare} %` : ''}</em>
                           : <em> brain {fmtUsd(b.brainCostUsd)}, podíl měřím</em>)}
                       </b>
                     </div>

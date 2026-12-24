@@ -917,9 +917,8 @@ a {
 
 .m-toast span {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .m-toast button {

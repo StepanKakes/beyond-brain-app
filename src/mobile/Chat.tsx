@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, Glass } from 'glisse';
 
+import { czechNote, modelName, sortModels, type ModelInfo } from '../modely';
+import { toolTitle } from '../nastroje';
 import BeyondBrainMark from '../components/beyond/BeyondBrainMark';
 import BeyondLoader from '../components/beyond/BeyondLoader';
 import PixelSend from '../components/beyond/bits/PixelSend';
@@ -40,8 +42,6 @@ const savedModel = (): string => {
   }
 };
 
-type ModelOption = { value: string; displayName?: string; description?: string };
-
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_TEXT_BYTES = 256 * 1024;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
@@ -80,7 +80,10 @@ function readAttachment(file: File): Promise<Attachment> {
 }
 
 /** Název nástroje bez technické předpony. */
-const toolLabel = (name: string): string => name.replace(/^mcp__.+?__/, '').replace(/[-_]/g, ' ');
+const toolLabel = (name: string): string => {
+  const { title, sub } = toolTitle(name);
+  return sub ? `${title}, ${sub}` : title;
+};
 
 const PROMPTS = [
   'Co mám dnes nejdůležitějšího?',
@@ -310,7 +313,7 @@ export function ChatScreen({
   const clients = tasks.data?.clients || [];
   const clientName = clients.find((c) => c.slug === slug)?.name;
   const [model, setModel] = useState(savedModel);
-  const [models, setModels] = useState<ModelOption[]>([]);
+  const [models, setModels] = useState<ModelInfo[]>([]);
   const [picking, setPicking] = useState<'model' | 'client' | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uuid, setUuid] = useState(initial);
@@ -497,7 +500,7 @@ export function ChatScreen({
   }, [running, uuid]);
 
   useEffect(() => {
-    api<{ models?: ModelOption[] }>('/api/beyond/models')
+    api<{ models?: ModelInfo[] }>('/api/beyond/models')
       .then((data) => setModels((data.models || []).filter((m) => typeof m.value === 'string')))
       .catch(() => undefined);
   }, []);
@@ -848,7 +851,8 @@ export function ChatScreen({
     setPermission(null);
   };
 
-  const modelLabel = models.find((m) => m.value === model)?.displayName || model.replace(/^./, (c) => c.toUpperCase());
+  const { now, chosen } = sortModels(models.length ? models : [{ value: 'opus', displayName: 'Opus' }, { value: 'sonnet', displayName: 'Sonnet' }], model);
+  const modelLabel = chosen ? modelName(chosen) : model.replace(/^./, (c) => c.toUpperCase());
   const canSend = Boolean(text.trim() || attachments.length);
   const fresh = !messages.length && !uuid;
 
@@ -980,11 +984,11 @@ export function ChatScreen({
       {picking === 'model' ? (
         <Picker
           title="Model"
-          value={model}
-          options={(models.length ? models : [{ value: 'opus', displayName: 'Opus' }, { value: 'sonnet', displayName: 'Sonnet' }]).map((m: ModelOption) => ({
+          value={chosen?.value ?? model}
+          options={(chosen && !now.includes(chosen) ? [...now, chosen] : now).map((m) => ({
             value: m.value,
-            label: m.displayName || m.value,
-            sub: m.description,
+            label: modelName(m),
+            sub: czechNote(m.description),
           }))}
           onPick={(value) => {
             setModel(value);

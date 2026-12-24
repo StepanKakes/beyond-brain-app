@@ -4,7 +4,8 @@ import { Paperclip, Plug, Plus, Sparkles, Terminal, ChevronDown, Mic } from '../
 import PixelSend from '../bits/PixelSend';
 import GlideMenu, { type GlideMenuItem } from '../bits/GlideMenu';
 import { useBeyondConnectors } from '../useBeyondConnectors';
-import { czechNote, type BeyondModelOption } from '../beyondModels';
+import { czechNote, sortModels } from '../../../modely';
+import type { BeyondModelOption } from '../beyondModels';
 import { slug } from './format';
 
 /**
@@ -71,11 +72,12 @@ export default function Composer({
   const [menu, setMenu] = useState<Menu>(null);
   const [active, setActive] = useState(0);
   const [pressed, setPressed] = useState(false);
-  const [custom, setCustom] = useState('');
   const { connectors: allConnectors } = useBeyondConnectors(menu === 'tools');
   const usable = (allConnectors || []).filter((c) => c.enabled);
   const armed = busy || canSend;
-  const current = modelOptions.find((o) => o.value === model);
+  // Nabízí se jen nejnovější model z každé řady, starší se vybírá v Nastavení. Když platí, je tu taky.
+  const { now, chosen } = sortModels(modelOptions, model);
+  const offered = chosen && !now.includes(chosen) ? [...now, chosen] : now;
 
   // Grow with the text up to a cap, then scroll inside.
   useLayoutEffect(() => {
@@ -106,13 +108,12 @@ export default function Composer({
   const plusItems: GlideMenuItem[] = [
     { key: 'file', name: 'Soubor nebo obrázek', description: 'Z tohohle zařízení', icon: <Paperclip size={15} /> },
     { key: 'command', name: 'Příkaz', description: 'Lomítko otevře seznam', icon: <Terminal size={15} /> },
-    { key: 'tools', name: 'Konektory', description: 'Co smí chat použít od začátku', icon: <Plug size={15} /> },
   ];
-  const modelItems: GlideMenuItem[] = modelOptions.map((o) => ({
+  const modelItems: GlideMenuItem[] = offered.map((o) => ({
     key: o.value,
     name: o.short,
     description: czechNote(o.description),
-    on: o.value === model,
+    on: o === chosen,
   }));
   const toolItems: GlideMenuItem[] = usable.map((c) => ({
     key: slug(c.name),
@@ -124,22 +125,19 @@ export default function Composer({
     if (item.key === 'file') {
       setMenu(null);
       onAttach();
-    } else if (item.key === 'command') {
+    } else {
       setMenu(null);
       onChange(value.trim() ? `${value.trimEnd()} /` : '/');
       focus();
-    } else {
-      setActive(0);
-      setMenu('tools');
     }
   };
 
   const toolsLabel =
     connectors.length === 0
-      ? 'Konektory podle potřeby'
+      ? 'Konektory'
       : connectors.length === 1
         ? usable.find((c) => slug(c.name) === connectors[0])?.name || connectors[0]
-        : `${connectors.length} konektory`;
+        : `${connectors.length} ${connectors.length < 5 ? 'konektory' : 'konektorů'}`;
 
   return (
     <div ref={rootRef} className="prompt-bar bb-pb" data-busy={busy ? '' : undefined}>
@@ -168,29 +166,6 @@ export default function Composer({
             width={300}
             align="left"
             check
-            footer={
-              // The list is whatever Claude Code on the box offers. A model
-              // it does not list yet can be typed in; a name it refuses comes
-              // back as an error in the chat, not silence.
-              <div className="bb-pb__own">
-                <input
-                  type="text"
-                  value={custom}
-                  placeholder="Jiný model, např. claude-sonnet-5"
-                  onChange={(e) => setCustom(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setMenu(null);
-                    if (e.key !== 'Enter') return;
-                    e.preventDefault();
-                    const id = custom.trim();
-                    if (!id) return;
-                    onModel(id);
-                    setCustom('');
-                    setMenu(null);
-                  }}
-                />
-              </div>
-            }
           />
         ) : menu === 'tools' ? (
           <GlideMenu
@@ -203,13 +178,13 @@ export default function Composer({
                 connectors.includes(item.key) ? connectors.filter((k) => k !== item.key) : [...connectors, item.key],
               )
             }
-            width={320}
+            width={300}
             align="left"
             check
             empty="Žádný zapnutý konektor"
             header={
               <p className="bb-pb__note">
-                Brain si konektor vezme sám, až ho bude potřebovat. Tady ho můžeš mít od začátku.
+                Brain si konektor vezme sám, až ho bude potřebovat. Zapni jen ten, který má mít od začátku
               </p>
             }
             footer={
@@ -257,7 +232,7 @@ export default function Composer({
           <button
             type="button"
             className="prompt-bar__tool"
-            aria-label="Přidat soubor, příkaz nebo konektor"
+            aria-label="Přidat soubor nebo příkaz"
             aria-expanded={menu === 'plus'}
             data-on={menu === 'plus' ? '' : undefined}
             onMouseDown={(e) => e.preventDefault()}
@@ -272,10 +247,10 @@ export default function Composer({
             aria-expanded={menu === 'model'}
             data-on={menu === 'model' ? '' : undefined}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => toggle('model', Math.max(0, modelOptions.findIndex((o) => o.value === model)))}
+            onClick={() => toggle('model', Math.max(0, offered.findIndex((o) => o === chosen)))}
           >
             <Sparkles size={13} />
-            <span className="bb-pb__picklabel">{current?.short || model}</span>
+            <span className="bb-pb__picklabel">{chosen?.short || model}</span>
             <ChevronDown size={12} />
           </button>
           <button

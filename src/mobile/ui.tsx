@@ -16,6 +16,8 @@ import HeadGrid from '../components/beyond/bits/HeadGrid';
 import PixelField, { Px } from '../components/beyond/bits/PixelField';
 import SleepingBrain from '../components/beyond/bits/SleepingBrain';
 
+import type { PendingAsk } from '../components/beyond/ui/ask';
+
 import { Icon, type IconName } from './icons';
 import { usePullRefresh } from './PullRefresh';
 import { back, useRouter } from './router';
@@ -319,6 +321,54 @@ export function HoldButton({
       <span ref={fill} className="m-hold-fill" aria-hidden="true" />
       <span className="m-hold-label">{busy ? 'Odesílám' : label}</span>
     </button>
+  );
+}
+
+/** Otázky, o které si řekne `ask()`, třeba adresa odkazu v editoru scénáře. */
+export function AskHost() {
+  const [open, setOpen] = useState<PendingAsk | null>(null);
+  const [value, setValue] = useState('');
+  useEffect(() => {
+    const show = (event: Event) => {
+      event.preventDefault();
+      const next = (event as CustomEvent<PendingAsk>).detail;
+      setValue(next.input?.value || '');
+      setOpen((previous) => {
+        previous?.resolve(null);
+        return next;
+      });
+    };
+    window.addEventListener('beyond:ask', show);
+    return () => window.removeEventListener('beyond:ask', show);
+  }, []);
+  if (!open) return null;
+  const answer = (result: string | null) => {
+    open.resolve(result);
+    setOpen(null);
+  };
+  return (
+    <Sheet title={open.title} onClose={() => answer(null)}>
+      {open.text ? <p className="m-ask-q">{open.text}</p> : null}
+      {open.input ? (
+        <input
+          className="m-input"
+          autoFocus
+          placeholder={open.input.placeholder}
+          aria-label={open.input.label}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') answer(value);
+          }}
+        />
+      ) : null}
+      <div className="m-sheet-actions">
+        <Button onClick={() => answer(null)}>Zrušit</Button>
+        <Button variant="filled" destructive={open.danger} onClick={() => answer(open.input ? value : '')}>
+          {open.confirm || 'Hotovo'}
+        </Button>
+      </div>
+    </Sheet>
   );
 }
 

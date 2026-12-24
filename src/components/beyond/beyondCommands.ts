@@ -34,15 +34,15 @@ export interface BeyondSlashCommand {
 }
 
 export const BEYOND_APP_COMMANDS: BeyondSlashCommand[] = [
-  { name: '/mcp', description: 'Konektory (MCP) — přidat, přihlásit, spravovat', kind: 'app', action: 'mcp', aliases: ['/konektory'] },
-  { name: '/model', description: 'Změnit AI model', kind: 'app', action: 'model' },
+  { name: '/mcp', description: 'Přidat, přihlásit a spravovat konektory', kind: 'app', action: 'mcp', aliases: ['/konektory'] },
+  { name: '/model', description: 'Změnit model', kind: 'app', action: 'model' },
   { name: '/settings', description: 'Nastavení aplikace', kind: 'app', action: 'settings', aliases: ['/nastaveni', '/config'] },
   { name: '/new', description: 'Nový chat', kind: 'app', action: 'new', aliases: ['/novy'] },
-  { name: '/clear', description: 'Nový chat (vyčistit kontext)', kind: 'app', action: 'new' },
-  { name: '/sessions', description: 'Historie konverzací', kind: 'app', action: 'sessions', aliases: ['/historie', '/resume'] },
-  { name: '/compact', description: 'Komprimovat kontext (uvolnit tokeny)', kind: 'app', action: 'compact' },
-  { name: '/cost', description: 'Využití tokenů v této session', kind: 'app', action: 'cost', aliases: ['/naklady'] },
-  { name: '/help', description: 'Nápověda — seznam příkazů', kind: 'app', action: 'help', aliases: ['/napoveda'] },
+  { name: '/clear', description: 'Začít znovu s prázdným chatem', kind: 'app', action: 'new' },
+  { name: '/sessions', description: 'Dřívější chaty', kind: 'app', action: 'sessions', aliases: ['/historie', '/resume'] },
+  { name: '/compact', description: 'Zkrátit paměť chatu', kind: 'app', action: 'compact' },
+  { name: '/cost', description: 'Kolik je v chatu zaplněno', kind: 'app', action: 'cost', aliases: ['/naklady'] },
+  { name: '/help', description: 'Seznam příkazů', kind: 'app', action: 'help', aliases: ['/napoveda'] },
 ];
 
 /** Split "/name rest of args" → { name, args }. Null if not a slash command. */

@@ -237,7 +237,7 @@ export function HoldToDelete({
       doneLabel={doneLabel}
       disabled={disabled}
       onHold={onDelete}
-      onTap={onTap ?? (() => toast('Podrž tlačítko', 'Smaže se, až se celé zaplní.'))}
+      onTap={onTap ?? (() => toast('Podrž tlačítko', 'Smaže se, až se celé zaplní'))}
     >
       {children}
     </HoldButton>

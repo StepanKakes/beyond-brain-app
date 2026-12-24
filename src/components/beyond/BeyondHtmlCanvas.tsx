@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, Download, Copy, Check, Code2, Eye, ExternalLink, RotateCw } from './icons';
+import { X, Download, Copy, Check, ExternalLink, RotateCw } from './icons';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import BeyondCodeBlock from './BeyondCodeBlock';
+import { Tabs } from './ui';
 
 /**
  * Beyond Brain — HTML canvas.
@@ -125,43 +126,17 @@ export default function BeyondHtmlCanvas({
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ duration: 0.28, ease: [0.21, 1.02, 0.73, 1] }}
-        className="bb-scope bb-sheet flex h-full w-full max-w-[900px] flex-col"
+        className="bb-scope bb-sheet bb-fsheet bb-fsheet--page"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <header className="flex flex-shrink-0 items-center gap-2.5 border-b border-beyond-ink/[0.06] px-5 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium text-beyond-ink">{heading}</p>
-            <p className="truncate text-[12px] text-beyond-faint">HTML stránka · živý náhled</p>
+        <header className="bb-fsheet__head">
+          <div className="bb-fsheet__title">
+            <p className="bb-fsheet__name">{heading}</p>
+            <p className="bb-fsheet__dir">Živý náhled stránky</p>
           </div>
 
-          {/* Preview / Code segmented control */}
-          <div className="flex flex-shrink-0 items-center gap-0.5 rounded-full bg-beyond-ink/[0.04] p-0.5">
-            <button
-              type="button"
-              onClick={() => setTab('preview')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-                tab === 'preview'
-                  ? 'bg-white text-beyond-ink shadow-sm'
-                  : 'text-beyond-faint hover:text-beyond-dim'
-              }`}
-            >
-              <Eye className="h-[13px] w-[13px]" strokeWidth={1.9} />
-              Náhled
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('code')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-                tab === 'code'
-                  ? 'bg-white text-beyond-ink shadow-sm'
-                  : 'text-beyond-faint hover:text-beyond-dim'
-              }`}
-            >
-              <Code2 className="h-[13px] w-[13px]" strokeWidth={1.9} />
-              Kód
-            </button>
-          </div>
+          <Tabs items={[{ key: 'preview', label: 'Náhled' }, { key: 'code', label: 'Kód' }]} value={tab} onChange={(next) => setTab(next as 'preview' | 'code')} label="Náhled nebo kód" />
 
           {tab === 'preview' && (
             <button

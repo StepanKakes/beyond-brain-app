@@ -32,21 +32,20 @@ export function isoPlus(days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const DUE_QUICK: { label: string; iso: () => string | null }[] = [
-  { label: 'bez termínu', iso: () => null },
-  { label: 'dnes', iso: () => isoPlus(0) },
-  { label: 'zítra', iso: () => isoPlus(1) },
-  { label: 'za týden', iso: () => isoPlus(7) },
-];
+const OTHER_DAY = 'jiny';
 
-/** A chip that opens a small menu; the choice applies at once. */
-function Chip({ label, tone, children, open, onToggle }: { label: React.ReactNode; tone?: string; children: React.ReactNode; open: boolean; onToggle: () => void }) {
-  return (
-    <span className="bb-te__chipwrap">
-      <button type="button" className="bb-te__chip" data-tone={tone} aria-expanded={open} onClick={onToggle}>{label}</button>
-      {open && <div className="bb-te__menu" role="menu">{children}</div>}
-    </span>
-  );
+/** Datum, které v rychlé nabídce není, dostane vlastní řádek, ať je vidět, co platí. */
+function dueOptions(due: string | null): { value: string; label: string }[] {
+  const quick = [
+    { value: '', label: 'bez termínu' },
+    { value: isoPlus(0), label: 'dnes' },
+    { value: isoPlus(1), label: 'zítra' },
+    { value: isoPlus(7), label: 'za týden' },
+  ];
+  const own = due && !quick.some((q) => q.value === due)
+    ? [{ value: due, label: new Date(`${due}T12:00:00`).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' }) }]
+    : [];
+  return [...quick, ...own, { value: OTHER_DAY, label: 'jiný den' }];
 }
 
 /**
@@ -64,7 +63,7 @@ export default function TaskEditor({ task, people, clients, onClose, onSaved, on
 }) {
   const [text, setText] = useState(task.text);
   const [cur, setCur] = useState<{ priority: Task['priority']; due: string | null; owner: string; client: string | null }>({ priority: task.priority, due: task.due, owner: task.owner, client: task.client?.slug ?? null });
-  const [menu, setMenu] = useState<'due' | null>(null);
+  const dateRef = useRef<HTMLInputElement | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,7 +79,6 @@ export default function TaskEditor({ task, people, clients, onClose, onSaved, on
   };
   const pick = (patch: Partial<typeof cur>) => {
     setCur((c) => ({ ...c, ...patch }));
-    setMenu(null);
     void apply(patch as Parameters<typeof patchTask>[1]);
   };
   // Napsaný text drží ref: časovač i zavření tak vždycky uloží poslední znak.
@@ -145,12 +143,21 @@ export default function TaskEditor({ task, people, clients, onClose, onSaved, on
             onChange={(v) => pick({ priority: Number(v) as Task['priority'] })}
           />
         </span>
-        <Chip label={cur.due ? new Date(`${cur.due}T12:00:00`).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' }) : 'bez termínu'} tone={cur.due ? 'due' : undefined} open={menu === 'due'} onToggle={() => setMenu(menu === 'due' ? null : 'due')}>
-          {DUE_QUICK.map((q) => (
-            <button key={q.label} type="button" className="bb-te__opt" aria-pressed={cur.due === q.iso()} onClick={() => pick({ due: q.iso() })}>{q.label}</button>
-          ))}
-          <input id={`bb-te-due-${task.id}`} className="bb-te__date" type="date" value={cur.due || ''} onChange={(e) => pick({ due: e.target.value || null })} aria-label="Datum" />
-        </Chip>
+        <span className="bb-te__gs bb-te__due" data-tone={cur.due ? 'due' : undefined}>
+          <GlideSelect
+            className="bb-gs"
+            ariaLabel="Termín"
+            size="sm"
+            menuWidth={170}
+            value={cur.due ?? ''}
+            options={dueOptions(cur.due)}
+            onChange={(v) => {
+              if (v !== OTHER_DAY) pick({ due: v || null });
+              else dateRef.current?.showPicker?.();
+            }}
+          />
+          <input ref={dateRef} id={`bb-te-due-${task.id}`} type="date" tabIndex={-1} aria-hidden="true" value={cur.due || ''} onChange={(e) => pick({ due: e.target.value || null })} />
+        </span>
         <GlideSelect
           className="bb-gs"
           ariaLabel="Kdo to dělá"

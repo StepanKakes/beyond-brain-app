@@ -37,11 +37,11 @@ export interface GlideSelectProps {
 type Phase = 'closed' | 'open' | 'closing';
 
 const SIZES: Record<string, { chip: number; row: number; font: number }> = {
-  sm: { chip: 28, row: 26, font: 12 },
-  md: { chip: 32, row: 30, font: 13 },
+  sm: { chip: 32, row: 34, font: 13 },
+  md: { chip: 32, row: 34, font: 13 },
   lg: { chip: 44, row: 40, font: 14 }
 };
-const PAD = 4;
+const PAD = 6;
 const GAP = 1;
 const MENU_GAP = 6;
 const DEFAULT_OPTIONS: (string | GlideSelectOption)[] = ['One', 'Two', 'Three'];
@@ -66,11 +66,11 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
   placeholder = 'Select…',
   showTags = true,
   accentColor = 'var(--bb-ink)',
-  surfaceColor = 'var(--bb-panel)',
-  highlightColor = 'var(--bb-panel2)',
+  surfaceColor = 'var(--bb-pop)',
+  highlightColor = 'var(--bb-fill2)',
   textColor = 'var(--bb-ink)',
   size = 'md',
-  radius = 10,
+  radius = 16,
   menuWidth = 176,
   placement = 'bottom',
   align = 'left',
@@ -201,7 +201,12 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
       e.preventDefault();
       pick(cur, true);
     } else if (k === 'Escape' || k === 'Tab') {
-      if (k === 'Escape') e.preventDefault();
+      if (k === 'Escape') {
+        e.preventDefault();
+        // Escape zavře jen nabídku, ne editor nebo okno, ve kterém je.
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation();
+      }
       close('instant');
     } else if (k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) go(typeaheadIndex(items, cur, k));
   };
@@ -224,7 +229,7 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
   const rowAt = (y: number) => {
     const s = scrub.current;
     if (!s) return null;
-    const i = Math.floor((y - s.top - PAD + (listRef.current?.scrollTop ?? 0)) / step);
+    const i = Math.floor((y - s.top + (listRef.current?.scrollTop ?? 0)) / step);
     return i >= 0 && i < items.length ? i : null;
   };
   const onListDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -270,7 +275,7 @@ const GlideSelect: React.FC<GlideSelectProps> = ({
           '--gs-highlight': highlightColor,
           '--gs-text': textColor,
           '--gs-radius': `${radius}px`,
-          '--gs-inner-radius': `${Math.max(3, radius - 4)}px`,
+          '--gs-inner-radius': `${Math.max(3, radius - PAD)}px`,
           '--gs-chip': `${S.chip}px`,
           '--gs-row': `${S.row}px`,
           '--gs-font': `${S.font}px`,

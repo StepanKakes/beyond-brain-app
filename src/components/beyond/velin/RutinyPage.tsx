@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
+import GlideSelect from '../bits/GlideSelect';
 import { Switch } from '../ui';
 import Dialog from '../ui/Dialog';
 import { ask } from '../ui/ask';
@@ -107,32 +108,29 @@ function RoutineDialog({
             />
           </label>
           <div className="bb-rut__when">
-            <label className="bb-form__f">
+            <div className="bb-form__f">
               <span>Spouštět</span>
-              <select className="bb-inp" value={kdy} onChange={(event) => update({ kdy: event.target.value as Kdy })}>
-                {kdy === 'jine' ? <option value="jine">Vlastní rozvrh</option> : null}
-                {KDY_MOZNOSTI.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <GlideSelect
+                className="bb-gs bb-gs--field"
+                ariaLabel="Spouštět"
+                placement="top"
+                value={kdy}
+                options={[...(kdy === 'jine' ? [{ value: 'jine', label: 'Vlastní rozvrh' }] : []), ...KDY_MOZNOSTI]}
+                onChange={(value) => update({ kdy: value as Kdy })}
+              />
+            </div>
             {kdy === 'tyden' ? (
-              <label className="bb-form__f">
+              <div className="bb-form__f">
                 <span>Den</span>
-                <select
-                  className="bb-inp"
+                <GlideSelect
+                  className="bb-gs bb-gs--field"
+                  ariaLabel="Den"
+                  placement="top"
                   value={String(weekday)}
-                  onChange={(event) => update({ weekday: Number(event.target.value) })}
-                >
-                  {DNY.map((day) => (
-                    <option key={day.value} value={day.value}>
-                      {day.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={DNY.map((day) => ({ value: String(day.value), label: day.label }))}
+                  onChange={(value) => update({ weekday: Number(value) })}
+                />
+              </div>
             ) : null}
             {kdy === 'denne' || kdy === 'pracovni' || kdy === 'tyden' ? (
               <label className="bb-form__f">

@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 
+import { connectorName, toolTitle } from '../../../nastroje';
 import { describeTool, iconForTool } from './toolDisplay';
 import type { PermRequest } from './types';
 
@@ -23,12 +24,13 @@ export default function PermissionPanel({
   ) => void;
 }) {
   const { toolName, input } = request;
-  const { label, detail } = describeTool(toolName, input);
+  const { title: label, sub } = toolTitle(toolName);
+  const detail = describeTool(toolName, input).detail || sub;
   const Icon = iconForTool(toolName);
 
-  const mcpMatch = toolName.match(/^mcp__([^_]+)__/);
+  const mcpMatch = toolName.match(/^mcp__(.+?)__/);
   const alwaysScope = mcpMatch ? `mcp__${mcpMatch[1]}__*` : toolName;
-  const alwaysScopeLabel = mcpMatch ? `všechny ${mcpMatch[1]} tooly` : toolName;
+  const alwaysScopeLabel = mcpMatch ? `celý konektor ${connectorName(mcpMatch[1])}` : label;
 
   const inputPreview = (() => {
     if (input == null) return '';
@@ -52,7 +54,7 @@ export default function PermissionPanel({
           <span className="bb-chip rounded-full px-2 py-0.5 text-[12px]">
             Povolení
           </span>
-          <span className="text-[12px] text-beyond-faint">Agent chce použít nástroj</span>
+          <span className="text-[12px] text-beyond-faint">Chat chce použít nástroj</span>
         </div>
 
         <div className="mb-3 flex items-center gap-2.5">
@@ -96,9 +98,9 @@ export default function PermissionPanel({
           type="button"
           onClick={() => onDecision({ kind: 'always-allow', entry: alwaysScope })}
           className="bb-btn-primary rounded-full px-3.5 py-1.5 text-[12px] font-medium"
-          title={`Při dalším volání automaticky povolit ${alwaysScopeLabel}`}
+          title={`Příště se nezeptá: ${alwaysScopeLabel}`}
         >
-          Vždy povolit {mcpMatch ? `(${alwaysScopeLabel})` : ''}
+          {mcpMatch ? `Vždy povolit ${alwaysScopeLabel}` : 'Vždy povolit'}
         </button>
       </div>
     </motion.div>

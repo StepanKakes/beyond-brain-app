@@ -94,6 +94,16 @@ export default function BeyondShell({
     return () => window.removeEventListener('keydown', handler);
   }, [open, isDesktop]);
 
+  // Příkaz /sessions: chaty se hledají v bočním panelu.
+  useEffect(() => {
+    const onFind = () => {
+      setOpen(true);
+      window.setTimeout(() => document.getElementById('bb-find-chat')?.focus(), 60);
+    };
+    window.addEventListener('beyond:find-chat', onFind);
+    return () => window.removeEventListener('beyond:find-chat', onFind);
+  }, []);
+
   const closeOnMobile = () => {
     if (!isDesktop) setOpen(false);
   };

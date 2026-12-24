@@ -1,3 +1,4 @@
+import { toolTitle } from '../../../nastroje';
 import {
   FileText,
   FilePen,
@@ -25,26 +26,28 @@ export function describeTool(name: string, input: unknown): { label: string; det
 
   switch (name) {
     case 'Read':
-      return { label: 'Read', detail: shortenPath(path) };
+      return { label: 'Čtení', detail: shortenPath(path) };
     case 'Write':
-      return { label: 'Write', detail: shortenPath(path) };
+      return { label: 'Nový soubor', detail: shortenPath(path) };
     case 'Edit':
     case 'MultiEdit':
-      return { label: 'Edit', detail: shortenPath(path) };
+      return { label: 'Úprava', detail: shortenPath(path) };
     case 'Bash':
-      return { label: 'Bash', detail: command.split('\n')[0].slice(0, 80) };
+      return { label: 'Příkaz', detail: command.split('\n')[0].slice(0, 80) };
     case 'Grep':
-      return { label: 'Grep', detail: pattern };
+      return { label: 'Hledání', detail: pattern };
     case 'Glob':
-      return { label: 'Glob', detail: pattern };
+      return { label: 'Hledání souborů', detail: pattern };
     case 'WebFetch':
-      return { label: 'WebFetch', detail: url };
+      return { label: 'Stránka', detail: url };
     case 'WebSearch':
-      return { label: 'WebSearch', detail: query };
+      return { label: 'Hledání na webu', detail: query };
     case 'SubagentDone':
-      return { label: 'Subagent hotový', detail: typeof inp.summary === 'string' ? inp.summary.replace(/^Agent\s+"?|"?\s+(finished|completed)$/g, '') : '' };
-    default:
-      return { label: name, detail: '' };
+      return { label: 'Pomocník hotový', detail: typeof inp.summary === 'string' ? inp.summary.replace(/^Agent\s+"?|"?\s+(finished|completed)$/g, '') : '' };
+    default: {
+      const { title, sub } = toolTitle(name);
+      return { label: title, detail: sub };
+    }
   }
 }
 

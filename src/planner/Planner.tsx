@@ -14,7 +14,8 @@ import {
 import PixelField, { Px } from '../components/beyond/bits/PixelField';
 import { Icon } from '../mobile/icons';
 
-import { InstagramPublikace, NovyReel } from './Instagram';
+import GlideSelect from '../components/beyond/bits/GlideSelect';
+import { InstagramPublikace, NovyReel, dotyk } from './Instagram';
 import {
   FAZE,
   IG_PATH,
@@ -216,6 +217,22 @@ function SelectField({
   format?: (option: string) => string;
   onChange: (value: string | null) => void;
 }) {
+  // Na dotyku je systémové kolečko pohodlnější, na počítači má výběr vzhled appky.
+  if (!dotyk()) {
+    return (
+      <div className="pl-field">
+        <span className="pl-field-label">{label}</span>
+        <GlideSelect
+          className="bb-gs pl-gs"
+          ariaLabel={label}
+          menuWidth={200}
+          value={value || ''}
+          options={[{ value: '', label: 'Nevybráno' }, ...options.map((option) => ({ value: option, label: format(option) }))]}
+          onChange={(next) => onChange(next || null)}
+        />
+      </div>
+    );
+  }
   return (
     <label className="pl-field">
       <span className="pl-field-label">{label}</span>

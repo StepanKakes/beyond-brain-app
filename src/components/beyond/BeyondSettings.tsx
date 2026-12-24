@@ -12,7 +12,8 @@ import {
 } from './icons';
 import BeyondConnectedApps from './BeyondConnectedApps';
 import BeyondConnectors from './BeyondConnectors';
-import { czechNote, fetchBeyondModels, fallbackModelOptions, type BeyondModelOption } from './beyondModels';
+import { czechNote, sortModels } from '../../modely';
+import { fetchBeyondModels, fallbackModelOptions, type BeyondModelOption } from './beyondModels';
 import Calendars from './settings/Calendars';
 import EnvForm, { type SettingItem } from './settings/EnvForm';
 import { Group, Row } from './settings/parts';
@@ -263,22 +264,48 @@ function ChatModel() {
     // Přepínač u psaní drží stejnou hodnotu.
     window.dispatchEvent(new CustomEvent('beyond:set-model', { detail: { value: next } }));
   };
-  // Uložený model nemusí být v nabídce pod stejným jménem, pak platí výchozí.
-  const chosen = options.some((m) => m.value === value) ? value : (options.find((m) => m.value === 'default') || options[0])?.value;
+  const { now, older, chosen } = sortModels(options, value);
+  // Jméno modelu, které si člověk napsal sám, v seznamu není.
+  const own = !chosen && value !== CLAUDE_MODELS.DEFAULT ? value : '';
+  const [more, setMore] = useState(false);
+  const [typed, setTyped] = useState('');
+  const open = more || Boolean(own) || Boolean(chosen && older.includes(chosen));
+  const row = (m: BeyondModelOption) => (
+    <button key={m.value} type="button" role="radio" aria-checked={m === (chosen || (own ? undefined : now[0]))} className="bb-sr bb-sr--act" onClick={() => pick(m.value)}>
+      <span className="bb-sr__l">
+        <span className="bb-sr__t">{m.short || m.value}</span>
+        {czechNote(m.description) && <span className="bb-sr__s">{czechNote(m.description)}</span>}
+      </span>
+      <Check size={18} className="bb-sr__check" aria-hidden />
+    </button>
+  );
   return (
-    <Group title="Model">
-      <div role="radiogroup" aria-label="Model chatu">
-        {options.map((m) => (
-          <button key={m.value} type="button" role="radio" aria-checked={m.value === chosen} className="bb-sr bb-sr--act" onClick={() => pick(m.value)}>
-            <span className="bb-sr__l">
-              <span className="bb-sr__t">{m.short || m.value}</span>
-              {czechNote(m.description) && <span className="bb-sr__s">{czechNote(m.description)}</span>}
-            </span>
-            <Check size={18} className="bb-sr__check" aria-hidden />
-          </button>
-        ))}
-      </div>
-    </Group>
+    <>
+      <Group title="Model">
+        <div role="radiogroup" aria-label="Model chatu">{now.map(row)}</div>
+      </Group>
+      {open ? (
+        <Group title="Starší modely" text="Vlastní jméno se hodí, když model v seznamu ještě není. Neplatné jméno ohlásí chat jako chybu">
+          {older.length > 0 && <div role="radiogroup" aria-label="Starší modely">{older.map(row)}</div>}
+          <Row title="Vlastní jméno" sub={own ? `Teď platí ${own}` : undefined}>
+            <form
+              className="bb-sr__f"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!typed.trim()) return;
+                pick(typed.trim());
+                setTyped('');
+              }}
+            >
+              <input className="bb-inp" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="claude-sonnet-5" aria-label="Vlastní jméno modelu" />
+              <button type="submit" className="bb-pill" disabled={!typed.trim()}>Použít</button>
+            </form>
+          </Row>
+        </Group>
+      ) : (
+        <button type="button" className="bb-pill" style={{ alignSelf: 'flex-start' }} onClick={() => setMore(true)}>Starší modely</button>
+      )}
+    </>
   );
 }
 

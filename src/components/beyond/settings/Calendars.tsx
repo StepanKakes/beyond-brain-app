@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
 import Dialog from '../ui/Dialog';
+import { ask } from '../ui/ask';
 import { fetchGoogleStatus, fetchVelin, saveSettings, startGoogle, type GoogleStatus, type Velin } from '../velin/api';
 import { Group, Row } from './parts';
 import BusyLabel from '../motion/BusyLabel';
@@ -90,6 +91,10 @@ function CalendarDialog({ connected, problem, onClose, onSaved }: { connected: b
       setBusy(false);
     }
   };
+  const disconnect = async () => {
+    const sure = await ask({ title: `Odpojit ${SHARED.name}`, text: 'Hovory z něj se přestanou načítat. Znovu ho napojíš stejnou adresou', confirm: 'Odpojit', danger: true });
+    if (sure !== null) await save('');
+  };
   const valid = /^https?:\/\/\S+\.ics(\?\S*)?$/i.test(url.trim()) || /^https:\/\/calendar\.google\.com\/calendar\/ical\//i.test(url.trim());
   return (
     <Dialog title={SHARED.name} onClose={onClose}>
@@ -105,7 +110,7 @@ function CalendarDialog({ connected, problem, onClose, onSaved }: { connected: b
         </label>
         {err && <p className="bb-sg__err">{err}</p>}
         <div className="bb-dialog__acts">
-          {connected && <button type="button" className="bb-pill bb-pill--danger" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => void save('')}>Odpojit</button>}
+          {connected && <button type="button" className="bb-pill bb-pill--danger" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => void disconnect()}>Odpojit</button>}
           <button type="button" className="bb-pill" onClick={onClose}>Zrušit</button>
           <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || !valid}><BusyLabel busy={busy} during="Napojuju" failed={Boolean(err)}>Napojit</BusyLabel></button>
         </div>

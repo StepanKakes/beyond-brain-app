@@ -378,7 +378,7 @@ export function mockApi(path: string, options: Options): unknown {
   }
   if (path.startsWith('/api/beyond/file')) return { content: '# Pavel\n\nDvanáctitýdenní program, pátý týden\n\nZápisy jsou v [hovorech](cally.md), plán leží v `clients/pavel/roadmap.md`' };
   if (path.startsWith('/api/beyond/models')) {
-    return { models: [{ value: 'opus', displayName: 'Opus', description: 'Nejschopnější' }, { value: 'sonnet', displayName: 'Sonnet', description: 'Rychlejší' }] };
+    return { models: [{ value: 'opus', displayName: 'Opus', description: 'Opus 5.6 · Most capable for complex work and everyday tasks' }, { value: 'sonnet', displayName: 'Sonnet', description: 'Sonnet 5.6 · Efficient for simpler tasks' }] };
   }
   if (path.startsWith('/api/beyond/velin/ukoly')) {
     if (options.method && options.method !== 'GET') return { ok: true };

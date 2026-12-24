@@ -37,13 +37,15 @@ export default function BeyondSlashMenu({
         key: cmd.name,
         name: cmd.name,
         description: cmd.description,
-        tag: commandKindLabel(cmd.kind),
+        tag: cmd.kind === 'app' ? undefined : commandKindLabel(cmd.kind),
         icon: <KindIcon kind={cmd.kind} />,
         mono: true,
       }))}
       active={activeIndex}
       onHover={onHover}
       onPick={(_, i) => onSelect(items[i])}
+      width={460}
+      align="left"
     />
   );
 }

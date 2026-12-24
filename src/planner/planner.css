@@ -542,6 +542,11 @@
 .pl-field-input:focus { background: var(--bb-tint); }
 .pl-field-input::placeholder { color: var(--bb-ink3); }
 .pl-field-input.is-empty { color: var(--bb-ink3); }
+/* Karta s poli je oříznutá do zaoblení, otevřená nabídka z ní ale musí ven. */
+.pl-fields:has(.glide-select__menu) { overflow: visible; }
+.pl-gs.glide-select.bb-gs { min-width: 0; }
+.pl-gs.glide-select.bb-gs .glide-select__trigger { width: 100%; height: 36px; padding: 0 8px; justify-content: space-between; border-radius: 8px; background: transparent; color: var(--bb-ink); font-size: var(--bb-fs-m); }
+.pl-gs.glide-select.bb-gs .glide-select__trigger:hover, .pl-gs.glide-select.bb-gs .glide-select__trigger[aria-expanded='true'] { background: var(--bb-tint); }
 .pl-select { position: relative; display: flex; align-items: center; min-width: 0; color: var(--bb-ink3); }
 .pl-select .pl-field-input { padding-right: 28px; background-image: none; appearance: none; cursor: pointer; text-overflow: ellipsis; }
 .pl-select svg { position: absolute; right: 8px; pointer-events: none; }
@@ -959,7 +964,7 @@
 }
 
 /* Webový panel s detailem */
-.pl-panel-root { position: fixed; z-index: 900; inset: 0; display: flex; justify-content: flex-end; }
+.pl-panel-root { position: fixed; z-index: 70; inset: 0; display: flex; justify-content: flex-end; }
 .pl-panel-scrim { position: absolute; inset: 0; background: var(--bb-scrim); animation: pl-fade 0.18s ease; }
 .pl-panel {
   position: relative;

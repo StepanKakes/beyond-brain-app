@@ -52,11 +52,12 @@
 /* The scrim is plain tint: a blurred backdrop under a scrolling panel makes the
    browser re-sample the page behind it on every frame, which is what made the
    sheet stutter while scrolling. The panel is opaque for the same reason. */
-.bb-sheetscrim { position: fixed; inset: 0; z-index: 70; display: flex; align-items: stretch; justify-content: flex-end; background: rgba(12, 13, 16, .34); overscroll-behavior: contain; }
+.bb-sheetscrim { position: fixed; inset: 0; z-index: 70; display: flex; align-items: stretch; justify-content: flex-end; background: var(--bb-scrim); overscroll-behavior: contain; }
 
 .bb-sheet { background: var(--bb-raise); backdrop-filter: none; -webkit-backdrop-filter: none; border-left: 1px solid var(--bb-line); box-shadow: var(--bb-shadow-lift); }
 .bb-fsheet { width: 100%; max-width: 680px; height: 100%; display: flex; flex-direction: column; min-height: 0;
   transition: max-width .3s var(--bb-spring), height .3s var(--bb-spring), margin .3s var(--bb-spring), border-radius .3s var(--bb-spring); }
+.bb-fsheet--page { max-width: 900px; }
 .bb-fsheet[data-wide="true"] { max-width: min(1280px, calc(100vw - 48px)); height: calc(100% - 48px); margin: 24px calc((100% - min(1280px, 100% - 48px)) / 2); border-radius: 20px; border: 1px solid var(--bb-line); }
 .bb-fsheet__head { display: flex; align-items: center; gap: 8px; flex: none; padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--bb-line2); }
 .bb-fsheet__title { min-width: 0; flex: 1; }
@@ -101,7 +102,7 @@
 .bb-ed__cmbar { display: flex; align-items: center; gap: 10px; font-size: var(--bb-fs-s); color: var(--bb-ink2); }
 .bb-ed__link { border: none; background: none; padding: 0; font: inherit; font-size: var(--bb-fs-s); color: var(--bb-ink3); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .bb-ed__link:hover { color: var(--bb-ink); }
-.bb-cmpop { position: fixed; z-index: 90; width: 320px; padding: 12px; border: 1px solid var(--bb-line); border-radius: var(--bb-rc); background: var(--bb-raise); box-shadow: var(--bb-shadow-pop); display: flex; flex-direction: column; gap: 8px; }
+.bb-cmpop { position: fixed; z-index: 90; width: 320px; padding: 12px; border: 1px solid var(--bb-line); border-radius: 16px; background: var(--bb-pop); box-shadow: var(--bb-shadow-pop); display: flex; flex-direction: column; gap: 8px; }
 .bb-cmpop__q { margin: 0; font-size: var(--bb-fs-xs); line-height: 1.4; color: var(--bb-ink3); max-height: 3.6em; overflow: hidden; }
 .bb-cmpop__ta { width: 100%; box-sizing: border-box; resize: none; padding: 8px 10px; border: 1px solid var(--bb-line); border-radius: var(--bb-rs); background: var(--bb-bg); color: var(--bb-ink); font: inherit; font-size: var(--bb-fs-m); line-height: 1.5; }
 .bb-cmpop__ta:focus { outline: none; border-color: var(--bb-ink3); }
@@ -176,7 +177,6 @@
 
 /* ---------------------------------------------------------------- etapy --- */
 /* Základní barvu štítku (--et) dává tokens.css, pozadí se z ní míchá. */
-.bb-et__sel.bb-et__sel { appearance: none; padding-right: 32px; font: inherit; font-size: var(--bb-fs-s); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E939C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px; }
 .bb-et__open { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: var(--bb-fs-s); color: var(--bb-ink3); text-decoration: none; }
 .bb-et__open:hover { color: var(--bb-ink); }
 .bb-et { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 6px; }

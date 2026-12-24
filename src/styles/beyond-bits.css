@@ -46,22 +46,21 @@
 .prompt-bar.bb-pb .prompt-bar__menu {
   bottom: calc(100% + 10px);
   z-index: 40;
+  max-width: 100%;
   padding: 6px;
   border: 1px solid var(--bb-line);
   border-radius: 16px;
   box-shadow: var(--bb-shadow-pop);
 }
-.bb-glide__list { position: relative; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.bb-glide__list { position: relative; max-height: 350px; overflow-y: auto; overscroll-behavior: contain; }
 .prompt-bar.bb-pb .prompt-bar__row { height: 38px; border-radius: var(--bb-r10); }
 .prompt-bar.bb-pb .prompt-bar__glow { left: 0; right: 0; border-radius: var(--bb-r10); }
-.prompt-bar.bb-pb .prompt-bar__row-name { color: var(--bb-ink); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-bar.bb-pb .prompt-bar__row-name { color: var(--bb-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt-bar.bb-pb .prompt-bar__row-name:has(+ .prompt-bar__row-desc) { max-width: 60%; }
 .prompt-bar.bb-pb .prompt-bar__row-icon { color: var(--bb-ink3); }
 .prompt-bar.bb-pb .prompt-bar__row-tag { padding: 1px 7px; border-radius: 999px; background: var(--bb-panel2); }
 .bb-glide__mono { font-family: var(--bb-mono); font-size: var(--bb-fs-s) !important; }
 .bb-pb__note { margin: 0; padding: 6px 8px 8px; font-size: var(--bb-fs-xs); line-height: 1.45; color: var(--bb-ink3); }
-.bb-pb__own { margin-top: 4px; padding: 6px 2px 0; border-top: 1px solid var(--bb-line2); }
-.bb-pb__own input { width: 100%; border: 0; background: none; outline: 0; font: inherit; font-size: var(--bb-fs-s); color: var(--bb-ink); padding: 6px 8px; }
-.bb-pb__own input::placeholder { color: var(--bb-ink3); }
 .bb-pb__reset { width: 100%; margin-top: 4px; padding: 8px; border: 0; border-radius: var(--bb-r10); background: none; font: inherit; font-size: var(--bb-fs-xs); text-align: left; color: var(--bb-ink3); cursor: pointer; }
 .bb-pb__reset:hover { background: var(--bb-panel2); color: var(--bb-ink); }
 
@@ -96,7 +95,6 @@
 .status-mark.bb-mark { flex: none; min-width: 92px; color: var(--bb-ink2); }
 
 /* ---------------------------------------------------------- glide select - */
-.glide-select.bb-gs { --gs-chip: 32px; --gs-font: 13px; --gs-row: 34px; --gs-radius: 16px; --gs-inner-radius: 10px; --gs-surface: var(--bb-pop); --gs-highlight: var(--bb-fill2); --gs-text: var(--bb-ink); --gs-accent: var(--bb-ink); }
 .glide-select.bb-gs .glide-select__trigger { height: 32px; padding: 0 9px 0 12px; gap: 6px; border: 0; border-radius: 999px; background: var(--bb-fill); color: var(--bb-ink2); font-size: var(--bb-fs-s); }
 .glide-select.bb-gs .glide-select__trigger:hover,
 .glide-select.bb-gs .glide-select__trigger[aria-expanded="true"] { color: var(--bb-ink); background: var(--bb-fill2); }
@@ -108,6 +106,10 @@
 .bb-te__gs[data-tone="p1"] .glide-select__trigger { color: var(--bb-p1); }
 .bb-te__gs[data-tone="p2"] .glide-select__trigger { color: var(--bb-p2); }
 .bb-te__gs[data-tone="p3"] .glide-select__trigger { color: var(--bb-p3); }
+.bb-te__gs[data-tone="due"] .glide-select__trigger { color: var(--bb-work); }
+/* Výběr jako pole formuláře, vedle ostatních polí .bb-inp */
+.glide-select.bb-gs--field { width: 100%; }
+.glide-select.bb-gs--field .glide-select__trigger { width: 100%; height: 40px; justify-content: space-between; border-radius: var(--bb-rs); color: var(--bb-ink); font-size: var(--bb-fs-m); }
 .glide-select.bb-gs .bb-te__flag { flex: none; }
 .bb-uk__who { display: inline-flex; align-items: center; gap: 6px; }
 .bb-uk__who .bb-uk__av { width: 18px; height: 18px; font-size: 10px; }

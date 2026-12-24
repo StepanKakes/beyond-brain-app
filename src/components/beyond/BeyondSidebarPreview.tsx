@@ -132,6 +132,7 @@ export default function BeyondSidebarPreview({
         <label className="bb-search">
           <Search size={18} strokeWidth={1.8} className="flex-none" style={{ color: 'var(--bb-ink2)' }} aria-hidden />
           <input
+            id="bb-find-chat"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -253,7 +254,7 @@ function UniversalSessions({ onSwitch, query, openUuid }: { onSwitch?: (uuid: st
     const nextActive = activeUuid === s.uuid ? null : activeUuid;
     persistSessionIndex(UNIVERSAL_SLUG, { activeUuid: nextActive, sessions: nextSessions }, [s.uuid]);
     window.dispatchEvent(new CustomEvent('beyond:sessions-changed', { detail: { slug: UNIVERSAL_SLUG } }));
-    toast('Chat smazaný', 'Přepis na disku zůstal.', {
+    toast('Chat smazaný', 'Přepis na disku zůstal', {
       label: 'Vrátit',
       run: () => {
         persistSessionIndex(UNIVERSAL_SLUG, { activeUuid: nextActive, sessions });

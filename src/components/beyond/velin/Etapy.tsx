@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
 import { ETAPY } from '../../../klienti';
+import GlideSelect from '../bits/GlideSelect';
 import { ExternalLink } from '../icons';
 
 import { fetchEtapy } from './api';
@@ -9,17 +10,15 @@ import { Empty, usePolled } from './bits';
 /** Přepínač, ve které etapě klient právě je. */
 export function EtapaSelect({ value, onChange }: { value: string | null; onChange: (etapa: string | null) => void }) {
   return (
-    <select
-      className="bb-pill bb-et__sel"
-      aria-label="Etapa programu"
+    <GlideSelect
+      className="bb-gs"
+      ariaLabel="Etapa programu"
+      menuWidth={200}
+      align="right"
       value={value ?? ''}
-      onChange={(event) => onChange(event.target.value || null)}
-    >
-      <option value="">Bez etapy</option>
-      {ETAPY.map((e) => (
-        <option key={e.key} value={e.key}>{e.label}</option>
-      ))}
-    </select>
+      options={[{ value: '', label: 'Bez etapy' }, ...ETAPY.map((e) => ({ value: e.key, label: e.label }))]}
+      onChange={(next) => onChange(next || null)}
+    />
   );
 }
 

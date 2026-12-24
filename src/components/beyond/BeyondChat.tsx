@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ChevronRight,
+  ChevronDown,
   ShieldOff,
   Shield,
-  Settings as SettingsIcon,
   Upload,
   Plus,
   Sparkles,
@@ -43,6 +42,7 @@ import {
   suggestSessionTitle,
   writeLocalActive,
   type BeyondSession,
+  UNIVERSAL_SLUG,
 } from './beyondSessionsApi';
 import { useBrainPath } from './useBrainPath';
 
@@ -129,7 +129,7 @@ const CONNECTORS_KEY = 'beyond:chat-connectors';
 /** A failed turn that says the login lapsed gets a button to renew it. */
 function offerClaudeLogin(text: string) {
   if (!/authenticat|OAuth session|přihlášení Claude/i.test(text)) return;
-  toast('Claude na stroji je odhlášený', 'Přihlas ho znovu a pošli zprávu ještě jednou.', {
+  toast('Claude na stroji je odhlášený', 'Přihlas ho znovu a pošli zprávu ještě jednou', {
     label: 'Přihlásit',
     run: () => window.dispatchEvent(new CustomEvent('beyond:open-claude-login')),
   });
@@ -418,7 +418,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         const removed = prev.find((s) => s.uuid === uuid);
         const next = prev.filter((s) => s.uuid !== uuid);
         if (removed) {
-          toast('Chat smazaný', 'Přepis na disku zůstal.', {
+          toast('Chat smazaný', 'Přepis na disku zůstal', {
             label: 'Vrátit',
             run: () => setSessions((cur) => {
               if (cur.some((s) => s.uuid === uuid)) return cur;
@@ -1497,7 +1497,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           startNewSession();
           break;
         case 'sessions':
-          setSessionsOpen(true);
+          if (client.slug === UNIVERSAL_SLUG) window.dispatchEvent(new CustomEvent('beyond:find-chat'));
+          else setSessionsOpen(true);
           break;
         case 'compact':
           compactContext();
@@ -1506,24 +1507,24 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           const b = tokenBudget;
           const text =
             b && b.total > 0
-              ? `**Využití kontextu**\n\n- Použito: ${b.used.toLocaleString('cs-CZ')} / ${b.total.toLocaleString('cs-CZ')} tokenů (${Math.round((b.used / b.total) * 100)} %)${b.autoCompactThreshold ? `\n- Auto-compact při ${b.autoCompactThreshold.toLocaleString('cs-CZ')} tokenech` : ''}`
-              : 'Zatím nemám data o využití tokenů — pošli první zprávu a ukazatel v liště se naplní.';
+              ? `**Využití kontextu**\n\n- Použito: ${b.used.toLocaleString('cs-CZ')} / ${b.total.toLocaleString('cs-CZ')} tokenů (${Math.round((b.used / b.total) * 100)} %)${b.autoCompactThreshold ? `\n- Sám se zkrátí při ${b.autoCompactThreshold.toLocaleString('cs-CZ')} tokenech` : ''}`
+              : 'Zatím nevím, kolik je zaplněno. Pošli první zprávu a ukazatel v liště se naplní.';
           setMessages((prev) => [...prev, { id: uid(), role: 'assistant', kind: 'text', text }]);
           break;
         }
         case 'help': {
           const rows = BEYOND_APP_COMMANDS.filter((c, i, arr) => arr.findIndex((x) => x.action === c.action) === i)
-            .map((c) => `- \`${c.name}\` — ${c.description}`)
+            .map((c) => `- \`${c.name}\` ${c.description}`)
             .join('\n');
           const text =
-            `**Příkazy v Beyond Brain**\n\nNapiš \`/\` a vyber z nabídky. Aplikační příkazy:\n\n${rows}\n\n` +
-            'Kromě toho fungují i vlastní příkazy z `.claude/commands`, skilly a `/compact` — ty se pošlou přímo Claudovi.';
+            `**Příkazy v Beyond Brain**\n\nNapiš \`/\` a vyber z nabídky:\n\n${rows}\n\n` +
+            'Fungují i vlastní příkazy a skilly, ty se pošlou rovnou Claudovi.';
           setMessages((prev) => [...prev, { id: uid(), role: 'assistant', kind: 'text', text }]);
           break;
         }
       }
     },
-    [modelOptions, changeModel, startNewSession, compactContext, tokenBudget],
+    [client.slug, modelOptions, changeModel, startNewSession, compactContext, tokenBudget],
   );
 
   // Selecting from the autocomplete: app commands run now; passthrough commands
@@ -1656,21 +1657,28 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       {/* Header — thin glass bar. Title opens the sessions menu; left padding
           leaves room for the shell's hamburger toggle when the sidebar is hidden. */}
       <header className="bb-header" style={{ position: 'relative', paddingLeft: 56 }}>
-        <button
-          type="button"
-          onClick={() => setSessionsOpen((v) => !v)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-          title="Seznam chatů s tímto klientem"
-        >
-          <span className="flex-shrink-0 text-[14px] font-medium text-beyond-ink">{client.name}</span>
-          <span className="truncate text-[13px] text-beyond-faint">
-            {activeSession ? `· ${activeSession.title}` : client.week ? `· ${client.week}` : client.name === 'Nový chat' ? '' : '· Nový chat'}
-          </span>
-          <ChevronRight
-            className={`h-[14px] w-[14px] flex-shrink-0 text-beyond-faint transition-transform ${sessionsOpen ? 'rotate-90' : ''}`}
-            strokeWidth={1.8}
-          />
-        </button>
+        {client.slug === UNIVERSAL_SLUG ? (
+          <span className="bb-header__title">{activeSession?.title || 'Nový chat'}</span>
+        ) : (
+          <div className="bb-chatname">
+            <button type="button" className="bb-chatname__b" aria-expanded={sessionsOpen} onClick={() => setSessionsOpen((v) => !v)}>
+              <b>{client.name}</b>
+              <span>{activeSession?.title || client.week || 'Nový chat'}</span>
+              <ChevronDown size={15} strokeWidth={1.8} aria-hidden />
+            </button>
+            <AnimatePresence>
+              {sessionsOpen && (
+                <SessionsMenu
+                  sessions={sessions}
+                  activeUuid={sessionIdRef.current}
+                  onPick={switchToSession}
+                  onDelete={deleteSession}
+                  onClose={() => setSessionsOpen(false)}
+                />
+              )}
+            </AnimatePresence>
+          </div>
+        )}
 
         {canvasPath && (
           <button
@@ -1709,48 +1717,20 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
                 <Sparkles className="h-[16px] w-[16px]" strokeWidth={1.8} />
               </button>
             </Tip>
-            <Tip label="Oprávnění">
-              <button type="button" onClick={() => setPermsOpen(true)} aria-label="Oprávnění" className="bb-ib">
-                <SettingsIcon className="h-[16px] w-[16px]" strokeWidth={1.8} />
-              </button>
-            </Tip>
-            <Tip
-              label={
-                bypassPermissions
-                  ? 'Agent teď nežádá o povolení, klik to vypne'
-                  : 'Pustit agenta bez ptaní na povolení'
-              }
-            >
+            <Tip label={bypassPermissions ? 'Oprávnění, chat se teď na nic neptá' : 'Oprávnění'}>
               <button
                 type="button"
-                onClick={toggleBypass}
-                aria-label={bypassPermissions ? 'Vypnout režim bez povolení' : 'Zapnout režim bez povolení'}
-                aria-pressed={bypassPermissions}
+                onClick={() => setPermsOpen(true)}
+                aria-label="Oprávnění"
                 className="bb-ib"
                 style={bypassPermissions ? { background: 'var(--bb-warn-soft)', color: 'var(--bb-warn)' } : undefined}
               >
-                {bypassPermissions ? (
-                  <ShieldOff className="h-[16px] w-[16px]" strokeWidth={1.8} />
-                ) : (
-                  <Shield className="h-[16px] w-[16px]" strokeWidth={1.8} />
-                )}
+                {bypassPermissions ? <ShieldOff size={16} strokeWidth={1.8} /> : <Shield size={16} strokeWidth={1.8} />}
               </button>
             </Tip>
           </div>
         </TipGroup>
 
-        <AnimatePresence>
-          {sessionsOpen && (
-            <SessionsMenu
-              sessions={sessions}
-              activeUuid={sessionIdRef.current}
-              onPick={switchToSession}
-              onDelete={deleteSession}
-              onNew={startNewSession}
-              onClose={() => setSessionsOpen(false)}
-            />
-          )}
-        </AnimatePresence>
       </header>
 
       {/* Messages */}
@@ -1917,6 +1897,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         {permsOpen && (
           <PermissionsSheet
             entries={allowedTools}
+            bypass={bypassPermissions}
+            onBypass={toggleBypass}
             onRemove={removeAllow}
             onClose={() => setPermsOpen(false)}
           />

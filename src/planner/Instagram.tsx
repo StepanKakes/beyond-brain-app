@@ -36,7 +36,7 @@ const TRIALY: { value: Trial; label: string; kratce: string; hint: string }[] = 
   { value: 'auto', label: 'Trial, pustí ho Instagram', kratce: 'Trial, pustí Instagram', hint: 'Nejdřív jen lidem, kteří tě nesledují. Když se mu bude dařit, Instagram ho pustí i sledujícím' },
 ];
 
-const dotyk = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+export const dotyk = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
 function vychoziCas(datum: string | null): string {
   const den = datum && datum >= prahaDen() ? datum : prahaDenZa(1);

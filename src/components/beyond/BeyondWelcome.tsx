@@ -45,23 +45,23 @@ type Suggestion = { tag: string; text: string; prompt: string };
 const SUGGESTIONS: Suggestion[] = [
   {
     tag: 'Přehled',
-    text: 'Shrň mi tento týden u mých klientů a na co se zaměřit.',
-    prompt: 'Shrň mi tento týden u mých klientů — co je nového a na co se mám zaměřit?',
+    text: 'Shrň mi tento týden u mých klientů a na co se zaměřit',
+    prompt: 'Shrň mi tento týden u mých klientů, co je nového a na co se mám zaměřit?',
   },
   {
     tag: 'Příprava',
-    text: 'Připrav mě na dnešní call — kontext, úkoly, návrhy.',
+    text: 'Připrav mě na dnešní call: kontext, úkoly, návrhy',
     prompt: 'Připrav mě na dnešní call: shrň kontext klienta, otevřené úkoly a navrhni, co probrat.',
   },
   {
     tag: 'Obsah',
-    text: 'Naplánuj obsah na příští týden pro vybraného klienta.',
-    prompt: 'Pojďme naplánovat obsah na příští týden — nejdřív se zeptej, pro kterého klienta.',
+    text: 'Naplánuj obsah na příští týden pro vybraného klienta',
+    prompt: 'Pojďme naplánovat obsah na příští týden, nejdřív se zeptej, pro kterého klienta.',
   },
   {
     tag: 'Zápis',
-    text: 'Zapiš poznámky z posledního callu jako úkol do Notionu.',
-    prompt: 'Zapiš poznámky z posledního callu jako úkol do Notionu — nejdřív se zeptej ke komu patří.',
+    text: 'Zapiš poznámky z posledního callu jako úkol do Notionu',
+    prompt: 'Zapiš poznámky z posledního callu jako úkol do Notionu, nejdřív se zeptej ke komu patří.',
   },
 ];
 
