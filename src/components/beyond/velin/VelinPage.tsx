@@ -26,6 +26,9 @@ import { Empty, LiveCall, formatTime, usePolled } from './bits';
 import TaskEditor, { Avatar, isoPlus } from './TaskEditor';
 import { askWhy } from '../ui/ask';
 import StoryViewer from './StoryViewer';
+import PixelCheck from '../motion/PixelCheck';
+import { RowMotion, useRow } from '../motion/RowMotion';
+import TabSlide from '../motion/TabSlide';
 
 /**
  * Beyond Brain — the morning screen.
@@ -50,12 +53,6 @@ const DUE: Record<Task['dueKind'], number> = { over: 0, today: 1, '': 2 };
 function sortTasks(list: Task[]): Task[] {
   return list.slice().sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.priority - b.priority || DUE[a.dueKind] - DUE[b.dueKind]);
 }
-
-const CHECK = (
-  <svg viewBox="0 0 12 12" aria-hidden="true">
-    <path d="M2.6 6.4 L5.1 8.9 L9.6 3.6" />
-  </svg>
-);
 
 /** What kind of thing the brain prepared, in one word. */
 function prepKind(kind: string, prep: { images?: string[] | null; clip?: string | null }): string {
@@ -271,31 +268,35 @@ function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpe
   people: Ukoly['people'];
   clients: Ukoly['clients'];
   me: string;
-  onState: (task: Task, next: Task['state']) => void;
-  onRemove: (task: Task) => void;
+  onState: (task: Task, next: Task['state'], played?: Promise<void>) => void;
+  onRemove: (task: Task, played?: Promise<void>) => void;
   onReload: () => void;
   onOpenFile: (path: string) => void;
   onOpenClient: (slug: string) => void;
 }) {
-  const [pop, setPop] = useState(false);
   const [editing, setEditing] = useState(false);
   const createdBy = String(task.createdBy || '');
   const by = createdBy === 'agent' || createdBy.includes('-') ? 'od brainu' : createdBy && createdBy !== task.owner ? `zadal ${people.find((p) => p.key === createdBy)?.displayName || createdBy}` : null;
+  const row = useRow();
+  const mark = useRef<HTMLButtonElement>(null);
+  const state = row.ticking ? 'done' : task.state;
+  // Na server to jde hned, seznam se přeskládá, až se odškrtnutí dohraje.
   const fire = (next: Task['state']) => {
-    setPop(true);
-    setTimeout(() => setPop(false), 400);
-    onState(task, next);
+    if (row.ticking) return;
+    onState(task, next, next === 'done' ? row.tick(mark.current) : row.fold());
   };
+  const drop = () => onRemove(task, row.crumble());
   if (editing && !task.virtual) {
     return (
-      <div className="bb-uk__row bb-uk__row--edit">
-        <TaskEditor task={task} people={people} clients={clients} onClose={() => setEditing(false)} onSaved={onReload} onRemove={() => onRemove(task)} />
+      <div ref={row.ref} className="bb-uk__row bb-uk__row--edit">
+        <TaskEditor task={task} people={people} clients={clients} onClose={() => setEditing(false)} onSaved={onReload} onRemove={drop} />
       </div>
     );
   }
   return (
     <div
-      className={`bb-uk__row${task.state === 'work' ? ' bb-uk__row--work' : task.state === 'done' ? ' bb-uk__row--done' : ''}`}
+      ref={row.ref}
+      className={`bb-uk__row${row.ticking ? ' is-ticking' : ''}${task.state === 'work' ? ' bb-uk__row--work' : task.state === 'done' ? ' bb-uk__row--done' : ''}`}
       role={task.virtual ? undefined : 'button'}
       tabIndex={task.virtual ? undefined : 0}
       onClick={task.virtual ? undefined : () => setEditing(true)}
@@ -305,20 +306,21 @@ function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpe
       }}
     >
       <button
+        ref={mark}
         type="button"
-        className={`bb-uk__chk bb-uk__chk--p${task.priority}${task.state !== 'none' ? ` bb-uk__chk--${task.state}` : ''}${pop ? ' bb-uk__chk--pop' : ''}`}
+        className={`bb-uk__chk bb-uk__chk--p${task.priority}${state !== 'none' ? ` bb-uk__chk--${state}` : ''}`}
         aria-label={task.state === 'done' ? 'Vrátit' : 'Hotovo (pravé tlačítko: pracuje se)'}
         title={task.state === 'done' ? 'Vrátit' : 'Levým hotovo, pravým pracuje se'}
-        onClick={() => fire(task.state === 'done' ? 'none' : 'done')}
+        onClick={(e) => { e.stopPropagation(); fire(task.state === 'done' ? 'none' : 'done'); }}
         onContextMenu={(e) => {
           e.preventDefault();
           fire(task.state === 'work' ? 'none' : 'work');
         }}
       >
-        {CHECK}
+        {state === 'done' && <PixelCheck arriving={row.ticking} />}
       </button>
       <div className="bb-uk__body">
-        <div className="bb-uk__t"><Linkify text={task.text} onOpenFile={onOpenFile} /></div>
+        <div className="bb-uk__t"><span className="bb-strike"><Linkify text={task.text} onOpenFile={onOpenFile} /></span></div>
         <div className="bb-uk__meta" onClick={(e) => e.stopPropagation()} role="presentation">
           {task.client && (
             <button type="button" className="bb-uk__who" onClick={() => task.client && onOpenClient(task.client.slug)} title="Otevřít klienta">
@@ -328,7 +330,7 @@ function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpe
           {task.note && <span><Linkify text={task.note} onOpenFile={onOpenFile} /></span>}
           {by && <span className={by === 'od brainu' ? 'bb-uk__brain' : ''}>{by}</span>}
           {!task.virtual && (
-            <button type="button" className="bb-uk__x" onClick={() => onRemove(task)} aria-label="Smazat úkol">
+            <button type="button" className="bb-uk__x" onClick={drop} aria-label="Smazat úkol">
               smazat
             </button>
           )}
@@ -568,6 +570,8 @@ const MODES = [
   { key: 'klienti', label: 'Klienti' },
 ];
 
+const placeIn = (items: { key: string }[], key: string) => items.findIndex((item) => item.key === key);
+
 export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Props) {
   const loadVelin = useCallback(() => fetchVelin(), []);
   const loadUkoly = useCallback(() => fetchUkoly(), []);
@@ -595,19 +599,20 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
   const people = ukoly.data?.people || [];
   const viewedPerson = view === 'me' ? me : view === 'all' || view === 'ready' ? null : view;
 
-  const setState = async (task: Task, next: Task['state']) => {
-    setLocal((cur) => (cur || tasks).map((t) => (t.id === task.id ? { ...t, state: next } : t)));
-    try {
-      await patchTask(task.id, { state: next });
-    } finally {
-      setTimeout(() => void ukoly.reload(), next === 'done' ? 450 : 250);
-    }
+  // Čerstvá data uprostřed odškrtávání by dalšímu řádku sebrala konec, počkají na poslední.
+  const playing = useRef(0);
+  const settle = async (saved: Promise<unknown>, played: Promise<void> | undefined, change: (list: Task[]) => Task[]) => {
+    playing.current += 1;
+    await played;
+    setLocal((cur) => change(cur || tasks));
+    await saved.catch(() => undefined);
+    playing.current -= 1;
+    if (!playing.current) void ukoly.reload();
   };
-  const remove = async (task: Task) => {
-    setLocal((cur) => (cur || tasks).filter((t) => t.id !== task.id));
-    await deleteTask(task.id).catch(() => {});
-    void ukoly.reload();
-  };
+  const setState = (task: Task, next: Task['state'], played?: Promise<void>) =>
+    void settle(patchTask(task.id, { state: next }), played, (list) => list.map((t) => (t.id === task.id ? { ...t, state: next } : t)));
+  const remove = (task: Task, played?: Promise<void>) =>
+    void settle(deleteTask(task.id), played, (list) => list.filter((t) => t.id !== task.id));
   const openFile = (path: string) => window.dispatchEvent(new CustomEvent('beyond:open-file', { detail: { path } }));
 
   const visible = sortTasks(
@@ -638,7 +643,9 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
             <Tabs items={MODES} value={mode} onChange={setMode} />
             <button type="button" className="bb-pill" onClick={onOpenChat}>Řekni agentovi</button>
           </header>
-          <BoardPage mode={mode === 'tym' ? 'lide' : mode === 'stav' ? 'stav' : 'klienti'} onOpenClient={onOpenClient} />
+          <TabSlide key="face" at={mode} place={placeIn(MODES, mode)} className="bb-vel__face">
+            <BoardPage mode={mode === 'tym' ? 'lide' : mode === 'stav' ? 'stav' : 'klienti'} onOpenClient={onOpenClient} />
+          </TabSlide>
         </div>
       </div>
     );
@@ -657,6 +664,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
 
         {calls?.live.map((c) => <LiveCall key={c.uid} call={c} />)}
 
+        <TabSlide key="face" at={mode} place={placeIn(MODES, mode)} className="bb-vel__face">
         <div className="bb-uk__grid">
           <div>
             <QuickAdd me={me} owner={viewedPerson || me} people={people} onAdded={() => void ukoly.reload()} />
@@ -679,6 +687,8 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
               </span>
             </div>
 
+            <RowMotion view={`${view}:${when}:${showDone}`} ready={Boolean(ukoly.data)}>
+            <TabSlide at={`${when}:${view}`} place={placeIn(WHENS, when) * 100 + (view === 'me' ? placeIn(people, me) : viewedPerson ? placeIn(people, view) : view === 'all' ? 98 : 99)}>
             {ukoly.error && !ukoly.data && <Empty>Úkoly se nenačetly: {ukoly.error}</Empty>}
             {ukoly.loading && !ukoly.data && <TasksWaiting />}
 
@@ -710,6 +720,8 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
                 {showDone && <div className="bb-uk__box bb-enter">{done.map((t) => <TaskRow key={t.id} task={t} {...rowProps} />)}</div>}
               </div>
             )}
+            </TabSlide>
+            </RowMotion>
           </div>
 
           <aside className="bb-uk__rail">
@@ -779,6 +791,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
             </div>
           </aside>
         </div>
+        </TabSlide>
       </div>
     </div>
   );

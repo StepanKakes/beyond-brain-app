@@ -12,6 +12,7 @@ import PixelStream from '../components/beyond/bits/PixelStream';
 import { Icon } from '../mobile/icons';
 
 import { IG_PATH, PLANNER_PATH, casLabel, denLabel, jinePasmo, kdyLabel, mistniCas, prahaDen, prahaDenZa, zPrahy, type IgPost, type PlannerCard, type Request } from './model';
+import BusyLabel from '../components/beyond/motion/BusyLabel';
 
 type Ticket = { path: string; typ: 'foto' | 'video'; uploadUrl: string };
 type Trial = 'manual' | 'auto' | null;
@@ -179,7 +180,7 @@ function Potvrzeni({
     <div className="pl-ig-confirm" role="alertdialog" aria-label={text}>
       <p>{text}</p>
       <button type="button" className={`pl-btn pl-ig-wide ${danger ? 'is-danger' : 'is-primary'}`} disabled={busy} onClick={onAno}>
-        {busy ? 'Pracuju' : ano}
+        <BusyLabel busy={Boolean(busy)} during="Pracuju">{ano}</BusyLabel>
       </button>
       <button type="button" className="pl-btn pl-ig-wide" disabled={busy} onClick={onNe}>
         {ne}
@@ -628,7 +629,7 @@ function Naplanovany({ post, datum, request, onPost }: { post: IgPost; datum: st
                 disabled={busy || vMinulosti(cas) || cas === prahaMistne(post.naplanovano_na)}
                 onClick={() => void zmen({ naplanovano_na: zPrahy(cas) }, zavri)}
               >
-                {busy ? 'Ukládám' : 'Uložit čas'}
+                <BusyLabel busy={busy} during="Ukládám">Uložit čas</BusyLabel>
               </button>
             </div>
           </div>
@@ -659,7 +660,7 @@ function Naplanovany({ post, datum, request, onPost }: { post: IgPost; datum: st
                 disabled={busy || pocetHashtagu(text) > MAX_HASHTAGU || text === post.popisek}
                 onClick={() => void zmen({ popisek: text }, zavri)}
               >
-                {busy ? 'Ukládám' : 'Uložit popisek'}
+                <BusyLabel busy={busy} during="Ukládám">Uložit popisek</BusyLabel>
               </button>
             </div>
           </>

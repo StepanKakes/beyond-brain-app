@@ -14,6 +14,7 @@ import { clearCache, refresh, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH, meKey } from './Today';
 import type { Counts, KpiMetric, KpiPeriod, KpiResponse, MozekItem, ObsahItem, TasksResponse } from './types';
 import { Empty, LinkRow, Markdown, PeriodStepper, Picker, PushedBar, Section, Sheet, Skeleton, TabScreen, toast } from './ui';
+import BusyLabel from '../components/beyond/motion/BusyLabel';
 
 const VELIN = '/api/beyond/velin';
 
@@ -187,7 +188,7 @@ function MozekSheet({ item, onClose, onDone }: { item: MozekItem; onClose: () =>
           Zahodit
         </Button>
         <Button variant="filled" disabled={busy} onClick={() => void act('schvalit')}>
-          Schválit
+          <BusyLabel busy={busy} during="Schvaluju">Schválit</BusyLabel>
         </Button>
       </div>
     </Sheet>
@@ -408,7 +409,7 @@ export function ObsahDetailScreen({ id }: { id: string }) {
               })
             }
           >
-            {next.label}
+            <BusyLabel busy={busy} during="Ukládám">{next.label}</BusyLabel>
           </Button>
         ) : null}
       </footer>

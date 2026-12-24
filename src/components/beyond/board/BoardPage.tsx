@@ -17,6 +17,7 @@ import { fetchBoard, moveClient, type BoardData } from './api';
 import { patchTask, createQuick } from '../velin/api';
 import { TaskDialog } from '../velin/TaskEditor';
 import type { Task } from '../velin/api';
+import { RowMotion } from '../motion/RowMotion';
 
 const UNASSIGNED = '__nikdo__';
 
@@ -51,7 +52,9 @@ export default function BoardPage({ mode, onOpenClient }: { mode: 'lide' | 'stav
   const Tasks = mode === 'lide' ? TeamBoard : StateBoard;
   return (
     <>
-      <Tasks data={data} onReload={load} setBusy={setBusy} onOpenTask={setOpened} />
+      <RowMotion view={mode} ready>
+        <Tasks data={data} onReload={load} setBusy={setBusy} onOpenTask={setOpened} />
+      </RowMotion>
       <AnimatePresence>
         {opened && (
           <TaskDialog
@@ -136,10 +139,10 @@ function TeamBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; o
     }
   };
 
-  const toggle = async (task: Task, next: Task['state']) => {
+  const toggle = async (task: Task, next: Task['state'], played: Promise<void>) => {
     setBusy(true);
     try {
-      await patchTask(task.id, { state: next });
+      await Promise.all([patchTask(task.id, { state: next }), played]);
       await onReload();
     } finally {
       setBusy(false);
@@ -179,7 +182,7 @@ function TeamBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; o
                   task={t}
                   dragging={drag === t.id}
                   onOpen={() => onOpenTask(t)}
-                  onToggle={(next) => void toggle(t, next)}
+                  onToggle={(next, played) => void toggle(t, next, played)}
                   onDragStart={(e) => { e.dataTransfer.setData('text/beyond-task', t.id); e.dataTransfer.effectAllowed = 'move'; setDrag(t.id); }}
                   onDragEnd={() => setDrag(null)}
                 />
@@ -214,10 +217,10 @@ function StateBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; 
   const [adding, setAdding] = useState<string | null>(null);
   const byPerson = useMemo(() => new Map(data.people.map((p) => [p.key, p])), [data.people]);
 
-  const move = async (id: string, state: Task['state']) => {
+  const move = async (id: string, state: Task['state'], played?: Promise<void>) => {
     setBusy(true);
     try {
-      await patchTask(id, { state });
+      await Promise.all([patchTask(id, { state }), played]);
       await onReload();
     } finally {
       setBusy(false);
@@ -259,7 +262,7 @@ function StateBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; 
                   person={byPerson.get(t.owner)}
                   dragging={drag === t.id}
                   onOpen={() => onOpenTask(t)}
-                  onToggle={(next) => void move(t.id, next)}
+                  onToggle={(next, played) => void move(t.id, next, played)}
                   onDragStart={(e) => { e.dataTransfer.setData('text/beyond-task', t.id); e.dataTransfer.effectAllowed = 'move'; setDrag(t.id); }}
                   onDragEnd={() => setDrag(null)}
                 />

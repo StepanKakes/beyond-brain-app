@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { themeWipe } from '../components/beyond/motion/themeWipe';
 
 const ThemeContext = createContext();
 
@@ -83,13 +84,15 @@ export const ThemeProvider = ({ children }) => {
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
+  /** Změna, kterou udělal člověk, přejede přes obrazovku. Systémová se jen přepne. */
+  const repaint = (dark) => {
+    if (dark !== isDarkMode) themeWipe(() => setIsDarkMode(dark));
+  };
+
   const toggleDarkMode = () => {
-    setIsDarkMode((prev) => {
-      const next = !prev;
-      // User manually toggling = explicit override; persist it
-      localStorage.setItem('theme', next ? 'dark' : 'light');
-      return next;
-    });
+    // User manually toggling = explicit override; persist it
+    localStorage.setItem('theme', isDarkMode ? 'light' : 'dark');
+    repaint(!isDarkMode);
   };
 
   // Allow the user to clear the override and go back to auto
@@ -102,10 +105,10 @@ export const ThemeProvider = ({ children }) => {
   const setTheme = (mode) => {
     if (mode === 'auto') {
       localStorage.removeItem('theme');
-      setIsDarkMode(systemPrefersDark());
+      repaint(systemPrefersDark());
     } else {
       localStorage.setItem('theme', mode);
-      setIsDarkMode(mode === 'dark');
+      repaint(mode === 'dark');
     }
   };
 

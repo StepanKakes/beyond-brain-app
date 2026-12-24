@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, SearchField, SegmentedControl } from 'glisse';
 
 import type { PromiseSide } from '../components/beyond/velin/api';
@@ -13,6 +13,8 @@ import { refresh, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH, TaskRow } from './Today';
 import type { BoardClient, BoardResponse, ClientFlag, ClientResponse, Signal, TasksResponse, TickedItem, TimelineItem } from './types';
 import { Empty, Initials, Markdown, PeriodStepper, PushedBar, Section, Sheet, Skeleton, TabScreen, plural, timeOf, toast } from './ui';
+import { land, nameOf, takeOff } from '../components/beyond/motion/flight';
+import TabSlide from '../components/beyond/motion/TabSlide';
 
 const BOARD_KEY = 'klienti';
 const BOARD_PATH = '/api/beyond/velin/board';
@@ -42,11 +44,14 @@ function ClientRow({ client, onDebts }: { client: BoardClient; onDebts?: () => v
   const hasDebts = client.openOurs + client.openTheirs > 0;
   return (
     <div className="m-row m-client">
-      <button type="button" className="m-client-main" onClick={() => navigate(`/m/klient/${encodeURIComponent(client.slug)}`)}>
-        <Initials name={client.name} />
+      <button type="button" className="m-client-main" onClick={(event) => {
+          takeOff(client.slug, client.name, event.currentTarget);
+          navigate(`/m/klient/${encodeURIComponent(client.slug)}`);
+        }}>
+        <Initials name={client.name} data-fly="face" />
         <span className="m-link-text">
           <span className="m-row-title" title={client.name}>
-            {client.name}
+            <span data-fly="name">{client.name}</span>
           </span>
           <span className="m-row-sub">
             {[weekLine(client, client.beforeStart), etapaLabel(client.etapa)].filter(Boolean).join(' · ')}
@@ -323,6 +328,10 @@ const humanKey = (key: string): string =>
   KEY_LABEL[key] ?? key.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toLocaleUpperCase('cs'));
 
 type Tab = 'prehled' | 'etapy' | 'sliby' | 'mereni' | 'vlajky';
+/** Náhled vlajky na jeden řádek: bez stavu, ten je v detailu, a bez značek markdownu. */
+const glance = (body: string) => body.replace(/^\*\*Stav:\*\*.*$/m, '').replace(/^\s*[-#>]+\s+/gm, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+
+const TABS: Tab[] = ['prehled', 'etapy', 'sliby', 'mereni', 'vlajky'];
 
 export function ClientDetailScreen({ slug }: { slug: string }) {
   const { data, error } = useResource<ClientResponse>(`klient.${slug}`, clientPath(slug));
@@ -339,7 +348,10 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
 
   const client = data?.client;
   const fallbackName = tasks.data?.clients.find((c) => c.slug === slug)?.name;
-  const title = client?.name || fallbackName || 'Klient';
+  const [clickedName] = useState(() => nameOf(slug));
+  const title = client?.name || fallbackName || clickedName || 'Klient';
+  const head = useRef<HTMLElement>(null);
+  useLayoutEffect(() => land(slug, head.current), [slug]);
   const open = (tasks.data?.tasks || []).filter((t) => t.client?.slug === slug && t.state !== 'done');
   const flags = client?.flags.filter((f) => f.open) || [];
   const measurements = client?.measurements || [];
@@ -372,9 +384,9 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
     <>
       <PushedBar title={title} />
       <div className="m-scroll m-client-detail">
-        <header className="m-client-head">
-          <Initials name={title} size={72} />
-          <h1 title={title}>{title}</h1>
+        <header className="m-client-head" ref={head}>
+          <Initials name={title} size={72} data-land="face" />
+          <h1 title={title}><span data-land="name">{title}</span></h1>
           {headLine ? <p>{headLine}</p> : null}
           <div className="m-client-actions">
             <button
@@ -420,6 +432,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
               />
             </div>
 
+            <TabSlide at={tab} place={TABS.indexOf(tab)}>
             {tab === 'prehled' ? (
               <>
                 {forPeople.length ? (
@@ -555,7 +568,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
                       <span className={`m-severity ${flag.severity}`} aria-hidden="true" />
                       <span className="m-link-text">
                         <span className="m-row-title">{flag.title}</span>
-                        {flag.body ? <span className="m-row-sub">{flag.body.replace(/\s+/g, ' ')}</span> : null}
+                        {flag.body ? <span className="m-row-sub">{glance(flag.body)}</span> : null}
                       </span>
                       <Icon name="right" size={16} />
                     </button>
@@ -565,6 +578,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
                 <Empty title="Žádné vlajky" />
               )
             ) : null}
+            </TabSlide>
           </>
         ) : null}
       </div>

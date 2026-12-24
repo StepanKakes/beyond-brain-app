@@ -22,6 +22,7 @@ import {
 
 import { createRutina, deleteRutina, fetchRutina, fetchRutiny, patchRutina, runRutina } from './api';
 import { Empty, usePolled } from './bits';
+import BusyLabel from '../motion/BusyLabel';
 
 /**
  * Beyond Brain — routines.
@@ -165,7 +166,7 @@ function RoutineDialog({
               disabled={busy || !form.title.trim() || !form.prompt.trim()}
               onClick={() => void save()}
             >
-              Uložit
+              <BusyLabel busy={busy} during="Ukládám" failed={Boolean(error)}>Uložit</BusyLabel>
             </button>
           </div>
         </div>

@@ -20,6 +20,9 @@ import {
   timeOf,
   toast,
 } from './ui';
+import PixelCheck from '../components/beyond/motion/PixelCheck';
+import { RowMotion, useRow } from '../components/beyond/motion/RowMotion';
+import TabSlide from '../components/beyond/motion/TabSlide';
 
 export const TASKS_KEY = 'ukoly';
 export const TASKS_PATH = '/api/beyond/velin/ukoly';
@@ -42,12 +45,16 @@ export function patchLocal(id: string, patch: Partial<Task>): void {
   );
 }
 
-export async function setTaskState(id: string, state: Task['state']): Promise<void> {
+export async function setTaskState(id: string, state: Task['state'], played?: Promise<void>): Promise<void> {
   // Odškrtnutí se projeví hned a server to potvrdí až potom.
   const before = readCache<TasksResponse>(TASKS_KEY)?.tasks.find((task) => task.id === id)?.state;
+  const saved = api(`${TASKS_PATH}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state } });
+  // Chyba se řeší až po dohrání, do té doby o ní nesmí prohlížeč křičet.
+  saved.catch(() => undefined);
+  await played;
   patchLocal(id, { state });
   try {
-    await api(`${TASKS_PATH}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state } });
+    await saved;
     if (state === 'done') {
       toast('Hotovo', {
         label: 'Vrátit',
@@ -87,20 +94,29 @@ const PREP_LABEL: Record<string, string> = {
 
 export function TaskRow({ task, showOwner }: { task: Task; showOwner?: string | null }) {
   const done = task.state === 'done';
+  const motion = useRow();
+  const mark = useRef<HTMLButtonElement>(null);
+  const checked = done || motion.ticking;
   const meta = [showOwner, task.client?.name].filter(Boolean).join(' · ');
   return (
-    <SwipeRow label="Smazat" disabled={task.virtual} onAction={() => removeTask(task)}>
-      <div className={`m-row m-task${done ? ' is-done' : ''}`}>
+    <div ref={motion.ref} className="m-moving">
+    <SwipeRow label="Smazat" disabled={task.virtual} onAction={() => void motion.crumble().then(() => removeTask(task))}>
+      <div className={`m-row m-task${done ? ' is-done' : ''}${motion.ticking ? ' is-ticking' : ''}`}>
         <button
+          ref={mark}
           type="button"
           className={`m-check p${task.priority}${task.state === 'work' ? ' is-work' : ''}`}
           role="checkbox"
-          aria-checked={done}
+          aria-checked={checked}
           aria-label={done ? 'Vrátit mezi nehotové' : 'Označit jako hotové'}
-          onClick={() => void setTaskState(task.id, done ? 'none' : 'done')}
-        />
+          onClick={() => {
+            if (!motion.ticking) void setTaskState(task.id, done ? 'none' : 'done', done ? motion.fold() : motion.tick(mark.current));
+          }}
+        >
+          {checked ? <PixelCheck arriving={motion.ticking} /> : null}
+        </button>
         <button type="button" className="m-row-main" onClick={() => navigate(`/m/ukol/${encodeURIComponent(task.id)}`)}>
-          <span className="m-row-title">{task.text}</span>
+          <span className="m-row-title"><span className="bb-strike">{task.text}</span></span>
           {task.dueLabel || meta || task.prep ? (
             <span className="m-task-meta">
               {task.dueLabel ? <span className={task.dueKind === 'over' ? 'is-over' : undefined}>{task.dueLabel}</span> : null}
@@ -111,6 +127,7 @@ export function TaskRow({ task, showOwner }: { task: Task; showOwner?: string | 
         </button>
       </div>
     </SwipeRow>
+    </div>
   );
 }
 
@@ -345,6 +362,7 @@ function AddTask({
 }
 
 type Scope = 'dnes' | 'brzy' | 'vse';
+const SCOPES: Scope[] = ['dnes', 'brzy', 'vse'];
 
 function savedWho(): string | null {
   return readCache<string>(WHO_KEY);
@@ -512,6 +530,8 @@ export function TodayScreen() {
       {!tasks.data && !tasks.error ? <Skeleton kind="tasks" rows={5} /> : null}
       {!tasks.data && tasks.error ? <Empty title="Úkoly se nenačetly">{tasks.error}</Empty> : null}
 
+      <RowMotion view={`${scope}:${person}:${showDone}`} ready={Boolean(tasks.data)}>
+      <TabSlide at={scope} place={SCOPES.indexOf(scope)}>
       {scope === 'dnes' ? (
         <>
           {upcoming ? <NextCall call={upcoming} /> : null}
@@ -587,6 +607,8 @@ export function TodayScreen() {
           {showDone && groups.done.length ? <Section>{groups.done.map(row)}</Section> : null}
         </>
       ) : null}
+      </TabSlide>
+      </RowMotion>
 
       <button type="button" className="m-fab" aria-label="Nový úkol" onClick={() => setAdding(true)}>
         <Icon name="plus" size={26} />

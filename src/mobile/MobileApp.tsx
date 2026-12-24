@@ -17,6 +17,7 @@ import { TaskDetail } from './TaskDetail';
 import { TASKS_KEY, TASKS_PATH, TodayScreen } from './Today';
 import { refresh } from './store';
 import { ToastHost, toast } from './ui';
+import BusyLabel from '../components/beyond/motion/BusyLabel';
 
 const TABS: { value: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { value: 'dnes', label: 'Dnes', icon: 'tasks' },
@@ -64,7 +65,7 @@ function Login() {
       />
       {error ? <p className="m-login-error">{error}</p> : null}
       <Button type="submit" variant="filled" disabled={busy || !username.trim() || !password}>
-        Přihlásit se
+        <BusyLabel busy={busy} during="Přihlašuju" failed={Boolean(error)}>Přihlásit se</BusyLabel>
       </Button>
     </form>
   );

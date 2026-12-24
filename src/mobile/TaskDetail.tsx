@@ -8,6 +8,8 @@ import { refresh, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH, patchLocal, removeTask, setTaskState } from './Today';
 import type { Prep, Task, TaskAction, TasksResponse } from './types';
 import { Empty, LinkRow, Markdown, Picker, PushedBar, Section, Sheet, toast } from './ui';
+import PixelCheck from '../components/beyond/motion/PixelCheck';
+import { burst } from '../components/beyond/motion/rows';
 
 const VELIN = '/api/beyond/velin';
 
@@ -215,8 +217,13 @@ function TaskView({ task, data }: { task: Task; data: TasksResponse }) {
             role="checkbox"
             aria-checked={done}
             aria-label={done ? 'Vrátit mezi nehotové' : 'Označit jako hotové'}
-            onClick={() => void setTaskState(task.id, done ? 'none' : 'done')}
-          />
+            onClick={(event) => {
+              if (!done) burst(event.currentTarget, getComputedStyle(event.currentTarget).color);
+              void setTaskState(task.id, done ? 'none' : 'done');
+            }}
+          >
+            {done ? <PixelCheck arriving /> : null}
+          </button>
           {task.virtual ? (
             <h2 className="m-detail-title">{task.text}</h2>
           ) : (

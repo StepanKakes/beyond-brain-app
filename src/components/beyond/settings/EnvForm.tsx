@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { saveSettings } from '../velin/api';
 import { toast } from '../ui/toast';
 import { Group } from './parts';
+import BusyLabel from '../motion/BusyLabel';
 
 export type SettingItem = {
   group: string;
@@ -31,7 +32,15 @@ export default function EnvForm({ title, items, onSaved }: { title?: string; ite
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Po uložení tlačítko ještě chvíli zůstane, aby bylo vidět potvrzení na něm.
+  const [saved, setSaved] = useState(false);
   const dirty = Object.keys(edits).length > 0;
+
+  useEffect(() => {
+    if (!saved) return undefined;
+    const timer = window.setTimeout(() => setSaved(false), 1100);
+    return () => window.clearTimeout(timer);
+  }, [saved]);
 
   const put = (key: string, value: string) =>
     setEdits((cur) => {
@@ -49,6 +58,7 @@ export default function EnvForm({ title, items, onSaved }: { title?: string; ite
       const restart = items.filter((i) => changed?.includes(i.key) && i.restart).map((i) => i.label);
       toast('Uloženo', restart.length ? `Restart služby potřebuje: ${restart.join(', ')}` : 'Platí hned');
       setEdits((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => !(k in values))));
+      setSaved(dirty);
       onSaved();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Uložení se nepovedlo');
@@ -90,11 +100,11 @@ export default function EnvForm({ title, items, onSaved }: { title?: string; ite
             </div>
           );
         })}
-        {(dirty || err) && (
+        {(dirty || err || saved) && (
           <div className="bb-sg__save">
             {err && <span className="bb-sg__err">{err}</span>}
-            <button type="button" className="bb-pill" disabled={busy} onClick={() => { setEdits({}); setErr(null); }}>Zahodit</button>
-            <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || !dirty}>Uložit</button>
+            <button type="button" className="bb-pill" disabled={busy || !(dirty || err)} onClick={() => { setEdits({}); setErr(null); }}>Zahodit</button>
+            <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || !dirty}><BusyLabel busy={busy} during="Ukládám" done="Uloženo" failed={Boolean(err)}>Uložit</BusyLabel></button>
           </div>
         )}
       </Group>

@@ -46,6 +46,8 @@ import {
   type Sloupec,
 } from './model';
 import './planner.css';
+import BusyLabel from '../components/beyond/motion/BusyLabel';
+import TabSlide from '../components/beyond/motion/TabSlide';
 
 /**
  * Content planner. Jedna komponenta pro web i mobil, ať se obojí chová stejně:
@@ -550,7 +552,7 @@ function AddCard({
           Zrušit
         </button>
         <button type="submit" className="pl-btn is-primary" disabled={!nazev.trim() || busy}>
-          Přidat kartu
+          <BusyLabel busy={busy} during="Přidávám">Přidat kartu</BusyLabel>
         </button>
       </div>
     </form>
@@ -1160,6 +1162,7 @@ export function Planner({
         </div>
       ) : null}
 
+      <TabSlide at={view} place={tabs.findIndex((tab) => tab.key === view)}>
       {view === 'navrhy' ? (
         <div className="pl-proposals">{proposals}</div>
       ) : !data ? (
@@ -1182,7 +1185,7 @@ export function Planner({
             </>
           )}
           <button type="button" className="pl-btn" disabled={importing} onClick={() => void pullFromNotion()}>
-            {importing ? 'Načítám, chvíli to trvá' : 'Načíst z Notionu'}
+            <BusyLabel busy={importing} during="Načítám, chvíli to trvá">Načíst z Notionu</BusyLabel>
           </button>
         </div>
       ) : view === 'board' ? (
@@ -1200,6 +1203,7 @@ export function Planner({
       ) : (
         <CalendarView cards={cards} ig={ig} draggable={draggable} onOpen={setOpenId} onAdd={setDraft} onSchedule={(id, datum) => patch(id, { datum })} />
       )}
+      </TabSlide>
 
       {open && options ? (
         <Panel expandable title={platformLabel(open.platforma) || 'Karta'} onClose={() => setOpenId(null)}>

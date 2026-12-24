@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import AuthErrorAlert from './AuthErrorAlert';
 import AuthInputField from './AuthInputField';
 import AuthScreenLayout from './AuthScreenLayout';
+import BusyLabel from '../../beyond/motion/BusyLabel';
 
 type SetupFormState = {
   username: string;
@@ -130,7 +131,7 @@ export default function SetupForm() {
             disabled={isSubmitting}
             className="beyond-pill disabled:opacity-50"
           >
-            {isSubmitting ? 'Zakládám…' : 'Vytvořit účet'}
+            <BusyLabel busy={isSubmitting} during="Zakládám" failed={Boolean(errorMessage)}>Vytvořit účet</BusyLabel>
           </button>
         </div>
       </form>

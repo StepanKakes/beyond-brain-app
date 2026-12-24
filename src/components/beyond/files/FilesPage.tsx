@@ -9,6 +9,7 @@ import { classifyFile } from '../beyondFilePaths';
 import { basename, createFile, dirname, fetchFile, fetchGraph, fetchTree, flattenFiles, type FilePayload, type Graph, type TreeNode } from './api';
 import FileGraph, { GROUP_LABEL, groupOf } from './FileGraph';
 import Dialog from '../ui/Dialog';
+import BusyLabel from '../motion/BusyLabel';
 
 /**
  * Beyond Brain — Soubory.
@@ -315,7 +316,7 @@ function NewReelDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
         {err && <p className="bb-sg__err">{err}</p>}
         <div className="bb-dialog__acts">
           <button type="button" className="bb-pill" onClick={onClose}>Zrušit</button>
-          <button type="submit" className="bb-pill bb-pill--primary" disabled={!slug || busy}>Založit</button>
+          <button type="submit" className="bb-pill bb-pill--primary" disabled={!slug || busy}><BusyLabel busy={busy} during="Zakládám" failed={Boolean(err)}>Založit</BusyLabel></button>
         </div>
       </form>
     </Dialog>

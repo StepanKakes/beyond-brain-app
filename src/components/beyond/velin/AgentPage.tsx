@@ -6,6 +6,7 @@ import CountUp from '../bits/CountUp';
 
 import { authenticatedFetch } from '../../../utils/api';
 import { Empty, SectionHead, ago, usePolled } from './bits';
+import TabSlide from '../motion/TabSlide';
 
 /**
  * Beyond Brain — what the agent did, and the switch that stops it.
@@ -514,6 +515,7 @@ export default function AgentPage() {
           onChange={(k) => pickTab(k as typeof tab)}
         />
 
+        <TabSlide at={tab} place={TABS.findIndex((t) => t.key === tab)} className="bb-stack">
         {tab === 'prehled' && (
           <MozekQueue onChange={() => void reload()} />
         )}
@@ -714,6 +716,7 @@ export default function AgentPage() {
         )}
 
         {tab === 'spotreba' && <UsageSection />}
+        </TabSlide>
 
       </div>
     </div>

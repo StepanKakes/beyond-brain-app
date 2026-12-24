@@ -9,6 +9,7 @@ import { Group, Row } from './settings/parts';
 import { RowsWaiting } from './settings/RowsWaiting';
 import { applyToCurrentChat } from './beyondConnectorsApi';
 import type { Connector, ConnectorStatus, Preset } from './beyondConnectorsApi';
+import BusyLabel from './motion/BusyLabel';
 
 /**
  * Beyond Brain — Konektory (MCP servery), jedna oblast nastavení.
@@ -401,7 +402,7 @@ function ConnectorRow({
           <input id={`bb-oauth-finish-${c.id}`} className="bb-inp" type="url" value={manual.url} onChange={(e) => manual.setUrl(e.target.value)} placeholder={`${manual.redirectUri}?code=…`} />
           <div className="bb-dialog__acts">
             <button type="button" className="bb-pill" disabled={busy} onClick={manual.onCancel}>Zrušit</button>
-            <button type="button" className="bb-pill bb-pill--primary" disabled={busy || !manual.url.trim()} onClick={manual.onFinish}>Dokončit</button>
+            <button type="button" className="bb-pill bb-pill--primary" disabled={busy || !manual.url.trim()} onClick={manual.onFinish}><BusyLabel busy={busy} during="Dokončuju">Dokončit</BusyLabel></button>
           </div>
         </div>
       )}
@@ -413,7 +414,7 @@ function ConnectorRow({
           <div className="bb-cn__acts">
             {c.enabled && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onApply}>Použít v otevřeném chatu</button>}
             {c.auth === 'oauth' && !needsConnect && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onConnect}>Přihlásit znovu</button>}
-            {isRemote && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onTest}>Vyzkoušet spojení</button>}
+            {isRemote && <button type="button" className="bb-pill bb-pill--sm" disabled={busy} onClick={onTest}><BusyLabel busy={busy} during="Zkouším" done="Vyzkoušeno" failed={c.status === 'error'}>Vyzkoušet spojení</BusyLabel></button>}
             <HoldToDelete onDelete={onRemove} disabled={busy} doneLabel="Odebráno">Podrž a odeber</HoldToDelete>
           </div>
         </div>

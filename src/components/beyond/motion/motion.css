@@ -1,0 +1,36 @@
+/* Tlačítko, které na něco čeká */
+button[data-phase] { position: relative; overflow: hidden; }
+button[data-busy]:disabled, button[data-phase='done']:disabled { opacity: 1; cursor: progress; }
+.bb-busy__c { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bb-busy { position: relative; display: inline-grid; place-items: center; }
+.bb-busy > span { grid-area: 1 / 1; white-space: nowrap; transition: opacity .18s ease, transform .3s var(--bb-ease, cubic-bezier(.22, 1, .36, 1)); }
+.bb-busy > span[aria-hidden='true'] { opacity: 0; transform: translateY(5px); }
+.bb-busy__done { display: inline-flex; align-items: center; gap: 7px; }
+.bb-busy__done > i { width: 14px; height: 12px; }
+
+/* Fajfka ze čtverečků */
+.bb-tick { display: block; flex: none; overflow: visible; fill: currentColor; }
+.bb-tick.is-arriving rect { animation: bbTickIn .36s cubic-bezier(.34, 1.4, .64, 1) calc(var(--i) * 28ms) backwards; }
+@keyframes bbTickIn { from { opacity: 0; transform: translateY(4px); } }
+
+/* Přeškrtnutí jede po řádcích textu, ne přes celý blok */
+.bb-strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 56% / 0 1.5px; }
+.is-ticking .bb-strike { background-size: 100% 1.5px; transition: background-size .34s cubic-bezier(.22, 1, .36, 1) .1s; }
+
+/* Jméno a kolečko klienta čekají na kopii, která k nim letí */
+[data-landing~='name'] [data-land='name'], [data-landing~='face'] [data-land='face'] { visibility: hidden; }
+
+/* Obsah pod záložkami */
+.bb-slide { position: relative; }
+.bb-slide__ghost { position: absolute; inset: 0 0 auto; pointer-events: none; z-index: 1; }
+
+/* Změna motivu: starý vzhled stojí, nový se přes něj odkrývá */
+[data-wipe]::view-transition-old(root), [data-wipe]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+[data-wipe]::view-transition-new(root) { z-index: 1; }
+/* Barvy uvnitř nesmí dobíhat zvlášť, měnily by se podruhé pod hranou */
+[data-wipe] *, [data-wipe] *::before, [data-wipe] *::after { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-tick.is-arriving rect { animation: none; }
+  .bb-busy > span, .is-ticking .bb-strike { transition: none; }
+}

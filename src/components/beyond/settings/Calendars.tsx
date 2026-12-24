@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import Dialog from '../ui/Dialog';
 import { fetchGoogleStatus, fetchVelin, saveSettings, startGoogle, type GoogleStatus, type Velin } from '../velin/api';
 import { Group, Row } from './parts';
+import BusyLabel from '../motion/BusyLabel';
 
 /** Kalendáře: Google účet na plánování schůzek a společný Beyond kalendář. */
 
@@ -106,7 +107,7 @@ function CalendarDialog({ connected, problem, onClose, onSaved }: { connected: b
         <div className="bb-dialog__acts">
           {connected && <button type="button" className="bb-pill bb-pill--danger" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => void save('')}>Odpojit</button>}
           <button type="button" className="bb-pill" onClick={onClose}>Zrušit</button>
-          <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || !valid}>Napojit</button>
+          <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || !valid}><BusyLabel busy={busy} during="Napojuju" failed={Boolean(err)}>Napojit</BusyLabel></button>
         </div>
       </form>
     </Dialog>

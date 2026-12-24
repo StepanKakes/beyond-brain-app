@@ -132,7 +132,7 @@
 .bb-tc__chk {
   flex: none; width: 16px; height: 16px; margin-top: 1px;
   border: 1.6px solid var(--c, var(--bb-ink3)); border-radius: 50%;
-  background: none; padding: 0; cursor: pointer;
+  background: none; padding: 0; cursor: pointer; display: grid; place-items: center;
   transition: background var(--bb-t-fast) var(--bb-spring), border-color var(--bb-t-fast) var(--bb-spring);
 }
 .bb-tc__chk:hover { background: color-mix(in srgb, var(--c, var(--bb-ink3)) 18%, transparent); }
@@ -141,7 +141,7 @@
 .bb-tc__chk--p3 { --c: var(--bb-p3); }
 .bb-tc__chk--p4 { --c: var(--bb-p4); }
 .bb-tc__chk--work { background: var(--bb-work); border-color: var(--bb-work); }
-.bb-tc__chk--done { background: var(--c, var(--bb-ink3)); border-color: var(--c, var(--bb-ink3)); }
+.bb-tc__chk--done { background: none; border-color: transparent; color: var(--c, var(--bb-ink3)); }
 
 /* --- client card ---------------------------------------------------------- */
 .bb-cc__top { display: flex; align-items: center; gap: 6px; }

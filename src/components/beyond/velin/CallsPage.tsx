@@ -6,6 +6,7 @@ import { fetchCalls, type Call, type CallsPage as CallsData } from './api';
 import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 import { Empty, LiveCall, SectionHead, formatTime, usePolled } from './bits';
+import TabSlide from '../motion/TabSlide';
 
 /**
  * Beyond Brain — booked calls.
@@ -124,6 +125,7 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
           />
         </header>
 
+        <TabSlide at={who} place={data.people.findIndex((p) => p.key === who)} className="bb-stack">
         {data.error && <Empty>Cal.com hlásí: {data.error}</Empty>}
 
         {data.live.map((c) => (
@@ -161,6 +163,7 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
             </section>
           ))
         )}
+        </TabSlide>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import GlideSelect from '../bits/GlideSelect';
 import Dialog from '../ui/Dialog';
 
 import { deleteTask, patchTask, type Task, type Ukoly } from './api';
+import { crumble } from '../motion/rows';
 
 /** Úprava úkolu: v seznamu přímo v řádku, na tabuli v okně. */
 
@@ -187,8 +188,9 @@ export function TaskDialog({ task, people, clients, onClose, onChanged }: {
   onChanged: () => void;
 }) {
   const remove = () => {
-    void deleteTask(task.id).catch(() => {}).then(onChanged);
+    const card = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(task.id)}"]`);
     onClose();
+    void Promise.all([deleteTask(task.id).catch(() => {}), crumble(card)]).then(onChanged);
   };
   return (
     <Dialog title={task.client ? task.client.name : 'Úkol'} onClose={onClose}>

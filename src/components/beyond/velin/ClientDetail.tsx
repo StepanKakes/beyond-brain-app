@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import MarkdownDoc from '../editor/MarkdownDoc';
 import { ArrowLeft, ChevronDown, ExternalLink, MessageSquare } from '../icons';
 import PixelField, { Px } from '../bits/PixelField';
@@ -29,6 +29,8 @@ import {
   usePolled,
 } from './bits';
 import { EtapaSelect, EtapyBoard } from './Etapy';
+import { land, nameOf } from '../motion/flight';
+import TabSlide from '../motion/TabSlide';
 
 /**
  * Beyond Brain — one client, in full.
@@ -66,16 +68,21 @@ export default function ClientDetail({
   };
   const [tab, setTab] = useState<Tab>('overview');
   const [showHidden, setShowHidden] = useState(false);
+  // Jméno je známé už z kliknutí, na data čekat nemusí.
+  const [clickedName] = useState(() => nameOf(slug));
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => land(slug, page.current), [slug]);
 
   if (loading && !data) {
     return (
-      <div className="bb-vel">
+      <div className="bb-vel" ref={page}>
         <div className="bb-vel__in">
           <BackLink onBack={onBack} />
+          {clickedName && <h1 className="bb-vel__title bb-cl__early"><span data-land="name">{clickedName}</span></h1>}
           <PixelField className="bb-stack" label="Čtu klienta">
             <div className="bb-vel__head">
               <div className="bb-uk__wait">
-                <Px w={197} h={23} />
+                {clickedName ? <span className="bb-cl__gap" /> : <Px w={197} h={23} />}
                 <Px w={263} />
               </div>
               <Px w={155} h={29} />
@@ -129,13 +136,13 @@ export default function ClientDetail({
   ];
 
   return (
-    <div className="bb-vel">
+    <div className="bb-vel" ref={page}>
       <div className="bb-vel__in">
         <BackLink onBack={onBack} />
 
         <header className="bb-vel__head">
           <div>
-            <h1 className="bb-vel__title">{c.name}</h1>
+            <h1 className="bb-vel__title"><span data-land="name">{c.name}</span></h1>
             <p className="bb-vel__sub">
               {c.programWeek != null ? `Týden ${c.programWeek}` : 'Týden neznámý'}
               {c.totalWeeks ? ` z ${c.totalWeeks}` : ''}
@@ -170,7 +177,7 @@ export default function ClientDetail({
 
         <Tabs label="Části klienta" items={tabs} value={tab} onChange={(k) => setTab(k as Tab)} />
 
-        <div key={tab} className="bb-stack bb-enter">
+        <TabSlide at={tab} place={tabs.findIndex((t) => t.key === tab)} className="bb-stack">
           {tab === 'overview' && (
             <>
             {forPeople.length > 0 && (
@@ -280,7 +287,7 @@ export default function ClientDetail({
           {tab === 'promises' && <Promises detail={data} />}
           {tab === 'metrics' && <Metrics detail={data} />}
           {tab === 'flags' && <Flags detail={data} />}
-        </div>
+        </TabSlide>
       </div>
     </div>
   );

@@ -666,7 +666,7 @@ export function PeriodStepper({
 }
 
 /** Iniciály místo fotky. */
-export function Initials({ name, size = 40 }: { name: string; size?: number }) {
+export function Initials({ name, size = 40, ...rest }: { name: string; size?: number; 'data-fly'?: string; 'data-land'?: string }) {
   const letters = name
     .split(/\s+/)
     .filter(Boolean)
@@ -675,7 +675,7 @@ export function Initials({ name, size = 40 }: { name: string; size?: number }) {
     .join('')
     .toLocaleUpperCase('cs');
   return (
-    <span className="m-initials" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">
+    <span {...rest} className="m-initials" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">
       {letters}
     </span>
   );

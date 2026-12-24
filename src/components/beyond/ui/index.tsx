@@ -20,18 +20,20 @@ type Tone = 'plain' | 'urgent' | 'watch' | 'work' | 'done' | 'p1' | 'p2' | 'p3' 
 
 /** A raised surface. `onClick` makes the whole thing the target, not its text. */
 export function Card({
-  children, onClick, className = '', dragging, title, ...rest
+  children, onClick, className = '', dragging, title, box, ...rest
 }: {
   children: ReactNode;
+  box?: React.Ref<HTMLDivElement>;
   onClick?: () => void;
   className?: string;
   dragging?: boolean;
   title?: string;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick' | 'title'>) {
   const cls = `bb-c${onClick ? ' bb-c--act' : ''}${dragging ? ' bb-c--drag' : ''} ${className}`.trim();
-  if (!onClick) return <div className={cls} title={title} {...rest}>{children}</div>;
+  if (!onClick) return <div ref={box} className={cls} title={title} {...rest}>{children}</div>;
   return (
     <div
+      ref={box}
       className={cls}
       role="button"
       tabIndex={0}

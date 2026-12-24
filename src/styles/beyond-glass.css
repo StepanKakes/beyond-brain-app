@@ -339,6 +339,10 @@ body { background: var(--bb-bg) !important; color: var(--bb-ink); font-family: v
 .bb-vel__in { max-width: 1080px; margin: 0 auto; padding: 24px 28px 96px; display: flex; flex-direction: column; gap: 28px; }
 @media (max-width: 720px) { .bb-vel__in { padding: 16px 14px 72px; gap: 20px; } }
 
+.bb-vel__face { display: flex; flex-direction: column; gap: inherit; }
+.bb-cl__early { margin-bottom: calc(-28px - 1.15em); }
+.bb-cl__gap { display: block; height: calc(var(--bb-fs-xxl) * 1.15 - 8px); }
+@media (max-width: 720px) { .bb-cl__early { margin-bottom: calc(-20px - 1.15em); } }
 .bb-vel__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bb-vel__title { font-family: var(--bb-display); font-size: var(--bb-fs-xxl); font-weight: 600; line-height: 1.15; letter-spacing: -.022em; color: var(--bb-ink); margin: 0; }
 .bb-vel__title em { font-style: italic; }
@@ -516,14 +520,7 @@ button.bb-today__name:hover { text-decoration: underline; text-underline-offset:
 .bb-uk__chk--p3 { border-color: var(--bb-p3); background: var(--bb-p3-soft); --c: var(--bb-p3); }
 .bb-uk__chk:hover { transform: scale(1.1); }
 .bb-uk__chk--work { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); }
-.bb-uk__chk--done { background: var(--c); }
-.bb-uk__chk svg { width: 11px; height: 11px; display: block; }
-.bb-uk__chk svg path { stroke: #fff; stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; }
-.bb-uk__chk--done svg path { stroke-dashoffset: 0; transition: stroke-dashoffset .28s ease .05s; }
-.bb-uk__chk--pop { animation: bbUkPop .38s var(--bb-spring); }
-.bb-uk__chk--pop::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c); animation: bbUkRing .45s ease-out forwards; }
-@keyframes bbUkPop { 0% { transform: scale(.85); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
-@keyframes bbUkRing { 0% { opacity: .7; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.7); } }
+.bb-uk__chk--done { background: none; border-color: transparent; color: var(--c); }
 .bb-uk__t { font-size: var(--bb-fs-m); font-weight: 500; line-height: 1.35; color: var(--bb-ink); }
 .bb-uk__meta { display: flex; flex-wrap: wrap; gap: 3px 9px; margin-top: 1px; font-size: var(--bb-fs-xs); color: var(--bb-ink3); align-items: center; }
 /* The client a task belongs to. Its own class: .bb-uk__cl is also the wide
@@ -598,8 +595,6 @@ button.bb-uk__who { display: block; max-width: 100%; overflow: hidden; text-over
 .bb-uk__focus { font-size: var(--bb-fs-m); color: var(--bb-ink); }
 .bb-uk__focus small { display: block; color: var(--bb-ink3); font-size: var(--bb-fs-s); }
 .bb-uk__nx { font-size: var(--bb-fs-s); color: var(--bb-ink2); }
-@media (prefers-reduced-motion: reduce) { .bb-uk__chk--pop, .bb-uk__chk--pop::after { animation: none; } }
-
 /* ------------------------------------------------------- agent: nastavení --- */
 .bb-set__g { font-size: var(--bb-fs-s); font-weight: 600; color: var(--bb-ink2); margin: 0 0 6px; }
 

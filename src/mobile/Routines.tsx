@@ -21,6 +21,7 @@ import { api } from './api';
 import { back, navigate } from './router';
 import { refresh, useResource } from './store';
 import { BarButton, Empty, LinkRow, Markdown, Picker, PushedBar, Section, Sheet, Skeleton, toast } from './ui';
+import BusyLabel from '../components/beyond/motion/BusyLabel';
 
 // Rutina je úloha, která běží sama a dá o sobě vědět notifikací. Klepnutí na
 // notifikaci otevře detail s posledním výstupem.
@@ -312,7 +313,7 @@ function RoutineForm({ name, initial }: { name: string | null; initial: FormStat
         </Section>
         <div className="m-sheet-actions">
           <Button variant="filled" disabled={busy || !form.title.trim() || !form.prompt.trim()} onClick={() => void save()}>
-            Uložit
+            <BusyLabel busy={busy} during="Ukládám">Uložit</BusyLabel>
           </Button>
         </div>
         {name ? (
@@ -344,7 +345,7 @@ function RoutineForm({ name, initial }: { name: string | null; initial: FormStat
           <p className="m-hint">Přestane běžet a její výstupy tu už neuvidíš</p>
           <div className="m-sheet-actions">
             <Button destructive disabled={busy} onClick={() => void remove()}>
-              Smazat
+              <BusyLabel busy={busy} during="Mažu">Smazat</BusyLabel>
             </Button>
           </div>
         </Sheet>

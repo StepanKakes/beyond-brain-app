@@ -349,22 +349,18 @@ a {
   transform: scale(0.88);
 }
 
-.m-check.is-checked,
-.m-check[aria-checked='true'] {
-  background: var(--ring);
+.m-check {
+  --c: var(--ring, var(--bb-p4));
+  display: grid;
+  place-items: center;
+  color: var(--c);
 }
 
-.m-check.is-checked::after,
-.m-check[aria-checked='true']::after {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 3px;
-  width: 6px;
-  height: 11px;
-  border: solid var(--bb-raise);
-  border-width: 0 2px 2px 0;
-  transform: rotate(42deg);
+/* Hotovo je fajfka bez kroužku, stejně jako na webu */
+.m-check.is-checked,
+.m-check[aria-checked='true'] {
+  border-color: transparent;
+  background: none;
 }
 
 .m-task.is-done .m-row-title {
@@ -1365,7 +1361,12 @@ a {
   touch-action: pan-y;
 }
 
-.m-swipe + .m-swipe .m-row::before {
+.m-moving {
+  position: relative;
+}
+
+.m-swipe + .m-swipe .m-row::before,
+.m-moving + .m-moving .m-row::before {
   content: '';
   position: absolute;
   top: 0;

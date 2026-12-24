@@ -8,6 +8,7 @@ import { useResource } from './store';
 import { CALLS_KEY, CALLS_PATH, TASKS_KEY, TASKS_PATH, meKey } from './Today';
 import type { Call, CallsResponse, TasksResponse } from './types';
 import { Empty, Section, Skeleton, TabScreen, timeOf } from './ui';
+import TabSlide from '../components/beyond/motion/TabSlide';
 
 function dayLabel(day: string): string {
   const date = new Date(`${day}T12:00:00`);
@@ -86,6 +87,7 @@ export function CallsScreen() {
           ]}
         />
       </div>
+      <TabSlide at={scope} place={scope === 'moje' ? 0 : 1}>
       {!data && !error ? <Skeleton kind="calls" rows={5} /> : null}
       {!data && error ? <Empty title="Hovory se nenačetly">{error}</Empty> : null}
       {data?.error ? <p className="m-hint">{data.error}</p> : null}
@@ -97,6 +99,7 @@ export function CallsScreen() {
           ))}
         </Section>
       ))}
+      </TabSlide>
     </TabScreen>
   );
 }

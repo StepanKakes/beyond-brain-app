@@ -6,6 +6,7 @@ import PixelField, { Px } from '../bits/PixelField';
 
 import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './api';
 import { Empty, formatDay, usePolled } from './bits';
+import { takeOff } from '../motion/flight';
 
 /**
  * Beyond Brain — klienti.
@@ -167,15 +168,16 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
     <tr
       tabIndex={0}
       role="link"
-      onClick={onOpen}
+      onClick={(e) => { takeOff(c.slug, c.name, e.currentTarget); onOpen(); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
+          takeOff(c.slug, c.name, e.currentTarget);
           onOpen();
         }
       }}
     >
-      <td className="who" title={c.name}>{c.name}</td>
+      <td className="who" title={c.name}><span data-fly="name">{c.name}</span></td>
       <td>
         {etapaLabel(c.etapa) || <span className="dim">Bez etapy</span>}
         <small>{c.beforeStart ? 'před startem' : c.programWeek == null ? 'týden neznámý' : `týden ${c.programWeek}${c.totalWeeks ? ` z ${c.totalWeeks}` : ''}`}</small>

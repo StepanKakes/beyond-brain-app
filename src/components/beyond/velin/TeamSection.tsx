@@ -7,6 +7,7 @@ import { Group, Row } from '../settings/parts';
 import { RowsWaiting } from '../settings/RowsWaiting';
 
 import { authenticatedFetch } from '../../../utils/api';
+import BusyLabel from '../motion/BusyLabel';
 
 /**
  * Beyond Brain — the team, in Settings.
@@ -123,7 +124,7 @@ export default function TeamSection() {
               <div className="bb-dialog__acts">
                 <button type="button" className="bb-pill" onClick={close}>Zrušit</button>
                 <button type="submit" className="bb-pill bb-pill--primary" disabled={busy || username.trim().length < 3 || password.length < 6}>
-                  {busy ? 'Zakládám' : 'Založit'}
+                  <BusyLabel busy={busy} during="Zakládám" failed={Boolean(error)}>Založit</BusyLabel>
                 </button>
               </div>
             </form>

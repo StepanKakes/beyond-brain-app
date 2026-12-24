@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import AuthErrorAlert from './AuthErrorAlert';
 import AuthInputField from './AuthInputField';
 import AuthScreenLayout from './AuthScreenLayout';
+import BusyLabel from '../../beyond/motion/BusyLabel';
 
 type LoginFormState = {
   username: string;
@@ -90,7 +91,7 @@ export default function LoginForm() {
             disabled={isSubmitting}
             className="beyond-pill disabled:opacity-50"
           >
-            {isSubmitting ? 'Přihlašuju…' : 'Přihlásit se'}
+            <BusyLabel busy={isSubmitting} during="Přihlašuju" failed={Boolean(errorMessage)}>Přihlásit se</BusyLabel>
           </button>
         </div>
       </form>
