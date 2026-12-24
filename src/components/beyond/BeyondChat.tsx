@@ -193,7 +193,12 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   const launchRef = useRef<{ brain: DOMRect; dock: number } | null>(null);
   const [value, setValue] = useState('');
   const [askRequest, setAskRequest] = useState<AskRequest | null>(null);
-  const [permRequest, setPermRequest] = useState<PermRequest | null>(null);
+  // Chat umí požádat o víc věcí najednou. Ukazuje se první, další čekají za ní.
+  const [permRequests, setPermRequests] = useState<PermRequest[]>([]);
+  const permRequest = permRequests[0] ?? null;
+  const dropPermRequest = useCallback((requestId: string) => {
+    setPermRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+  }, []);
   const [bypassPermissions, setBypassPermissions] = useState<boolean>(() => {
     try {
       return localStorage.getItem(BYPASS_PERMISSIONS_STORAGE_KEY) === '1';
@@ -295,7 +300,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     setMessages([]);
     setThinking(false);
     setAskRequest(null);
-    setPermRequest(null);
+    setPermRequests([]);
     setTokenBudget(null);
     setSessionsOpen(false);
     setSessions((prev) => {
@@ -320,7 +325,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       setMessages([]);
       setThinking(false);
       setAskRequest(null);
-      setPermRequest(null);
+      setPermRequests([]);
       setTokenBudget(null);
       setSessionsOpen(false);
       setLoadingHistory(true);
@@ -339,10 +344,9 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           // A turn may still be running server side (the chat was opened
           // from another screen, or the page was reloaded mid-reply). Ask,
           // and re-attach: the spinner comes back and the rest streams in.
-          if (isConnectedRef.current) {
-            recoveredRef.current = true;
-            sendMessage({ type: 'check-session-status', sessionId: uuid, provider: 'claude' });
-          }
+          // Before the socket is open the question waits in its queue.
+          recoveredRef.current = true;
+          sendMessage({ type: 'check-session-status', sessionId: uuid, provider: 'claude' });
         });
 
       // Backfill context budget from JSONL so the chip shows the resumed size
@@ -637,10 +641,10 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         });
         respondPermission(requestId, { allow: true, updatedInput: input, rememberEntry: decision.entry });
       }
-      setPermRequest(null);
+      dropPermRequest(requestId);
       setThinking(true);
     },
-    [permRequest, respondPermission],
+    [permRequest, respondPermission, dropPermRequest],
   );
 
   // Load session index + history when switching clients. Reads from server
@@ -704,10 +708,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         if (cancelled) return;
         setMessages(rebuildHistory(data.messages || []));
         historyLoadedAtRef.current = Date.now();
-        if (isConnectedRef.current) {
-          recoveredRef.current = true;
-          sendMessage({ type: 'check-session-status', sessionId: resumeUuid, provider: 'claude' });
-        }
+        recoveredRef.current = true;
+        sendMessage({ type: 'check-session-status', sessionId: resumeUuid, provider: 'claude' });
 
         // Same backfill as in loadSession: fetch the last JSONL usage so the
         // chip shows real numbers immediately on resume.
@@ -972,7 +974,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       }
 
       // Auto-allow tools the user has previously approved with "Always allow".
-      const allowed = allowedToolsRef.current.some((entry) =>
+      // Zprávu skutečnému člověku po návratu do chatu nikdy, na tu se vždycky zeptá.
+      const allowed = !(m.replayed && isWhatsAppSendTool(toolName)) && allowedToolsRef.current.some((entry) =>
         matchAllowEntry(entry, toolName),
       );
       if (allowed) {
@@ -986,7 +989,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       }
 
       // Otherwise surface a Beyond-styled permission prompt.
-      setPermRequest({ requestId, toolName, input: m.input });
+      setPermRequests((prev) => (prev.some((r) => r.requestId === requestId) ? prev : [...prev, { requestId, toolName, input: m.input }]));
       setThinking(false);
       return;
     }
@@ -994,7 +997,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     if (kind === 'permission_cancelled') {
       const requestId = String(m.requestId ?? '');
       setAskRequest((prev) => (prev && prev.requestId === requestId ? null : prev));
-      setPermRequest((prev) => (prev && prev.requestId === requestId ? null : prev));
+      dropPermRequest(requestId);
       return;
     }
 
@@ -1153,10 +1156,13 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         : [];
       const pendingIds = new Set(pending.map((p) => String(p.requestId ?? '')));
       setAskRequest((prev) => (prev && !pendingIds.has(prev.requestId) ? null : prev));
-      setPermRequest((prev) => (prev && !pendingIds.has(prev.requestId) ? null : prev));
+      setPermRequests((prev) => prev.filter((r) => pendingIds.has(r.requestId)));
       for (const p of pending) {
         handleStreamMessage({
           kind: 'permission_request',
+          // Bez chatu, kterému žádost patří, by ji handleStreamMessage zahodil.
+          sessionId: m.sessionId,
+          replayed: true,
           requestId: p.requestId,
           toolName: p.toolName,
           input: p.input,
@@ -1806,10 +1812,12 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
 
           {permRequest && isWhatsAppSendTool(permRequest.toolName) ? (
             <WhatsAppActionCard
+              // Další zpráva ve frontě nesmí zdědit text upravený u té předchozí.
+              key={permRequest.requestId}
               request={permRequest}
               onSend={(updatedInput) => {
                 respondPermission(permRequest.requestId, { allow: true, updatedInput });
-                setPermRequest(null);
+                dropPermRequest(permRequest.requestId);
                 setThinking(true);
               }}
               onCancel={() => {
@@ -1817,12 +1825,12 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
                   allow: false,
                   message: 'Uživatel zrušil odeslání.',
                 });
-                setPermRequest(null);
+                dropPermRequest(permRequest.requestId);
               }}
             />
           ) : (
             permRequest && (
-              <PermissionPanel request={permRequest} onDecision={handlePermDecision} />
+              <PermissionPanel key={permRequest.requestId} request={permRequest} onDecision={handlePermDecision} />
             )
           )}
           </div>
