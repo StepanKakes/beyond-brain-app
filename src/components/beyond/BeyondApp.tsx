@@ -445,7 +445,6 @@ export default function BeyondApp() {
         />
       ) : null}
       section={view.kind}
-      screen={chatVisible ? 'chat' : screenKey(view)}
       onGoHome={handleGoHome}
       onOpenBoard={openBoard}
       onOpenCalls={openCalls}
@@ -461,7 +460,7 @@ export default function BeyondApp() {
       openSessionUuid={view.kind === 'chat' && openChat.slug === UNIVERSAL_SLUG ? openChat.uuid : null}
     >
       {mountedChat && (
-        <div className="h-full w-full" hidden={!chatVisible} data-screen="chat">
+        <div className="h-full w-full" hidden={!chatVisible}>
           <ScreenBoundary name="chat">
           <BeyondChat
             key={mountedChat.key}
@@ -546,9 +545,8 @@ function TabPane({ active, view, path, children }: { active: boolean; view: View
           {!isChat && (
             <motion.div
               key={screenKey(view)}
-              data-screen={screenKey(view)}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
               exit={{ opacity: 0, transition: { duration: 0.09, ease: 'easeOut' } }}
               className="bb-surface"
               onScrollCapture={(event) => slideGrid(event.currentTarget, event.target)}

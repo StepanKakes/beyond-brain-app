@@ -2,7 +2,6 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PanelLeft } from './icons';
 import BeyondSidebarPreview from './BeyondSidebarPreview';
-import Regroup from './motion/Regroup';
 
 /**
  * Beyond Brain — v3 application shell (Liquid Glass).
@@ -51,8 +50,6 @@ type Props = {
   openSessionUuid?: string | null;
   /** Lišta vnitřních karet nad obsahem. */
   tabs?: ReactNode;
-  /** Která plocha je vepředu, podle ní se pozná přepnutí. */
-  screen?: string;
   children?: ReactNode;
   /** Force-open the sidebar on mount (used by preview /__preview/sidebar). */
   defaultOpen?: boolean;
@@ -74,7 +71,6 @@ export default function BeyondShell({
   onSwitchUniversalSession,
   openSessionUuid,
   tabs,
-  screen = '',
   children,
   defaultOpen,
 }: Props) {
@@ -174,7 +170,7 @@ export default function BeyondShell({
           </button>
         )}
         {tabs}
-        <Regroup at={screen} className="bb-main__body">{children}</Regroup>
+        <div className="bb-main__body">{children}</div>
       </div>
     </div>
   );
