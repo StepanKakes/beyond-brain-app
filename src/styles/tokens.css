@@ -3,6 +3,10 @@
    Změna tady se projeví v obou, světlý i tmavý režim mají společný. */
 
 :root {
+  /* Čtverečky mají dvě velikosti. Malé 2 body pro stav, střední 5 bodů pro míru, graf a načítání. */
+  --bb-px-s: conic-gradient(from -90deg at 2px 2px, #000 90deg, transparent 0) 0 0 / 3px 3px;
+  --bb-px-m: conic-gradient(from -90deg at 5px 5px, #000 90deg, transparent 0) 0 0 / 6px 6px;
+
   /* Surfaces. A quiet warm-grey canvas with white raised on top of it: the
      card is the object, the page is the table it lies on. Pure white
      everywhere reads as an unstyled document and loses every card edge. */

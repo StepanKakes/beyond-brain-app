@@ -13,6 +13,14 @@ button[data-busy]:disabled, button[data-phase='done']:disabled { opacity: 1; cur
 .bb-tick.is-arriving rect { animation: bbTickIn .36s cubic-bezier(.34, 1.4, .64, 1) calc(var(--i) * 28ms) backwards; }
 @keyframes bbTickIn { from { opacity: 0; transform: translateY(4px); } }
 
+/* Kolečko úkolu se zaplní čtverečky, kruh je ořízne. Kroužek je stín, takže ho výplň přesně zakryje. */
+.bb-fill { position: absolute; inset: 0; display: block; width: 100%; height: 100%; clip-path: circle(50%); fill: var(--c); shape-rendering: crispEdges; }
+.bb-fill__tick { fill: var(--bb-raise); }
+.bb-fill.is-arriving rect { animation: bbFillIn .12s linear var(--at) backwards; }
+.bb-fill.is-arriving .bb-fill__tick rect { animation: bbFillTick .2s cubic-bezier(.22, 1, .36, 1) var(--at) backwards; }
+@keyframes bbFillIn { from { opacity: 0; } }
+@keyframes bbFillTick { from { opacity: 0; transform: translateY(-3px); } }
+
 /* Přeškrtnutí jede po řádcích textu, ne přes celý blok */
 .bb-strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 56% / 0 1.5px; }
 .is-ticking .bb-strike { background-size: 100% 1.5px; transition: background-size .34s cubic-bezier(.22, 1, .36, 1) .1s; }
@@ -31,6 +39,6 @@ button[data-busy]:disabled, button[data-phase='done']:disabled { opacity: 1; cur
 [data-wipe] *, [data-wipe] *::before, [data-wipe] *::after { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bb-tick.is-arriving rect { animation: none; }
+  .bb-tick.is-arriving rect, .bb-fill.is-arriving rect, .bb-fill.is-arriving .bb-fill__tick rect { animation: none; }
   .bb-busy > span, .is-ticking .bb-strike { transition: none; }
 }

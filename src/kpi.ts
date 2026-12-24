@@ -22,6 +22,14 @@ export function statusOf(value: number | null | undefined, target: number | null
   return pct >= 60 ? 'warn' : 'bad';
 }
 
+/** Kolik procent cíle je splněno. U čísel, kde je míň líp, obráceně. */
+export function pctOf(value: number | null | undefined, target: number | null | undefined, m: Pick<KpiMetric, 'dir'>): number | null {
+  if (value == null || target == null) return null;
+  if (m.dir === 'max') return target > 0 ? Math.round((value / target) * 100) : null;
+  if (value <= 0) return 100;
+  return target > 0 ? Math.round((target / value) * 100) : null;
+}
+
 /** Share of the current week or month that has passed, in days. */
 export function paceOfWeek(w: Pick<KpiWeek, 'status' | 'from'>): number {
   if (w.status !== 'current') return 1;

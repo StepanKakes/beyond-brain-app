@@ -4,7 +4,7 @@ import type { PromiseSide } from '../components/beyond/velin/api';
 import { denZ, useDluhy, type DluhAkce, type Sliby } from '../klienti';
 
 import { Section } from './ui';
-import PixelCheck from '../components/beyond/motion/PixelCheck';
+import TaskCheck from '../components/beyond/motion/TaskCheck';
 
 type Polozka = { text: string; short: string; dueIso?: string | null; originIso?: string | null };
 
@@ -60,7 +60,7 @@ export function DebtList({
 
   const backRow = (item: Polozka, label: string, checked = false) => (
     <div className="m-row m-task is-done" key={item.text}>
-      <span className={`m-check p4${checked ? ' is-checked' : ''}`} aria-hidden="true">{checked ? <PixelCheck arriving /> : null}</span>
+      <span className={`m-check p4${checked ? ' is-checked' : ''}`} aria-hidden="true"><TaskCheck state={checked ? 'done' : 'none'} size={25} arriving /></span>
       <span className="m-row-main m-debt-text">
         <span className="m-debt-title">{item.short}</span>
         <span className="m-row-sub">{label}</span>

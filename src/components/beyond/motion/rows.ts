@@ -141,7 +141,7 @@ export function burst(el: HTMLElement | null, colour: string): void {
     pen.globalAlpha = 0.85 * (1 - at);
     for (let i = 0; i < 10; i += 1) {
       const angle = (i / 10) * Math.PI * 2;
-      const far = 6 + out * (10 + noise(i) * 6);
+      const far = box.width / 2 + out * (10 + noise(i) * 6);
       pen.fillRect(box.width / 2 + Math.cos(angle) * far - 1.25, box.height / 2 + Math.sin(angle) * far - 1.25, 2.5, 2.5);
     }
   });

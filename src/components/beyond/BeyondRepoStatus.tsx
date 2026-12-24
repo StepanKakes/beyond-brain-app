@@ -113,7 +113,7 @@ export default function BeyondRepoStatus({
     <div className="bb-repo">
       <div className="bb-repo__row">
         <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={Boolean(showDetail)} className="bb-repo__b">
-          <span className={`h-2 w-2 flex-shrink-0 rounded-full ${TONE_DOT[tone]}`} aria-hidden />
+          <span className={`h-2 w-2 flex-shrink-0 ${TONE_DOT[tone]}`} style={{ mask: 'var(--bb-px-s)' }} aria-hidden />
           <span className="bb-repo__t">
             Brain<small>{status?.label || (status === null ? '…' : 'žádné repo')}</small>
           </span>

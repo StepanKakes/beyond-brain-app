@@ -26,7 +26,7 @@ import { Empty, LiveCall, formatTime, usePolled } from './bits';
 import TaskEditor, { Avatar, isoPlus } from './TaskEditor';
 import { askWhy } from '../ui/ask';
 import StoryViewer from './StoryViewer';
-import PixelCheck from '../motion/PixelCheck';
+import TaskCheck from '../motion/TaskCheck';
 import { RowMotion, useRow } from '../motion/RowMotion';
 import TabSlide from '../motion/TabSlide';
 import PixelNumber from '../bits/PixelNumber';
@@ -320,7 +320,7 @@ function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpe
           fire(task.state === 'work' ? 'none' : 'work');
         }}
       >
-        {state === 'done' && <PixelCheck arriving={row.ticking} />}
+        <TaskCheck state={state} size={20} arriving={row.ticking} />
       </button>
       <div className="bb-uk__body">
         <div className="bb-uk__t"><span className="bb-strike"><Linkify text={task.text} onOpenFile={onOpenFile} /></span></div>

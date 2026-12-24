@@ -7,6 +7,7 @@ import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 import { Empty, LiveCall, SectionHead, formatTime, usePolled } from './bits';
 import TabSlide from '../motion/TabSlide';
+import { CountLine } from '../bits/PixelNumber';
 
 /**
  * Beyond Brain — booked calls.
@@ -113,9 +114,8 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
         <header className="bb-vel__head">
           <div>
             <h1 className="bb-vel__title">Hovory</h1>
-            <p className="bb-vel__sub">
-              {total} naplánovaných na 21 dní
-              {data.unmatched > 0 && ` · ${data.unmatched} bez napojení na klienta`}
+            <p className="bb-vel__sub bb-vel__left">
+              <CountLine text={`${total} naplánovaných na 21 dní${data.unmatched > 0 ? ` · ${data.unmatched} bez napojení na klienta` : ''}`} height={20} />
             </p>
           </div>
           <Tabs

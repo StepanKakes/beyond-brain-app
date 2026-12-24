@@ -309,6 +309,13 @@ a {
   color: var(--bb-danger);
 }
 
+.m-row-sub > .bb-pst,
+.m-call-time .bb-pst {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 0;
+}
+
 .m-row-sub.is-live {
   color: var(--bb-work);
 }
@@ -324,13 +331,15 @@ a {
 
 /* Kroužek úkolu jako v Todoistu, dotyková plocha je větší než kresba. */
 .m-check {
+  --c: var(--bb-p4);
   flex: none;
   position: relative;
-  width: 24px;
-  height: 24px;
+  width: 25px;
+  height: 25px;
+  border: 0;
   border-radius: 50%;
-  border: 1.75px solid var(--ring, var(--bb-p4));
-  transition: background-color 0.18s var(--m-ease);
+  box-shadow: inset 0 0 0 1.75px var(--c);
+  color: var(--c);
 }
 
 .m-check::before {
@@ -339,28 +348,13 @@ a {
   inset: -12px;
 }
 
-.m-check.p1 { --ring: var(--bb-p1); }
-.m-check.p2 { --ring: var(--bb-p2); }
-.m-check.p3 { --ring: var(--bb-p3); }
-.m-check.p4 { --ring: var(--bb-p4); }
-.m-check.is-work { --ring: var(--bb-work); background: color-mix(in srgb, var(--bb-work) 18%, transparent); }
+.m-check.p1 { --c: var(--bb-p1); }
+.m-check.p2 { --c: var(--bb-p2); }
+.m-check.p3 { --c: var(--bb-p3); }
+.m-check.p4 { --c: var(--bb-p4); }
 
 .m-check:active {
   transform: scale(0.88);
-}
-
-.m-check {
-  --c: var(--ring, var(--bb-p4));
-  display: grid;
-  place-items: center;
-  color: var(--c);
-}
-
-/* Hotovo je fajfka bez kroužku, stejně jako na webu */
-.m-check.is-checked,
-.m-check[aria-checked='true'] {
-  border-color: transparent;
-  background: none;
 }
 
 .m-task.is-done .m-row-title {
@@ -965,6 +959,11 @@ a {
   margin: 0 1px 0 5px;
 }
 
+.m-lead .bb-num {
+  margin-right: 1px;
+}
+
+.m-lead .bb-num,
 .m-left .bb-num {
   color: var(--bb-ink);
 }
@@ -1158,7 +1157,7 @@ a {
 }
 
 .m-task > .m-check {
-  margin-top: 11px;
+  margin-top: 7px;
 }
 
 .m-task-meta {
@@ -1311,7 +1310,7 @@ a {
 }
 
 .m-sev {
-  margin-top: 5px;
+  margin-top: 6px;
 }
 
 .m-signal {
@@ -1379,9 +1378,9 @@ a {
 
 .m-flag {
   flex: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  mask: var(--bb-px-s);
   background: var(--bb-p4);
 }
 
@@ -1830,7 +1829,7 @@ textarea.m-detail-title {
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  mask: var(--bb-px-s);
   background: var(--et);
 }
 
@@ -2049,10 +2048,35 @@ textarea.m-detail-title {
   min-height: 54px;
 }
 
-.m-kpi .m-row-title {
+.m-kpi-text {
   flex: 1;
   min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.m-kpi .m-row-title {
   font-size: 15px;
+}
+
+/* Celé čtverečky jako na webu, délka se zaokrouhlí na celý krok */
+.m-kpi-meter {
+  width: 143px;
+  height: 5px;
+  background: var(--bb-panel2);
+  mask: var(--bb-px-m);
+  color: var(--bb-ink3);
+}
+
+.m-kpi-meter.is-good { color: var(--bb-work); }
+.m-kpi-meter.is-close { color: var(--bb-warn); }
+.m-kpi-meter.is-bad { color: var(--bb-danger); }
+
+.m-kpi-meter > span {
+  display: block;
+  height: 100%;
+  width: round(var(--fill), 6px);
+  background: currentColor;
 }
 
 .m-kpi-numbers {

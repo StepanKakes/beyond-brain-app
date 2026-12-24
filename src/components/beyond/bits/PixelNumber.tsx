@@ -86,3 +86,9 @@ export default function PixelNumber({ value, height = 20 }: { value: number; hei
     </span>
   );
 }
+
+/** Věta, která začíná počtem. Každá plocha má nejvýš jedno takové číslo, pod nadpisem. */
+export function CountLine({ text, height }: { text: string; height?: number }) {
+  const [, count, rest] = /^(\d+)(.*)$/.exec(text) || [];
+  return count ? <><PixelNumber value={Number(count)} height={height} />{rest}</> : <>{text}</>;
+}

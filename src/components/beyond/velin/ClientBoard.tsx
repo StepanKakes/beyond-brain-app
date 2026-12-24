@@ -8,6 +8,7 @@ import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './a
 import { Empty, formatDay, usePolled } from './bits';
 import { takeOff } from '../motion/flight';
 import { PixelState, ProgramBar, stavKind } from '../bits/PixelMarks';
+import { CountLine } from '../bits/PixelNumber';
 
 /**
  * Beyond Brain — klienti.
@@ -63,7 +64,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
         <header className="bb-vel__head">
           <div>
             <h1 className="bb-vel__title">Klienti</h1>
-            <p className="bb-vel__sub">{souhrnKlientu(data.clients)}</p>
+            <p className="bb-vel__sub bb-vel__left"><CountLine text={souhrnKlientu(data.clients)} height={20} /></p>
           </div>
         </header>
 

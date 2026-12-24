@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import SleepingBrain from '../bits/SleepingBrain';
+import { PixelState } from '../bits/PixelMarks';
 import { usePane } from '../PaneContext';
 import type { MetricValues, Severity } from './api';
 
@@ -231,7 +232,7 @@ export function LiveCall({ call }: { call: { title: string; startIso: string; en
 
   return (
     <div className="bb-live">
-      <span className="bb-live__tag">Právě běží</span>
+      <span className="bb-live__tag"><PixelState kind="live" />Právě běží</span>
       <span className="bb-live__t">
         {who} · {call.clientName || call.title}
       </span>

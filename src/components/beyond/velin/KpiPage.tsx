@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 
-import { paceOfMonth, paceOfWeek, statusOf, type KpiStatus as Status } from '../../../kpi';
+import { paceOfMonth, paceOfWeek, pctOf, statusOf, type KpiStatus as Status } from '../../../kpi';
 import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 
@@ -63,13 +63,6 @@ function fmtShort(v: number, unit: KpiMetric['unit']): string {
   if (unit === 'pct') return `${Math.round(v)} %`;
   if (v >= 1000) return `${Math.round(v / 1000).toLocaleString('cs-CZ')}k`;
   return Number.isInteger(v) ? String(v) : v.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
-}
-
-function pctOf(value: number | null | undefined, target: number | null | undefined, m: KpiMetric): number | null {
-  if (value == null || target == null) return null;
-  if (m.dir === 'max') return target > 0 ? Math.round((value / target) * 100) : null;
-  if (value <= 0) return 100;
-  return target > 0 ? Math.round((target / value) * 100) : null;
 }
 
 export default function KpiPage() {
@@ -241,7 +234,7 @@ function Tile({ metric, value, target, status, running }: { metric: KpiMetric; v
         {pct != null && metric.dir === 'max' ? ` · ${pct} %` : ''}
       </span>
       <span className="bb-kpi__meter" aria-hidden>
-        <span style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }} />
+        <span style={{ '--fill': `${Math.min(100, Math.max(0, pct ?? 0))}%` } as CSSProperties} />
       </span>
       <span className="bb-kpi__st" data-st={status}>
         {STATUS_LABEL[status]}
@@ -309,16 +302,21 @@ function TrendRow({ metric, data, byMonth }: { metric: KpiMetric; data: Kpi; byM
 }
 
 const BAR_SLOT = 30;
-const BAR_W = 20;
-const CHART_H = 64;
+/** Sloupec je tři čtverečky široký a devět vysoký. */
+const PIXEL = 6;
+const ACROSS = 3;
+const UP = 9;
+const BAR_W = ACROSS * PIXEL - 1;
+const CHART_H = 66;
 const AXIS_H = 14;
 const TOP_PAD = 12;
 
-/** Rounded data end, square at the baseline. */
-function barPath(x: number, y: number, w: number, h: number): string {
-  const r = Math.min(4, h, w / 2);
-  const b = y + h;
-  return `M${x},${b} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${b} Z`;
+/** Čtverečky se plní po řádcích zdola, poslední řádek zleva. Tak je vidět i třetina kroku. */
+function squares(x: number, from: number, to: number): string {
+  return Array.from({ length: Math.max(0, to - from) }, (_, k) => {
+    const n = from + k;
+    return `M${x + (n % ACROSS) * PIXEL},${CHART_H - (Math.floor(n / ACROSS) + 1) * PIXEL + 1}h5v5h-5z`;
+  }).join('');
 }
 
 function Bars({ points, unit, hover, onHover, label }: { points: Point[]; unit: KpiMetric['unit']; hover: number | null; onHover: (i: number | null) => void; label: string }) {
@@ -345,16 +343,17 @@ function Bars({ points, unit, hover, onHover, label }: { points: Point[]; unit: 
       </text>
       {points.map((p, i) => {
         const x = i * BAR_SLOT + (BAR_SLOT - BAR_W) / 2;
-        const h = p.value != null ? Math.max(p.value > 0 ? 2 : 0, CHART_H - y(p.value)) : 0;
+        const on = p.value ? Math.min(ACROSS * UP, Math.max(1, Math.round((p.value / max) * ACROSS * UP))) : 0;
         return (
           <g key={p.key} data-on={hover === i ? 'true' : undefined}>
             {p.future ? (
-              <rect className="future" x={x} y={TOP_PAD} width={BAR_W} height={plotH} rx={4} />
+              null
             ) : p.value == null ? (
               <line className="gap" x1={x} x2={x + BAR_W} y1={CHART_H - 3} y2={CHART_H - 3} />
-            ) : h > 0 ? (
-              <path className="bar" data-st={p.status} d={barPath(x, CHART_H - h, BAR_W, h)} />
+            ) : on > 0 ? (
+              <path className="bar" data-st={p.status} d={squares(x, 0, on)} />
             ) : null}
+            {p.future || p.value != null ? <path className="rest" d={squares(x, on, ACROSS * UP)} /> : null}
             {p.target != null && !p.future && (
               <line className="target" x1={x - 3} x2={x + BAR_W + 3} y1={y(p.target)} y2={y(p.target)} />
             )}

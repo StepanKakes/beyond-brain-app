@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Button, SegmentedControl, Switch } from 'glisse';
 
 import { classifyFile, fileBasename } from '../components/beyond/beyondFilePaths';
-import { paceOfMonth, paceOfWeek, statusOf, type KpiStatus } from '../kpi';
+import { paceOfMonth, paceOfWeek, pctOf, statusOf, type KpiStatus } from '../kpi';
 import { Planner } from '../planner/Planner';
 import type { Request as PlannerRequest } from '../planner/model';
 
@@ -514,15 +514,22 @@ export function KpiScreen() {
               <Section key={area} title={AREA_LABEL[area] || area}>
                 {(data?.metrics || [])
                   .filter((metric) => metric.area === area)
-                  .map((metric) => (
+                  .map((metric) => {
+                    const pct = pctOf(period.values[metric.key], period.targets[metric.key], metric);
+                    const tone = KPI_TONE[statusOf(period.values[metric.key], period.targets[metric.key], metric, period.pace)] ?? '';
+                    return (
                     <div className="m-row m-kpi" key={metric.key}>
-                      <span className="m-row-title">{metric.label}</span>
+                      <span className="m-kpi-text">
+                        <span className="m-row-title">{metric.label}</span>
+                        {pct != null ? <span className={`m-kpi-meter ${tone}`} aria-hidden="true"><span style={{ '--fill': `${Math.min(100, Math.max(0, pct))}%` } as CSSProperties} /></span> : null}
+                      </span>
                       <span className="m-kpi-numbers">
-                        <span className={`m-kpi-value ${KPI_TONE[statusOf(period.values[metric.key], period.targets[metric.key], metric, period.pace)] ?? ''}`}>{formatKpi(period.values[metric.key], metric.unit)}</span>
+                        <span className={`m-kpi-value ${tone}`}>{formatKpi(period.values[metric.key], metric.unit)}</span>
                         {period.targets[metric.key] ? <small>cíl {formatKpi(period.targets[metric.key], metric.unit)}</small> : null}
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
               </Section>
             ))
           : null}

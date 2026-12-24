@@ -58,7 +58,7 @@ export function TabScreen({
       className="m-scroll m-tabscreen"
       onScroll={(event) => setScrolled(event.currentTarget.scrollTop > COLLAPSE_AT)}
     >
-      <HeadGrid cols={42} rows={22} />
+      <HeadGrid cols={60} rows={22} />
       <header className={`m-bar m-bar-collapsing${scrolled ? ' is-scrolled' : ''}`}>
         <div className="m-bar-title" title={title}>
           {title}

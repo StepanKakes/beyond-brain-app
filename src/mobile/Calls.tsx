@@ -9,6 +9,7 @@ import { CALLS_KEY, CALLS_PATH, TASKS_KEY, TASKS_PATH, meKey } from './Today';
 import type { Call, CallsResponse, TasksResponse } from './types';
 import { Empty, Section, Skeleton, TabScreen, timeOf } from './ui';
 import TabSlide from '../components/beyond/motion/TabSlide';
+import { PixelState } from '../components/beyond/bits/PixelMarks';
 
 function dayLabel(day: string): string {
   const date = new Date(`${day}T12:00:00`);
@@ -38,7 +39,7 @@ function CallRow({ call, showHost, today }: { call: Call; showHost: boolean; tod
     <div className={`m-row m-call${call.block ? ' is-block' : ''}${over ? ' is-over' : ''}`}>
       <button type="button" className="m-call-main" onClick={open}>
         <span className="m-call-time">
-          <span className={call.live ? 'is-live' : undefined}>{call.live ? 'Teď' : timeOf(call.startIso)}</span>
+          <span className={call.live ? 'is-live' : undefined}>{call.live ? <><PixelState kind="live" />Teď</> : timeOf(call.startIso)}</span>
           <small>{call.durationMin} min</small>
         </span>
         <span className="m-link-text">

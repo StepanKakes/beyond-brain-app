@@ -11,7 +11,7 @@ import { Calendar, Sparkles } from '../icons';
 
 import { Card, Chip, Avatar } from '../ui';
 import type { Task } from '../velin/api';
-import PixelCheck from '../motion/PixelCheck';
+import TaskCheck from '../motion/TaskCheck';
 import { useRow } from '../motion/RowMotion';
 
 const PRIORITY_LABEL: Record<number, string> = { 1: 'Nejvyšší', 2: 'Vysoká', 3: 'Střední', 4: 'Nízká' };
@@ -63,7 +63,7 @@ export function TaskCard({
           onClick={(e) => { e.stopPropagation(); toggle(done ? 'none' : 'done'); }}
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); toggle(task.state === 'work' ? 'none' : 'work'); }}
         >
-          {state === 'done' && <PixelCheck cell={1.5} arriving={row.ticking} />}
+          <TaskCheck state={state} size={16} arriving={row.ticking} />
         </button>
         <p className={`bb-tc__t${done ? ' bb-tc__t--done' : ''}`}><span className="bb-strike">{task.text}</span></p>
       </div>

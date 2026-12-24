@@ -2,14 +2,14 @@ import type { CSSProperties } from 'react';
 
 import './pixel-marks.css';
 
-export type StateKind = 'alert' | 'watch' | 'busy' | 'good' | 'quiet';
+export type StateKind = 'alert' | 'watch' | 'busy' | 'good' | 'quiet' | 'live';
 
-/** Stav devíti čtverečky: hoří bliká, hlídat a pracuje obíhá, v pořádku stojí. */
+/** Stav devíti čtverečky: hoří bliká, hlídat a pracuje obíhá, v pořádku stojí, hovor kmitá. */
 export function PixelState({ kind, className = '' }: { kind: StateKind; className?: string }) {
   return (
-    <svg className={`bb-pst ${className}`.trimEnd()} data-kind={kind} viewBox="0 0 11 11" width="11" height="11" aria-hidden="true">
+    <svg className={`bb-pst ${className}`.trimEnd()} data-kind={kind} viewBox="0 0 8 8" width="8" height="8" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => (
-        <rect key={i} x={(i % 3) * 4} y={Math.floor(i / 3) * 4} width="3" height="3" style={{ '--i': i } as CSSProperties} />
+        <rect key={i} x={(i % 3) * 3} y={Math.floor(i / 3) * 3} width="2" height="2" style={{ '--i': i } as CSSProperties} />
       ))}
     </svg>
   );

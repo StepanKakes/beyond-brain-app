@@ -6,6 +6,13 @@
 .bb-pst[data-kind='good'] { color: var(--bb-work); }
 .bb-pst[data-kind='alert'] rect { animation: bbPstBlink 2.2s steps(1, end) calc(mod(var(--i) * 7, 9) * -.245s) infinite; }
 .bb-pst:is([data-kind='watch'], [data-kind='busy']) rect { opacity: .45; animation: bbPstRound 3.6s steps(1, end) calc(var(--i) * .4s) infinite; }
+.bb-pst[data-kind='live'] { color: var(--bb-work); }
+.bb-pst[data-kind='live'] rect:nth-child(-n + 6) { animation: bbPstLive 1.5s steps(1, end) infinite; }
+.bb-pst[data-kind='live'] rect:nth-child(3n + 1) { animation-delay: -.5s; }
+.bb-pst[data-kind='live'] rect:nth-child(3n + 2) { animation-delay: -1.1s; }
+.bb-pst[data-kind='live'] rect:nth-child(-n + 3) { animation-name: bbPstLiveTop; }
+@keyframes bbPstLive { 0% { opacity: 1; } 70% { opacity: .15; } 85% { opacity: 1; } }
+@keyframes bbPstLiveTop { 0% { opacity: .15; } 35% { opacity: 1; } 60% { opacity: .15; } }
 @keyframes bbPstBlink { 0% { opacity: 1; } 25% { opacity: .64; } 50% { opacity: .42; } 75% { opacity: .8; } }
 @keyframes bbPstRound { 0% { opacity: 1; } 22% { opacity: .45; } }
 

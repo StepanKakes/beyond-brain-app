@@ -21,7 +21,7 @@ import {
   timeOf,
   toast,
 } from './ui';
-import PixelCheck from '../components/beyond/motion/PixelCheck';
+import TaskCheck from '../components/beyond/motion/TaskCheck';
 import { RowMotion, useRow } from '../components/beyond/motion/RowMotion';
 import TabSlide from '../components/beyond/motion/TabSlide';
 import { PixelState, severityKind } from '../components/beyond/bits/PixelMarks';
@@ -110,7 +110,7 @@ export function TaskRow({ task, showOwner }: { task: Task; showOwner?: string | 
         <button
           ref={mark}
           type="button"
-          className={`m-check p${task.priority}${task.state === 'work' ? ' is-work' : ''}`}
+          className={`m-check p${task.priority}`}
           role="checkbox"
           aria-checked={checked}
           aria-label={done ? 'Vrátit mezi nehotové' : 'Označit jako hotové'}
@@ -118,7 +118,7 @@ export function TaskRow({ task, showOwner }: { task: Task; showOwner?: string | 
             if (!motion.ticking) void setTaskState(task.id, done ? 'none' : 'done', done ? motion.fold() : motion.tick(mark.current));
           }}
         >
-          {checked ? <PixelCheck arriving={motion.ticking} /> : null}
+          <TaskCheck state={checked ? 'done' : task.state === 'work' ? 'work' : 'none'} size={25} arriving={motion.ticking} />
         </button>
         <button type="button" className="m-row-main" onClick={() => navigate(`/m/ukol/${encodeURIComponent(task.id)}`)}>
           <span className="m-row-title"><span className="bb-strike">{task.text}</span></span>
@@ -151,7 +151,7 @@ function NextCall({ call }: { call: Call }) {
         className="m-next-main"
         onClick={() => navigate(call.clientSlug ? `/m/klient/${encodeURIComponent(call.clientSlug)}` : '/m/hovory')}
       >
-        <span className={`m-row-sub${call.live ? ' is-live' : ''}`}>{when}</span>
+        <span className={`m-row-sub${call.live ? ' is-live' : ''}`}>{call.live ? <PixelState kind="live" /> : null}{when}</span>
         <span className="m-next-title" title={name}>
           {name}
         </span>

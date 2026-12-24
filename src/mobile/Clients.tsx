@@ -16,6 +16,7 @@ import { Empty, Initials, Markdown, PeriodStepper, PushedBar, Section, Sheet, Sk
 import { land, nameOf, takeOff } from '../components/beyond/motion/flight';
 import TabSlide from '../components/beyond/motion/TabSlide';
 import { PixelState, ProgramBar, severityKind } from '../components/beyond/bits/PixelMarks';
+import { CountLine } from '../components/beyond/bits/PixelNumber';
 
 const BOARD_KEY = 'klienti';
 const BOARD_PATH = '/api/beyond/velin/board';
@@ -147,7 +148,7 @@ export function ClientsScreen() {
   return (
     <TabScreen
       title="Klienti"
-      subtitle={data?.clients.length ? souhrnKlientu(data.clients) : undefined}
+      subtitle={data?.clients.length ? <span className="m-lead"><CountLine text={souhrnKlientu(data.clients)} height={10} /></span> : undefined}
       onRefresh={() => Promise.all([refresh(BOARD_KEY, BOARD_PATH), refresh(TASKS_KEY, TASKS_PATH)])}
     >
       <div className="m-search">

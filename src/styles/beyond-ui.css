@@ -117,7 +117,7 @@
 .bb-tc__due--today { color: var(--bb-warn); }
 .bb-tc__due--over { color: var(--bb-danger); }
 /* The dot a tag carries, so a label is read by colour before it is read. */
-.bb-tag { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.bb-tag { width: 8px; height: 8px; mask: var(--bb-px-s); background: currentColor; flex: none; }
 .bb-tc__top { display: flex; align-items: flex-start; gap: 9px; }
 /* Three lines and the rest is in the task itself; a board is for scanning. */
 .bb-tc__t { margin: 0; font-size: var(--bb-fs-s); font-weight: 500; line-height: 1.38; color: var(--bb-ink);
@@ -131,17 +131,14 @@
 .bb-tc__meta:empty { display: none; }
 .bb-tc__chk {
   flex: none; width: 16px; height: 16px; margin-top: 1px;
-  border: 1.6px solid var(--c, var(--bb-ink3)); border-radius: 50%;
-  background: none; padding: 0; cursor: pointer; display: grid; place-items: center;
-  transition: background var(--bb-t-fast) var(--bb-spring), border-color var(--bb-t-fast) var(--bb-spring);
+  --c: var(--bb-p4); position: relative; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--c);
+  background: none; padding: 0; cursor: pointer; transition: background var(--bb-t-fast) var(--bb-spring);
 }
-.bb-tc__chk:hover { background: color-mix(in srgb, var(--c, var(--bb-ink3)) 18%, transparent); }
+.bb-tc__chk:hover { background: color-mix(in srgb, var(--c) 18%, transparent); }
 .bb-tc__chk--p1 { --c: var(--bb-p1); }
 .bb-tc__chk--p2 { --c: var(--bb-p2); }
 .bb-tc__chk--p3 { --c: var(--bb-p3); }
 .bb-tc__chk--p4 { --c: var(--bb-p4); }
-.bb-tc__chk--work { background: var(--bb-work); border-color: var(--bb-work); }
-.bb-tc__chk--done { background: none; border-color: transparent; color: var(--c, var(--bb-ink3)); }
 
 /* --- client card ---------------------------------------------------------- */
 .bb-cc__top { display: flex; align-items: center; gap: 6px; }
