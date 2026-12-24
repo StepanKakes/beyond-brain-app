@@ -17,12 +17,17 @@ import {
   SwipeRow,
   TabScreen,
   deleteWithUndo,
+  plural,
   timeOf,
   toast,
 } from './ui';
 import PixelCheck from '../components/beyond/motion/PixelCheck';
 import { RowMotion, useRow } from '../components/beyond/motion/RowMotion';
 import TabSlide from '../components/beyond/motion/TabSlide';
+import { PixelState, severityKind } from '../components/beyond/bits/PixelMarks';
+import PixelNumber from '../components/beyond/bits/PixelNumber';
+import PixelSend from '../components/beyond/bits/PixelSend';
+import { AllDone } from '../components/beyond/bits/SleepingBrain';
 
 export const TASKS_KEY = 'ukoly';
 export const TASKS_PATH = '/api/beyond/velin/ukoly';
@@ -307,7 +312,7 @@ function AddTask({
             disabled={!text.trim() || busy}
             onPointerDown={keepFocus}
           >
-            <Icon name="up" size={20} />
+            <PixelSend busy={busy} />
           </button>
         </Glass>
         {picking ? (
@@ -500,13 +505,25 @@ export function TodayScreen() {
 
   const whoLabel =
     person === 'tym' ? 'Celý tým' : person && person !== me ? ownerName(person) || 'Někdo jiný' : null;
-  const emptyToday =
-    tasks.data && !groups.ready.length && !groups.over.length && !groups.work.length && !groups.today.length;
+  const left = groups.ready.length + groups.over.length + groups.work.length + groups.today.length;
+  const emptyToday = tasks.data && !left;
 
   return (
     <TabScreen
       title="Dnes"
-      subtitle={whoLabel ? `${subtitle} · ${whoLabel}` : subtitle}
+      subtitle={
+        <>
+          {whoLabel ? `${subtitle} · ${whoLabel}` : subtitle}
+          {tasks.data ? (
+            <span className="m-left">
+              <PixelNumber value={left} height={10} /> {plural(left, 'úkol', 'úkoly', 'úkolů')}
+            </span>
+          ) : null}
+        </>
+      }
+      onRefresh={() =>
+        Promise.all([refresh(TASKS_KEY, TASKS_PATH), refresh(CALLS_KEY, CALLS_PATH), refresh(VELIN_KEY, VELIN_PATH)])
+      }
       action={
         people.length > 1 ? (
           <BarButton icon={person === 'tym' ? 'team' : 'person'} label="Čí úkoly" onClick={() => setChoosing(true)} />
@@ -543,7 +560,8 @@ export function TodayScreen() {
           ) : null}
           {groups.work.length ? <Section title="Rozpracované">{groups.work.map(row)}</Section> : null}
           {groups.today.length ? <Section title="Na dnes">{groups.today.map(row)}</Section> : null}
-          {emptyToday ? <Empty title="Na dnes máš hotovo">Nic dalšího teď nečeká</Empty> : null}
+          {emptyToday && groups.done.length ? <AllDone className="m-empty">Dnes máš hotovo</AllDone> : null}
+          {emptyToday && !groups.done.length ? <Empty nap title="Na dnes nic není">Úkol přidáš tlačítkem dole</Empty> : null}
           {signals.length ? (
             <Section title="Klienti, kteří potřebují pozornost">
               {(showAllSignals ? signals : signals.slice(0, 3)).map((signal) => (
@@ -555,7 +573,7 @@ export function TodayScreen() {
                     if (signal.clientSlug) navigate(`/m/klient/${encodeURIComponent(signal.clientSlug)}`);
                   }}
                 >
-                  <span className={`m-severity ${signal.severity}`} aria-hidden="true" />
+                  <PixelState className="m-sev" kind={severityKind(signal.severity)} />
                   <span className="m-link-text">
                     <span className="m-row-title">{signal.clientName ? `${signal.clientName}: ${signal.title}` : signal.title}</span>
                     {signal.detail ? <span className="m-row-sub">{signal.detail}</span> : null}
@@ -574,7 +592,7 @@ export function TodayScreen() {
 
       {scope === 'brzy' ? (
         <>
-          {tasks.data && !dueByDay.length ? <Empty title="Nic naplánovaného">Úkoly s termínem se objeví tady</Empty> : null}
+          {tasks.data && !dueByDay.length ? <Empty nap title="Nic naplánovaného">Úkoly s termínem se objeví tady</Empty> : null}
           {dueByDay.map(([day, list]) => (
             <Section key={day} title={dayLabel(day, today)}>
               {list.map(row)}

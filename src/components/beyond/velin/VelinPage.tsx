@@ -29,6 +29,9 @@ import StoryViewer from './StoryViewer';
 import PixelCheck from '../motion/PixelCheck';
 import { RowMotion, useRow } from '../motion/RowMotion';
 import TabSlide from '../motion/TabSlide';
+import PixelNumber from '../bits/PixelNumber';
+import { PixelState, severityKind } from '../bits/PixelMarks';
+import { AllDone } from '../bits/SleepingBrain';
 
 /**
  * Beyond Brain — the morning screen.
@@ -570,6 +573,19 @@ const MODES = [
   { key: 'klienti', label: 'Klienti' },
 ];
 
+const ukolu = (n: number) => (n === 1 ? 'úkol' : n >= 2 && n <= 4 ? 'úkoly' : 'úkolů');
+
+function TodayTitle({ today, left }: { today: string; left: number | null }) {
+  return (
+    <div>
+      <h1 className="bb-vel__title">{today[0].toUpperCase() + today.slice(1)}</h1>
+      <p className="bb-vel__sub bb-vel__left">
+        {left === null ? '\u00a0' : <><PixelNumber value={left} height={20} /> {ukolu(left)} na dnešek</>}
+      </p>
+    </div>
+  );
+}
+
 const placeIn = (items: { key: string }[], key: string) => items.findIndex((item) => item.key === key);
 
 export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Props) {
@@ -627,6 +643,8 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
   const open = visible.filter((t) => t.state === 'none');
   const done = visible.filter((t) => t.state === 'done');
 
+  const leftToday = tasks.filter((t) => t.state !== 'done' && inWhen(t, 'dnes') && (t.owner === me || t.owner === 'all')).length;
+
   const calls = velin.data?.calls;
   const risks = (velin.data?.risks || []).slice(0, 4);
 
@@ -639,7 +657,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
       <div className="bb-vel">
         <div className="bb-vel__in bb-uk">
           <header className="bb-vel__head">
-            <h1 className="bb-vel__title">{today[0].toUpperCase() + today.slice(1)}</h1>
+            <TodayTitle today={today} left={ukoly.data ? leftToday : null} />
             <Tabs items={MODES} value={mode} onChange={setMode} />
             <button type="button" className="bb-pill" onClick={onOpenChat}>Řekni agentovi</button>
           </header>
@@ -655,7 +673,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
     <div className="bb-vel">
       <div className="bb-vel__in bb-uk">
         <header className="bb-vel__head">
-          <h1 className="bb-vel__title">{today[0].toUpperCase() + today.slice(1)}</h1>
+          <TodayTitle today={today} left={ukoly.data ? leftToday : null} />
           <Tabs items={MODES} value={mode} onChange={setMode} />
           <button type="button" className="bb-pill" onClick={onOpenChat}>
             Řekni agentovi
@@ -709,7 +727,11 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
               </div>
             )}
             {ukoly.data && work.length === 0 && open.length === 0 && (
-              <Empty>{view === 'ready' ? 'Brain teď nic připraveného nemá' : when === 'zitra' ? 'Na zítřek zatím nic' : 'Nic na řadě, napiš úkol nahoře'}</Empty>
+              done.length > 0 && when !== 'zitra' && view !== 'ready' ? (
+                <AllDone className="bb-uk__done">{when === 'dnes' ? 'Dnes máš hotovo' : 'Všechno je hotové'}</AllDone>
+              ) : (
+                <Empty nap>{view === 'ready' ? 'Brain teď nic připraveného nemá' : when === 'zitra' ? 'Na zítřek zatím nic' : 'Nic na řadě, napiš úkol nahoře'}</Empty>
+              )
             )}
             {done.length > 0 && (
               <div className="bb-uk__group">
@@ -778,7 +800,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
                 <div className="bb-uk__watch">
                   {risks.map((s) => (
                     <button key={`${s.clientSlug}-${s.type}`} type="button" className={`bb-uk__wi${s.severity === 'critical' ? ' bb-uk__wi--crit' : ''}`} onClick={() => s.clientSlug && onOpenClient(s.clientSlug)}>
-                      <i />
+                      <PixelState kind={severityKind(s.severity)} />
                       <div>
                         {s.clientName ? `${s.clientName}: ` : ''}{s.title}
                         <small>{s.detail}</small>

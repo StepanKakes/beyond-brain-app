@@ -10,7 +10,7 @@ const SHOW_AFTER_MS = 160;
 const DISSOLVE_S = 0.26;
 const ARRIVE_MS = 700;
 
-type Cell = { x: number; y: number; seed: number; column: number; row: number };
+type Cell = { x: number; y: number; seed: number; column: number; row: number; weight: number };
 
 const LEVELS = [0.25, 0.5, 0.75, 1];
 
@@ -29,13 +29,16 @@ function cellsOf(field: HTMLElement): Cell[] {
     if (box.right > origin.right + 1 || box.top > window.innerHeight) return;
     const columns = Math.round((box.width + STEP - SQUARE) / STEP);
     const rows = Math.max(1, Math.round((box.height + STEP - SQUARE) / STEP));
+    // Bublina je větší plocha než řádek textu, má proto slabší čtverečky a chybí jí rohy.
+    const bubble = mark.classList.contains('bb-px__m--bubble');
     for (let j = 0; j < rows; j += 1) {
       for (let i = 0; i < columns; i += 1) {
+        if (bubble && (i === 0 || i === columns - 1) && (j === 0 || j === rows - 1)) continue;
         const x = box.left - origin.left + i * STEP;
         const y = box.top - origin.top + j * STEP;
         const column = Math.floor(x / STEP);
         const row = Math.floor(y / STEP);
-        cells.push({ x, y, column, row, seed: noise(column * 7 + row * 31) });
+        cells.push({ x, y, column, row, seed: noise(column * 7 + row * 31), weight: bubble ? 0.65 : 1 });
       }
     }
   });
@@ -82,7 +85,7 @@ function dissolve(parent: HTMLElement, box: DOMRect, cells: Cell[], colour: stri
     context.fillStyle = colour;
     for (const cell of cells) {
       const gone = seconds - ((cell.column + cell.row * 1.4) / far) * 0.12 - cell.seed * 0.05;
-      const alpha = gone < 0 ? 0.13 : 0.5 * (1 - gone / 0.09);
+      const alpha = cell.weight * (gone < 0 ? 0.13 : 0.5 * (1 - gone / 0.09));
       if (alpha <= 0) continue;
       context.globalAlpha = alpha;
       context.fillRect(cell.x, cell.y, SQUARE, SQUARE);
@@ -125,7 +128,7 @@ export default function PixelField({ children, className = '', label = 'Načít�
       for (const cell of cells) {
         const shown = reduced ? 1 : clamp((seconds - cell.seed * 0.3) / 0.16);
         if (shown <= 0) continue;
-        context.globalAlpha = shown * (0.13 + (reduced ? 0 : 0.4 * wave(cell, seconds, span)));
+        context.globalAlpha = shown * cell.weight * (0.13 + (reduced ? 0 : 0.4 * wave(cell, seconds, span)));
         context.fillRect(cell.x, cell.y, SQUARE, SQUARE);
       }
       if (!reduced) frame = requestAnimationFrame(paint);

@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Mic } from './icons';
-import { SendGlyph } from './bits/PromptBar';
+import PixelSend from './bits/PixelSend';
 import { useBeyondSpeech } from './useBeyondSpeech';
 
 /**
@@ -186,7 +186,7 @@ export default function BeyondWelcome({ name = 'Štěpáne', onSubmit }: Props) 
                   className="prompt-bar__send"
                   data-armed={canSubmit ? '' : undefined}
                 >
-                  <SendGlyph busy={false} morphDuration={240} squash={0.12} tilt={8} />
+                  <PixelSend />
                 </button>
               </div>
             </div>

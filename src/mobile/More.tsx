@@ -81,7 +81,10 @@ export function MoreScreen() {
   const badge = (count?: number) => (count ? <span className="m-count">{count}</span> : undefined);
 
   return (
-    <TabScreen title="Více">
+    <TabScreen
+      title="Více"
+      onRefresh={() => Promise.all([refresh('pocty', `${VELIN}/pocty`), refresh(TASKS_KEY, TASKS_PATH)])}
+    >
       <Section title="Práce">
         <LinkRow icon="letter" title="Návrhy ke schválení" value={badge(counts.data?.navrhy)} onClick={() => navigate('/m/navrhy')} />
         <LinkRow icon="film" title="Obsah" value={badge(counts.data?.obsah)} onClick={() => navigate('/m/obsah')} />
@@ -205,7 +208,7 @@ export function ProposalsScreen() {
       <div className="m-scroll m-pushed-list">
         {!data && !error ? <Skeleton /> : null}
         {!data && error ? <Empty title="Návrhy se nenačetly">{error}</Empty> : null}
-        {data && !items.length ? <Empty title="Nic nečeká">Nové návrhy změn paměti se objeví tady</Empty> : null}
+        {data && !items.length ? <Empty nap title="Nic nečeká">Nové návrhy změn paměti se objeví tady</Empty> : null}
         {items.length ? (
           <Section title="Změny paměti">
             {items.map((item) => (
@@ -271,7 +274,7 @@ function ObsahProposals() {
     <>
       {!data && !error ? <Skeleton /> : null}
       {!data && error ? <Empty title="Obsah se nenačetl">{error}</Empty> : null}
-      {data && !items.length ? <Empty title="Zatím žádný obsah">Nápady z hovorů se objeví tady</Empty> : null}
+      {data && !items.length ? <Empty nap title="Zatím žádný obsah">Nápady z hovorů se objeví tady</Empty> : null}
         {OBSAH_STATES.map(({ state, label }) => {
           const list = items.filter((i) => i.state === state);
           return list.length ? (

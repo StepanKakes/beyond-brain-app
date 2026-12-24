@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { burst, calm, crumble, fold, restore, unfold } from './rows';
+import { burst, calm, crumble, fold, restore, ticked, unfold } from './rows';
 
 /** Tolik řádků naráz už není nový řádek, ale nový obsah. */
 const MOST_FRESH = 4;
@@ -57,6 +57,7 @@ export function useRow(): RowLeave {
     ref,
     ticking,
     tick: async (mark) => {
+      ticked();
       if (calm()) return;
       setTicking(true);
       if (mark) burst(mark, getComputedStyle(mark).getPropertyValue('--c').trim() || getComputedStyle(mark).color);

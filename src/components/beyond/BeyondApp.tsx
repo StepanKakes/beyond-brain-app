@@ -27,6 +27,7 @@ import { useBeyondSessions } from './useBeyondSessions';
 import { PaneContext } from './PaneContext';
 import { useTabs } from './useTabs';
 import TabBar from './TabBar';
+import HeadGrid from './bits/HeadGrid';
 
 /**
  * Beyond Brain — top-level app surface (v2).
@@ -444,6 +445,7 @@ export default function BeyondApp() {
         />
       ) : null}
       section={view.kind}
+      screen={chatVisible ? 'chat' : screenKey(view)}
       onGoHome={handleGoHome}
       onOpenBoard={openBoard}
       onOpenCalls={openCalls}
@@ -459,7 +461,7 @@ export default function BeyondApp() {
       openSessionUuid={view.kind === 'chat' && openChat.slug === UNIVERSAL_SLUG ? openChat.uuid : null}
     >
       {mountedChat && (
-        <div className="h-full w-full" hidden={!chatVisible}>
+        <div className="h-full w-full" hidden={!chatVisible} data-screen="chat">
           <ScreenBoundary name="chat">
           <BeyondChat
             key={mountedChat.key}
@@ -522,6 +524,16 @@ function screenKey(view: View): string {
   return view.kind === 'client' ? `client:${view.slug}` : view.kind === 'chat' ? 'welcome' : view.kind;
 }
 
+/** Plochy s velkým nadpisem, mřížka v rohu patří k němu. */
+const GRIDDED = new Set<View['kind']>(['velin', 'board', 'client', 'calls', 'agent', 'kpi', 'rutiny', 'obsah']);
+
+/** Mřížka je pod všemi obrazovkami jedna, s nadpisem proto odjíždí ručně. */
+function slideGrid(surface: HTMLElement, scrolled: EventTarget) {
+  const grid = surface.querySelector<HTMLElement>(':scope > .bb-grid');
+  if (!grid || !(scrolled instanceof HTMLElement) || !scrolled.classList.contains('bb-vel')) return;
+  grid.style.transform = `translateY(${-scrolled.scrollTop}px)`;
+}
+
 /** One inner tab. The chat is not in here: there is one, kept by BeyondApp. */
 function TabPane({ active, view, path, children }: { active: boolean; view: View; path: string; children: (view: View) => ReactNode }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -534,11 +546,14 @@ function TabPane({ active, view, path, children }: { active: boolean; view: View
           {!isChat && (
             <motion.div
               key={screenKey(view)}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+              data-screen={screenKey(view)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
               exit={{ opacity: 0, transition: { duration: 0.09, ease: 'easeOut' } }}
-              className="h-full w-full"
+              className="bb-surface"
+              onScrollCapture={(event) => slideGrid(event.currentTarget, event.target)}
             >
+              {GRIDDED.has(view.kind) && <HeadGrid />}
               <ScreenBoundary name={view.kind}>{children(view)}</ScreenBoundary>
             </motion.div>
           )}

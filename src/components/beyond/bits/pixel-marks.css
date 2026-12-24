@@ -1,0 +1,34 @@
+/* Stav devíti čtverečky */
+.bb-pst { display: block; flex: none; fill: currentColor; shape-rendering: crispEdges; color: var(--bb-ink3); }
+.bb-pst[data-kind='alert'] { color: var(--bb-danger); }
+.bb-pst[data-kind='watch'] { color: var(--bb-warn); }
+.bb-pst[data-kind='busy'] { color: var(--bb-p3); }
+.bb-pst[data-kind='good'] { color: var(--bb-work); }
+.bb-pst[data-kind='alert'] rect { animation: bbPstBlink 2.2s steps(1, end) calc(mod(var(--i) * 7, 9) * -.245s) infinite; }
+.bb-pst:is([data-kind='watch'], [data-kind='busy']) rect { opacity: .45; animation: bbPstRound 3.6s steps(1, end) calc(var(--i) * .4s) infinite; }
+@keyframes bbPstBlink { 0% { opacity: 1; } 25% { opacity: .64; } 50% { opacity: .42; } 75% { opacity: .8; } }
+@keyframes bbPstRound { 0% { opacity: 1; } 22% { opacity: .45; } }
+
+/* Program klienta */
+.bb-prog { display: block; flex: none; max-width: 100%; fill: currentColor; color: var(--bb-ink); shape-rendering: crispEdges; }
+.bb-prog rect { opacity: .14; }
+.bb-prog rect[data-on='past'] { opacity: .8; animation: bbProgFill .16s linear calc(.12s + var(--i) * 40ms) backwards; }
+.bb-prog rect[data-on='now'] { opacity: 1; animation: bbProgNow 2.4s ease-in-out calc(.12s + var(--i) * 40ms) infinite backwards; }
+@keyframes bbProgFill { from { opacity: .14; } }
+@keyframes bbProgNow { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+
+/* Číslo ze čtverečků sedí na účaří textu vedle */
+.bb-num { display: inline-block; flex: none; line-height: 0; }
+.bb-num svg { display: block; overflow: visible; fill: currentColor; shape-rendering: crispEdges; }
+
+/* Mřížka v hlavičce, jen pozadí */
+.bb-grid { position: absolute; top: 0; right: 0; z-index: 0; color: var(--bb-ink); pointer-events: none; }
+
+/* Spící mozek a hotový den */
+.bb-nap { display: block; color: var(--bb-ink); }
+.bb-done { position: relative; font-weight: 500; color: var(--bb-ink); animation: bbDoneIn .3s cubic-bezier(.22, 1, .36, 1); }
+@keyframes bbDoneIn { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-pst rect, .bb-prog rect[data-on], .bb-done { animation: none !important; }
+}

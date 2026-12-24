@@ -18,6 +18,7 @@ import { TASKS_KEY, TASKS_PATH, TodayScreen } from './Today';
 import { refresh } from './store';
 import { ToastHost, toast } from './ui';
 import BusyLabel from '../components/beyond/motion/BusyLabel';
+import Regroup from '../components/beyond/motion/Regroup';
 
 const TABS: { value: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { value: 'dnes', label: 'Dnes', icon: 'tasks' },
@@ -182,9 +183,10 @@ function Shell() {
   return (
     <>
       <div className="m-base" ref={base}>
+        <Regroup at={tab}>
         {TABS.map(({ value }) =>
           visited.has(value) ? (
-            <div key={value} className={`m-tab${value === tab ? ' is-active' : ''}`} aria-hidden={value !== tab}>
+            <div key={value} className={`m-tab${value === tab ? ' is-active' : ''}`} data-screen={value} aria-hidden={value !== tab}>
               {value === 'dnes' ? <TodayScreen /> : null}
               {value === 'chaty' ? <ChatsScreen /> : null}
               {value === 'klienti' ? <ClientsScreen /> : null}
@@ -193,6 +195,7 @@ function Shell() {
             </div>
           ) : null,
         )}
+        </Regroup>
         <nav className="m-tabbar">
           <TabBar
             aria-label="Hlavní navigace"

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
 import PixelField, { Px } from '../bits/PixelField';
+import { PixelState, stavKind } from '../bits/PixelMarks';
 import { Column, Empty, Avatar } from '../ui';
 import { TaskCard } from './TaskCard';
 import { ClientCard } from './ClientCard';
@@ -236,7 +237,7 @@ function StateBoard({ data, onReload, setBusy, onOpenTask }: { data: BoardData; 
             key={st.key}
             title={st.label}
             count={cards.length}
-            accent={<span className={`bb-dot bb-dot--${st.key}`} aria-hidden="true" />}
+            accent={<PixelState kind={stavKind(st.key)} />}
             dropActive={over === st.key}
             onAdd={st.key === 'none' ? () => setAdding(st.key) : undefined}
             addLabel="Úkol"
@@ -340,7 +341,7 @@ function ClientPipeline({ data, onReload, onOpenClient, setBusy }: { data: Board
             key={stage.key}
             title={stage.label}
             count={cards.length}
-            accent={<span className={`bb-dot bb-dot--${stage.key}`} aria-hidden="true" />}
+            accent={<PixelState kind={stavKind(stage.key)} />}
             dropActive={over === stage.key}
             onDragOver={(e) => { e.preventDefault(); setOver(stage.key); }}
             onDragLeave={() => setOver((o) => (o === stage.key ? null : o))}

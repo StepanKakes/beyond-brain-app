@@ -31,6 +31,7 @@ import {
 import { EtapaSelect, EtapyBoard } from './Etapy';
 import { land, nameOf } from '../motion/flight';
 import TabSlide from '../motion/TabSlide';
+import { PixelState, ProgramBar, severityKind } from '../bits/PixelMarks';
 
 /**
  * Beyond Brain — one client, in full.
@@ -153,6 +154,7 @@ export default function ClientDetail({
               {c.priceCzk != null && ` · ${formatCzk(c.priceCzk)} Kč`}
               {c.hladina && ` · ${c.hladina}`}
             </p>
+            <ProgramBar week={c.programWeek} total={c.totalWeeks} per={(c.totalWeeks || 0) > 14 ? 1 : 3} />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <EtapaSelect value={c.etapa} onChange={(etapa) => run(setEtapa(c.slug, etapa))} />
@@ -303,7 +305,7 @@ function BackLink({ onBack }: { onBack: () => void }) {
 
 function Timeline({ items }: { items: TimelineItem[] }) {
   if (!items.length) {
-    return <Empty>Zatím žádná historie</Empty>;
+    return <Empty nap>Zatím žádná historie</Empty>;
   }
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -428,7 +430,7 @@ function Metrics({ detail }: { detail: Detail }) {
 function Flags({ detail }: { detail: Detail }) {
   const open = detail.client.flags.filter((f) => f.open);
   const closed = detail.client.flags.filter((f) => !f.open);
-  if (!open.length && !closed.length) return <Empty>Žádné vlajky</Empty>;
+  if (!open.length && !closed.length) return <Empty nap>Žádné vlajky</Empty>;
   return (
     <>
       <section>
@@ -461,7 +463,7 @@ function FlagRow({ flag: f }: { flag: Flag }) {
   return (
     <div className="bb-flag" data-closed={f.open ? undefined : 'true'}>
       <button type="button" className="bb-flag__b" disabled={!body} aria-expanded={body ? open : undefined} onClick={() => setOpen((v) => !v)}>
-        <i data-sev={f.open ? f.severity : 'ok'} aria-hidden />
+        <PixelState kind={f.open ? severityKind(f.severity) : 'quiet'} />
         <span className="bb-sr__l">
           <span className="bb-flag__t">{f.title}</span>
           {line && <span className="bb-sr__s">{line}</span>}

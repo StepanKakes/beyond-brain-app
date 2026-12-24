@@ -12,9 +12,12 @@ import {
 import { Button } from 'glisse';
 import { createPortal } from 'react-dom';
 
+import HeadGrid from '../components/beyond/bits/HeadGrid';
 import PixelField, { Px } from '../components/beyond/bits/PixelField';
+import SleepingBrain from '../components/beyond/bits/SleepingBrain';
 
 import { Icon, type IconName } from './icons';
+import { usePullRefresh } from './PullRefresh';
 import { back, useRouter } from './router';
 
 const MarkdownBody = lazy(() => import('./Markdown'));
@@ -36,25 +39,33 @@ export function TabScreen({
   title,
   subtitle,
   action,
+  onRefresh,
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   action?: ReactNode;
+  /** Co se má načíst, když člověk stáhne seznam dolů. */
+  onRefresh?: () => Promise<unknown>;
   children: ReactNode;
 }) {
   const [scrolled, setScrolled] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const pull = usePullRefresh(scroller, onRefresh);
   return (
     <div
+      ref={scroller}
       className="m-scroll m-tabscreen"
       onScroll={(event) => setScrolled(event.currentTarget.scrollTop > COLLAPSE_AT)}
     >
+      <HeadGrid cols={42} rows={22} />
       <header className={`m-bar m-bar-collapsing${scrolled ? ' is-scrolled' : ''}`}>
         <div className="m-bar-title" title={title}>
           {title}
         </div>
         <div className="m-bar-action">{action}</div>
       </header>
+      {pull}
       <div className="m-large">
         <h1>{title}</h1>
         {subtitle ? <p>{subtitle}</p> : null}
@@ -110,9 +121,11 @@ export function Section({
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+/** `nap` je pro opravdu prázdný seznam, mozek v něm spí. Chyba zůstává jen textem. */
+export function Empty({ title, children, nap }: { title: string; children?: ReactNode; nap?: boolean }) {
   return (
     <div className="m-empty">
+      {nap ? <SleepingBrain /> : null}
       <strong>{title}</strong>
       {children ? <p>{children}</p> : null}
     </div>

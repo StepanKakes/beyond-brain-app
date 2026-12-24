@@ -32,6 +32,11 @@
   line-height: 24px;
 }
 
+/* Nápis počká, až k němu mozek z nového chatu doletí. */
+[data-brain] .bb-status__label {
+  visibility: hidden;
+}
+
 .bb-status__label {
   display: block;
   overflow: hidden;

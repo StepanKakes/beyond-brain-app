@@ -6,7 +6,8 @@ export type PlotPixel = (x: number, y: number, alpha: number) => void;
 /**
  * Plátno ve dvojím rozlišení, které se kreslí jen dokud je na stránce. Barvu bere
  * z `color`, takže se přebarví s motivem. S omezeným pohybem nakreslí jeden snímek
- * a další až při změně `still`.
+ * a další až při změně `still`. Ve schovaném tabu stojí, `fps` zpomalí ozdoby,
+ * které se skoro nehýbou.
  */
 export function usePixelCanvas({
   cols,
@@ -15,6 +16,7 @@ export function usePixelCanvas({
   side,
   draw,
   still,
+  fps,
 }: {
   cols: number;
   rows: number;
@@ -22,6 +24,7 @@ export function usePixelCanvas({
   side: number;
   draw: (plot: PlotPixel, seconds: number, reduced: boolean) => void;
   still?: string;
+  fps?: number;
 }): RefObject<HTMLCanvasElement> {
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(draw);
@@ -43,27 +46,39 @@ export function usePixelCanvas({
     };
 
     let frame = 0;
+    let nap = 0;
     let colourAt = -Infinity;
     const paint = (now: number) => {
       if (now - colourAt > 400) {
+        // Tab na mobilu zůstává ve stránce schovaný, kreslit do něj nemá smysl.
+        if (!reduced.matches && canvas.checkVisibility && !canvas.checkVisibility({ visibilityProperty: true })) {
+          nap = window.setTimeout(() => paint(performance.now()), 500);
+          return;
+        }
         context.fillStyle = getComputedStyle(canvas).color;
         colourAt = now;
       }
       context.clearRect(0, 0, canvas.width, canvas.height);
       latest.current(plot, now / 1000, reduced.matches);
-      frame = reduced.matches ? 0 : requestAnimationFrame(paint);
+      if (reduced.matches) return;
+      if (fps) nap = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, 1000 / fps);
+      else frame = requestAnimationFrame(paint);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(nap);
     };
     const restart = () => {
-      cancelAnimationFrame(frame);
+      stop();
       paint(performance.now());
     };
     restart();
     reduced.addEventListener('change', restart);
     return () => {
-      cancelAnimationFrame(frame);
+      stop();
       reduced.removeEventListener('change', restart);
     };
-  }, [cols, rows, cell, side, still]);
+  }, [cols, rows, cell, side, still, fps]);
 
   return ref;
 }

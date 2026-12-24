@@ -15,6 +15,30 @@
   max-width: 100%;
 }
 
+.bb-thwait {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 34px;
+  height: calc(var(--bb-vh, 100vh) - 290px);
+}
+
+.bb-thwait__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
+.bb-thwait__turn > :first-child {
+  align-self: flex-end;
+}
+
+.bb-thwait__text {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
 .bb-px__c,
 .bb-px__out {
   position: absolute;
@@ -52,7 +76,9 @@
     .bb-subrow,
     .bb-fx__row,
     .pl-card,
-    .m-group > *
+    .m-group > *,
+    .bb-thread > div,
+    .m-chat-row
   ) {
   animation: bb-px-arrive 0.28s cubic-bezier(0.22, 1, 0.36, 1) var(--bb-in, 0ms) both;
 }

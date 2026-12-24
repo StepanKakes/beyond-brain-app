@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import SleepingBrain from '../bits/SleepingBrain';
 import { usePane } from '../PaneContext';
 import type { MetricValues, Severity } from './api';
 
@@ -33,8 +34,14 @@ export function SectionHead({ title, count }: { title: string; count?: number | 
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="bb-none">{children}</div>;
+/** `nap` je pro celou prázdnou plochu, mozek na ní spí. Chyby a drobné hlášky zůstávají textem. */
+export function Empty({ children, nap }: { children: React.ReactNode; nap?: boolean }) {
+  return (
+    <div className={nap ? 'bb-none bb-none--nap' : 'bb-none'}>
+      {nap && <SleepingBrain />}
+      {nap ? <p>{children}</p> : children}
+    </div>
+  );
 }
 
 /** Czech day/month, no year unless it differs from the current one. */

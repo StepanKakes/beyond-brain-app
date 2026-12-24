@@ -1,9 +1,12 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, Glass } from 'glisse';
 
+import BeyondBrainMark from '../components/beyond/BeyondBrainMark';
 import BeyondLoader from '../components/beyond/BeyondLoader';
+import PixelSend from '../components/beyond/bits/PixelSend';
 import { MAX_ZIP_BYTES, isZipFile } from '../components/beyond/chat/attachments';
 import { mergeHistory, rebuildHistory, statusLabel, uid } from '../components/beyond/chat/transcript';
+import ThreadWaiting from '../components/beyond/chat/ThreadWaiting';
 import { useRevealPhase } from '../components/beyond/chat/useRevealPhase';
 import type { ChatMessage, ToolStep } from '../components/beyond/chat/types';
 import { UKAZKA, api } from './api';
@@ -14,6 +17,8 @@ import { mutate, readCache, useResource, writeCache } from './store';
 import { TASKS_KEY, TASKS_PATH } from './Today';
 import type { ChatSession, SessionIndex, TasksResponse } from './types';
 import { HoldButton, Markdown, Picker, PushedBar, Sheet, plural, toast } from './ui';
+import { flyBrain } from '../components/beyond/motion/brainFlight';
+import { popIn } from '../components/beyond/motion/rows';
 
 export const CHATS_KEY = 'chaty';
 
@@ -316,6 +321,10 @@ export function ChatScreen({
     const known = readCache<ChatSession[]>(CHATS_KEY)?.find((s) => s.uuid === initial);
     return known?.title || 'Nový chat';
   });
+  // Chat bez uložené kopie. Dokud nepřijde historie, čeká se na ni bublinami.
+  const [opening, setOpening] = useState(Boolean(initial) && !messages.length);
+  const emptyBrain = useRef<HTMLDivElement>(null);
+  const brainFrom = useRef<DOMRect | null>(null);
   const [running, setRunning] = useState(false);
   const [streamingId, setStreamingId] = useState<string | null>(null);
   const [ask, setAsk] = useState<AskRequest | null>(null);
@@ -400,7 +409,7 @@ export function ChatScreen({
 
   useEffect(() => {
     if (!initial) return;
-    void reload(initial);
+    void reload(initial).finally(() => setOpening(false));
     sendSocket({ type: 'check-session-status', sessionId: initial, provider: 'claude' });
     // jen při otevření obrazovky
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -434,9 +443,12 @@ export function ChatScreen({
     const seen = seenUsers.current;
     seenUsers.current = usersCount;
     if (seen === null || usersCount <= seen || !pinned.current) return;
-    const user = log.current?.querySelector('[data-last-user]');
+    const user = log.current?.querySelector<HTMLElement>('[data-last-user]');
     const form = composer.current;
     if (!user || !form || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    flyBrain(brainFrom.current, log.current?.querySelector<HTMLElement>('.bb-loader canvas') ?? null);
+    brainFrom.current = null;
+    popIn(user);
     const box = user.getBoundingClientRect();
     const distance = form.getBoundingClientRect().top - box.bottom;
     if (distance <= 0) return;
@@ -769,6 +781,7 @@ export function ChatScreen({
 
     setText('');
     setAttachments([]);
+    brainFrom.current = emptyBrain.current?.getBoundingClientRect() ?? null;
     setMessages((prev) => [...prev, { id: uid(), role: 'user', kind: 'text', text: shown }]);
     setBusy(true);
     sends.current += 1;
@@ -847,6 +860,7 @@ export function ChatScreen({
         <div className="m-chat-log" ref={log}>
           {fresh ? (
             <div className="m-chat-empty">
+              <div ref={emptyBrain}><BeyondBrainMark size={64} side={0.76} animate="pulse" /></div>
               <h2>Co pro tebe můžu udělat</h2>
               <button type="button" className="m-pill" onClick={() => setPicking('client')}>
                 <Icon name="person" size={15} />
@@ -862,6 +876,7 @@ export function ChatScreen({
               </div>
             </div>
           ) : null}
+          {opening && !messages.length ? <ThreadWaiting /> : null}
           {messages.map((message, index) => {
             // Co model během práce píše, přijde až celé.
             if (holding && index > lastUser) return null;
@@ -945,7 +960,7 @@ export function ChatScreen({
             </button>
             {running && !canSend ? (
               <button type="button" className="m-send" aria-label="Zastavit" onClick={stop}>
-                <Icon name="stop" size={18} />
+                <PixelSend busy />
               </button>
             ) : (
               <button
@@ -956,7 +971,7 @@ export function ChatScreen({
                 // Klávesnice se při odeslání nesmí zavřít.
                 onPointerDown={(event) => event.preventDefault()}
               >
-                <Icon name="up" size={19} />
+                <PixelSend />
               </button>
             )}
           </div>

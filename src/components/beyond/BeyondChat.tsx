@@ -23,6 +23,9 @@ import BeyondLoader from './BeyondLoader';
 import { useRevealPhase } from './chat/useRevealPhase';
 import { toast } from './ui/toast';
 import BeyondBrainMark from './BeyondBrainMark';
+import { flyBrain } from './motion/brainFlight';
+import { EASE, popIn } from './motion/rows';
+import ThreadWaiting from './chat/ThreadWaiting';
 import BeyondSlashMenu from './BeyondSlashMenu';
 import { useBeyondSpeech } from './useBeyondSpeech';
 import { useBeyondSlashCommands } from './useBeyondSlashCommands';
@@ -182,6 +185,12 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   const isConnectedRef = useRef(isConnected);
   isConnectedRef.current = isConnected;
   const [loadingHistory, setLoadingHistory] = useState(false);
+  // Until the session list says otherwise, an opened chat has a past to wait for.
+  const [opening, setOpening] = useState(sessionOverride === undefined || Boolean(sessionOverride.uuid));
+  // Where the brain and the composer stood when a new chat got its first prompt.
+  const emptyBrainRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const launchRef = useRef<{ brain: DOMRect; dock: number } | null>(null);
   const [value, setValue] = useState('');
   const [askRequest, setAskRequest] = useState<AskRequest | null>(null);
   const [permRequest, setPermRequest] = useState<PermRequest | null>(null);
@@ -647,6 +656,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     setMessages([]);
     setThinking(false);
     setLoadingHistory(false);
+    setOpening(sessionOverride === undefined || Boolean(sessionOverride.uuid));
     setTokenBudget(null);
 
     void (async () => {
@@ -718,7 +728,10 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         // unreachable — silent so the chat stays usable.
         console.warn('[beyond] failed to load session index', err);
       } finally {
-        if (!cancelled) setLoadingHistory(false);
+        if (!cancelled) {
+          setLoadingHistory(false);
+          setOpening(false);
+        }
       }
     })();
 
@@ -1217,8 +1230,17 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     if (usersCount <= seenUsersRef.current) return;
     seenUsersRef.current = usersCount;
     scroller.scrollTop = scroller.scrollHeight;
-    const user = threadRef.current?.querySelector('[data-last-user]');
+    const user = threadRef.current?.querySelector<HTMLElement>('[data-last-user]');
     if (!user || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const launch = launchRef.current;
+    launchRef.current = null;
+    const dock = dockRef.current;
+    if (launch && dock) {
+      flyBrain(launch.brain, threadRef.current?.querySelector<HTMLElement>('.bb-loader canvas') ?? null);
+      const fall = launch.dock - dock.getBoundingClientRect().top;
+      dock.animate([{ transform: `translateY(${fall}px)` }, { transform: 'none' }], { duration: 480, easing: EASE });
+    }
+    popIn(user);
     const distance = scroller.getBoundingClientRect().bottom - user.getBoundingClientRect().bottom;
     if (distance <= 0) return;
     threadRef.current?.animate(
@@ -1246,6 +1268,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       const userBubble = attachments.length > 0
         ? `${userPreview}\n${attachmentNote}`
         : userPreview;
+      const brain = emptyBrainRef.current?.getBoundingClientRect();
+      launchRef.current = brain && dockRef.current ? { brain, dock: dockRef.current.getBoundingClientRect().top } : null;
       setMessages((prev) => [...prev, { id: uid(), role: 'user', kind: 'text', text: userBubble }]);
 
       // Compose the full prompt: text + inlined text-file contents. Images
@@ -1580,9 +1604,13 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     return `${client.name}${week}`;
   }, [client.name, client.week]);
 
+  const waiting = (opening || loadingHistory) && messages.length === 0 && !thinking;
+  const fresh = !waiting && messages.length === 0 && !thinking;
+
   return (
     <div
-      className="bb-scope relative flex h-full w-full flex-col"
+      className="bb-scope bb-chat relative flex h-full w-full flex-col"
+      data-fresh={fresh || undefined}
       onDragEnter={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault();
@@ -1728,12 +1756,11 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       {/* Messages */}
       <div ref={scrollerRef} className="bb-scroll">
         <div className="bb-thread" ref={threadRef}>
-          {messages.length === 0 && !thinking && (
-            <div className="flex min-h-[58vh] flex-col items-center justify-center gap-5 text-center">
-              <BeyondBrainMark size={88} side={0.76} animate="pulse" />
-              <p className="text-[14px] text-beyond-faint">
-                {loadingHistory ? 'Načítám…' : 'Tady jsem'}
-              </p>
+          {waiting && <ThreadWaiting />}
+          {fresh && (
+            <div className="bb-fresh">
+              <div ref={emptyBrainRef}><BeyondBrainMark size={88} side={0.76} animate="pulse" /></div>
+              <h2 className="bb-fresh__h">Co dnes?</h2>
             </div>
           )}
 
@@ -1822,6 +1849,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
 
       {/* Composer — glass, handoff layout (textarea + bottom bar). */}
       <div
+        ref={dockRef}
         className="bb-composer__wrap"
         style={{ position: 'relative', paddingBottom: 'max(22px, calc(env(safe-area-inset-bottom) + 8px))' }}
       >

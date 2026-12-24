@@ -121,6 +121,8 @@
 .bb-main__body { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
 .bb-pane { position: relative; height: 100%; width: 100%; }
 .bb-pane[hidden] { display: none; }
+.bb-surface { position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; }
+.bb-surface > .bb-grid { z-index: -1; }
 .bb-wtabs { flex: none; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px; background: var(--bb-bg); }
 .bb-main[data-side="closed"] > .bb-wtabs { padding-left: 54px; }
 .bb-main[data-side="closed"]:has(> .bb-wtabs) > .bb-burger { top: 7px; }
@@ -149,13 +151,11 @@
 /* ------------------------------------------------------------------ klienti --- */
 .bb-kl td { padding-top: 13px; padding-bottom: 13px; white-space: nowrap; }
 .bb-kl td.who { max-width: 280px; overflow: hidden; text-overflow: ellipsis; font-size: var(--bb-fs-m); }
+.bb-kl .bb-prog { margin-top: 6px; }
 .bb-kl small { display: block; margin-top: 2px; font-size: var(--bb-fs-xs); line-height: 1.35; color: var(--bb-ink3); }
 .bb-kl .bb-uk__wait { padding: 8px 0; }
 .bb-kl__wnum { margin-left: auto; }
-.bb-kl__stav { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--bb-fs-s); font-weight: 500; line-height: 1.5; }
-.bb-kl__stav[data-stav="pozornost"] { background: var(--bb-danger-soft); color: var(--bb-danger); }
-.bb-kl__stav[data-stav="pracuje"] { background: color-mix(in srgb, var(--bb-p3) 14%, transparent); color: var(--bb-ink); }
-.bb-kl__stav[data-stav="skvely"] { background: color-mix(in srgb, var(--bb-work) 16%, transparent); color: var(--bb-work); }
+.bb-kl__stav { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: var(--bb-fs-s); font-weight: 500; color: var(--bb-ink); }
 .bb-kl__n { min-width: 32px; padding: 4px 8px; margin: -4px -8px -4px 0; border: 0; border-radius: var(--bb-r10); background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
 .bb-kl__n:hover, .bb-kl__n[aria-expanded="true"] { background: var(--bb-line2); }
 .bb-kl__n:focus-visible { outline: 2px solid var(--bb-accent); }

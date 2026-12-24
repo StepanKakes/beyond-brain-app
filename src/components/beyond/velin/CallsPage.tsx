@@ -145,7 +145,7 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
         </section>
 
         {filtered.length === 0 ? (
-          <Empty>
+          <Empty nap>
             {who === 'all' ? 'Žádné naplánované hovory' : 'Na tuhle osobu nic naplánovaného není'}
           </Empty>
         ) : (

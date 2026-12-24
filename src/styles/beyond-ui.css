@@ -148,20 +148,11 @@
 .bb-cc__n { margin: 0; font-size: var(--bb-fs-m); font-weight: 600; color: var(--bb-ink); letter-spacing: -.01em; }
 .bb-cc__hand { color: var(--bb-ink3); }
 .bb-cc__wk { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: var(--bb-fs-xs); color: var(--bb-ink3); }
-.bb-cc__wk i { flex: 1; height: 3px; border-radius: 999px; background: var(--bb-panel2); overflow: hidden; }
-.bb-cc__wk b { display: block; height: 100%; background: var(--bb-ink3); border-radius: 999px; }
+.bb-cc__wk .bb-prog { margin-left: auto; }
 .bb-cc__sig { margin: 8px 0 0; font-size: var(--bb-fs-s); line-height: 1.35; color: var(--bb-ink2); }
 .bb-cc__meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 
 /* --- stage dots ----------------------------------------------------------- */
-.bb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bb-ink3); }
-.bb-dot--pozornost { background: var(--bb-danger); }
-.bb-dot--pracuje   { background: var(--bb-p3); }
-.bb-dot--skvely    { background: var(--bb-work); }
-.bb-dot--dobehl   { background: var(--bb-ink3); }
-.bb-dot--none { background: var(--bb-ink3); }
-.bb-dot--work { background: var(--bb-work); }
-.bb-dot--done { background: var(--bb-p3); }
 
 /* --- story viewer --------------------------------------------------------- */
 .bb-sv { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px;
@@ -283,9 +274,6 @@ select.bb-inp:hover { background-color: var(--bb-fill2); }
 .bb-flag__b { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color var(--bb-t-fast) ease; }
 .bb-flag__b:hover:not(:disabled) { background: var(--bb-hoverc); }
 .bb-flag__b:disabled { cursor: default; }
-.bb-flag__b > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bb-ink3); }
-.bb-flag__b > i[data-sev="critical"] { background: var(--bb-danger); }
-.bb-flag__b > i[data-sev="watch"] { background: var(--bb-warn); }
 .bb-flag__b[aria-expanded="true"] .bb-cn__chev { transform: none; }
 .bb-flag__t { font-size: var(--bb-fs-m); font-weight: 500; line-height: 1.4; text-wrap: pretty; }
 .bb-flag[data-closed] .bb-flag__t { font-weight: 400; color: var(--bb-ink2); }

@@ -56,7 +56,7 @@ export function unfold(el: HTMLElement): void {
   run.finished.catch(() => undefined).finally(() => { el.style.overflow = ''; });
 }
 
-function sheet(box: DOMRect, pad: number): { canvas: HTMLCanvasElement; pen: CanvasRenderingContext2D } | null {
+export function sheet(box: DOMRect, pad: number): { canvas: HTMLCanvasElement; pen: CanvasRenderingContext2D } | null {
   const canvas = document.createElement('canvas');
   const ratio = Math.max(1, window.devicePixelRatio || 1);
   const width = box.width + pad * 2;
@@ -81,7 +81,7 @@ function sheet(box: DOMRect, pad: number): { canvas: HTMLCanvasElement; pen: Can
   return { canvas, pen };
 }
 
-function play(canvas: HTMLCanvasElement, ms: number, draw: (passed: number) => void) {
+export function play(canvas: HTMLCanvasElement, ms: number, draw: (passed: number) => void) {
   let start = 0;
   const step = (now: number) => {
     if (!start) start = now;
@@ -145,4 +145,58 @@ export function burst(el: HTMLElement | null, colour: string): void {
       pen.fillRect(box.width / 2 + Math.cos(angle) * far - 1.25, box.height / 2 + Math.sin(angle) * far - 1.25, 2.5, 2.5);
     }
   });
+}
+
+let tickedAt = -Infinity;
+/** Kdy se naposledy něco odškrtlo. Oslavu si zaslouží jen den, který se právě dodělal. */
+export const ticked = () => { tickedAt = performance.now(); };
+export const justTicked = () => performance.now() - tickedAt < 4000;
+
+const PARTY = ['--bb-danger', '--bb-warn', '--bb-p3', '--bb-work'];
+
+/** Čtverečkové konfety nad hláškou, že je den hotový. */
+export function cheer(el: HTMLElement | null): void {
+  if (!el?.isConnected || calm()) return;
+  const box = el.getBoundingClientRect();
+  const pad = 260;
+  const layer = sheet(box, pad);
+  if (!layer) return;
+  const { canvas, pen } = layer;
+  const look = getComputedStyle(el);
+  const colours = PARTY.map((name) => look.getPropertyValue(name).trim() || look.color);
+  // Hlášku mají konfety slavit, ne zakrýt. Přes její řádek se proto nekreslí.
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const words = range.getBoundingClientRect();
+  const left = words.left - box.left - 10;
+  const right = words.right - box.left + 6;
+  const top = words.top - box.top - 10;
+  const bottom = words.bottom - box.top + 4;
+  play(canvas, 1700, (passed) => {
+    const t = passed / 1000;
+    pen.clearRect(-pad, -pad, box.width + pad * 2, box.height + pad * 2);
+    for (let i = 0; i < 70; i += 1) {
+      const angle = -Math.PI / 2 + (noise(i) - 0.5) * 2.3;
+      const speed = 150 + noise(i + 7) * 150;
+      const size = 3 + noise(i + 3) * 4;
+      pen.fillStyle = colours[i % colours.length];
+      pen.globalAlpha = Math.max(0, Math.min(1, (1.7 - t) / 0.6));
+      const x = Math.round(box.width / 2 + Math.cos(angle) * speed * t * 0.8 + Math.sin(t * 6 + i) * 3);
+      const y = Math.round(box.height / 2 + Math.sin(angle) * speed * t + 190 * t * t);
+      if (x > left && x < right && y > top && y < bottom) continue;
+      pen.fillRect(x, y, size, size);
+    }
+  });
+}
+
+/** Pružina jako křivka, ať ji prohlížeč počítá sám. */
+const SPRING = 'linear(0, 0.36 12%, 0.79 26%, 1.01 38%, 1.05 48%, 1.03 60%, 0.995 78%, 1)';
+
+/** Odeslaná bublina vyskočí od pole, v rohu, kde je k němu nejblíž. */
+export function popIn(row: HTMLElement): void {
+  const bubble = row.querySelector<HTMLElement>('.bb-bubble, .m-msg-user') || row;
+  if (calm()) return;
+  bubble.style.transformOrigin = '100% 100%';
+  bubble.animate([{ transform: 'scale(0.9)' }, { transform: 'none' }], { duration: 520, easing: CSS.supports('animation-timing-function', SPRING) ? SPRING : EASE });
+  bubble.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
 }

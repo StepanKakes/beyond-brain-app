@@ -232,6 +232,14 @@ body { background: var(--bb-bg) !important; color: var(--bb-ink); font-family: v
 .bb-ib--tool { border-radius: 50%; background: transparent; color: var(--bb-ink2); }
 .bb-ib--tool:hover { background: var(--bb-hover); color: var(--bb-ink); }
 .bb-ib--tool[aria-pressed="true"] { background: var(--bb-accent); color: var(--bb-on-accent); }
+/* Nový chat: mozek, nadpis a pole drží u sebe uprostřed, s první zprávou pole sjede dolů */
+.bb-chat[data-fresh] > .bb-scroll { flex: 0 1 auto; margin-top: auto; }
+.bb-chat[data-fresh] > .bb-composer__wrap { margin-bottom: auto; background: none; }
+.bb-chat[data-fresh]::after { content: ''; flex: 0 1 9vh; }
+.bb-chat[data-fresh] .bb-turn-space { display: none; }
+.bb-fresh { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.bb-fresh__h { margin: 0; font-family: var(--bb-display); font-size: var(--bb-fs-xxl); font-weight: 600; line-height: 1.15; letter-spacing: -.022em; color: var(--bb-ink); }
+[data-brain] .bb-loader { opacity: 0; }
 .bb-disclaimer { text-align: center; margin-top: 10px; font-size: var(--bb-fs-xs); color: var(--bb-ink3); }
 
 /* ------------------------------------------------------------ menus/dialog - */
@@ -247,6 +255,8 @@ body { background: var(--bb-bg) !important; color: var(--bb-ink); font-family: v
 .bb-side-scrim { position: fixed; inset: 0; z-index: 55; background: var(--bb-scrim); animation: bbFade var(--bb-t-mid) ease; }
 @media (min-width: 900px) { .bb-side-scrim { display: none; } }
 .bb-burger { position: absolute; left: 12px; top: 10px; z-index: 30; }
+/* Na úzkém okně by tlačítko panelu leželo přes nadpis. */
+@media (max-width: 1116px) { .bb-main[data-side='closed']:not(:has(> .bb-wtabs)) .bb-vel__in { padding-top: 54px; } }
 
 .bb-dialog__scrim { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: var(--bb-scrim); animation: bbFade var(--bb-t-fast) ease; }
 .bb-dialog { width: 100%; max-width: 480px; max-height: 82vh; overflow-y: auto; background: var(--bb-pop);
@@ -347,6 +357,9 @@ body { background: var(--bb-bg) !important; color: var(--bb-ink); font-family: v
 .bb-vel__title { font-family: var(--bb-display); font-size: var(--bb-fs-xxl); font-weight: 600; line-height: 1.15; letter-spacing: -.022em; color: var(--bb-ink); margin: 0; }
 .bb-vel__title em { font-style: italic; }
 .bb-vel__sub { font-size: var(--bb-fs-s); color: var(--bb-ink3); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.bb-vel__left { display: flex; align-items: baseline; gap: 7px; min-height: 20px; margin-top: 7px; line-height: 15px; }
+.bb-vel__left .bb-num { color: var(--bb-ink); }
+.bb-vel__sub + .bb-prog { margin-top: 10px; }
 
 /* --- status band: one line per fact, mono numbers ------------------------- */
 .bb-band { display: flex; flex-direction: column; border: 1px solid var(--bb-card); border-radius: var(--bb-rc); background: var(--bb-raise); overflow: hidden; }
@@ -465,6 +478,9 @@ button.bb-today__name:hover { text-decoration: underline; text-underline-offset:
 
 /* --- quiet empty state ---------------------------------------------------- */
 .bb-none { padding: 14px 2px; font-size: var(--bb-fs-m); line-height: 1.5; color: var(--bb-ink3); }
+.bb-none--nap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 44px 16px; text-align: center; text-wrap: balance; }
+.bb-none--nap p { margin: 0; max-width: 46ch; }
+.bb-uk__done { padding: 56px 16px; text-align: center; font-size: var(--bb-fs-l, 17px); }
 
 /* ------------------------------------------------------------ velín: úkoly --- */
 /* The morning screen. One list of tasks with a Todoist-coloured circle, the
@@ -579,9 +595,8 @@ button.bb-uk__who { display: block; max-width: 100%; overflow: hidden; text-over
 .bb-uk__more { border: 0; background: none; padding: 6px 0 0; font: inherit; font-size: var(--bb-fs-s); color: var(--bb-ink3); cursor: pointer; }
 .bb-uk__more:hover { color: var(--bb-ink); }
 .bb-uk__watch { display: flex; flex-direction: column; gap: 10px; }
-.bb-uk__wi { display: grid; grid-template-columns: 8px 1fr; gap: 10px; align-items: start; font-size: var(--bb-fs-m); border: 0; background: none; padding: 0; font-family: inherit; color: var(--bb-ink); text-align: left; cursor: pointer; }
-.bb-uk__wi i { display: block; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: var(--bb-warn); }
-.bb-uk__wi--crit i { background: var(--bb-danger); }
+.bb-uk__wi { display: grid; grid-template-columns: 11px 1fr; gap: 10px; align-items: start; font-size: var(--bb-fs-m); border: 0; background: none; padding: 0; font-family: inherit; color: var(--bb-ink); text-align: left; cursor: pointer; }
+.bb-uk__wi .bb-pst { margin-top: 5px; }
 .bb-uk__wi small { display: block; color: var(--bb-ink3); font-size: var(--bb-fs-s); }
 .bb-uk__wi:hover div { color: var(--bb-ink2); }
 

@@ -15,6 +15,7 @@ import type { BoardClient, BoardResponse, ClientFlag, ClientResponse, Signal, Ta
 import { Empty, Initials, Markdown, PeriodStepper, PushedBar, Section, Sheet, Skeleton, TabScreen, plural, timeOf, toast } from './ui';
 import { land, nameOf, takeOff } from '../components/beyond/motion/flight';
 import TabSlide from '../components/beyond/motion/TabSlide';
+import { PixelState, ProgramBar, severityKind } from '../components/beyond/bits/PixelMarks';
 
 const BOARD_KEY = 'klienti';
 const BOARD_PATH = '/api/beyond/velin/board';
@@ -56,6 +57,7 @@ function ClientRow({ client, onDebts }: { client: BoardClient; onDebts?: () => v
           <span className="m-row-sub">
             {[weekLine(client, client.beforeStart), etapaLabel(client.etapa)].filter(Boolean).join(' · ')}
           </span>
+          {client.beforeStart ? null : <ProgramBar week={client.programWeek} total={client.totalWeeks} />}
           {client.isActive ? (
             <>
               <span className="m-row-sub">
@@ -143,7 +145,11 @@ export function ClientsScreen() {
     ) : null;
 
   return (
-    <TabScreen title="Klienti" subtitle={data?.clients.length ? souhrnKlientu(data.clients) : undefined}>
+    <TabScreen
+      title="Klienti"
+      subtitle={data?.clients.length ? souhrnKlientu(data.clients) : undefined}
+      onRefresh={() => Promise.all([refresh(BOARD_KEY, BOARD_PATH), refresh(TASKS_KEY, TASKS_PATH)])}
+    >
       <div className="m-search">
         <SearchField aria-label="Hledat klienta" placeholder="Hledat" value={query} onValueChange={setQuery} />
       </div>
@@ -156,7 +162,7 @@ export function ClientsScreen() {
       ) : null}
       {!data && !error ? <Skeleton kind="clients" rows={6} /> : null}
       {!data && error ? <Empty title="Klienti se nenačetli">{error}</Empty> : null}
-      {nothing ? <Empty title="Nikdo nenalezen">{query ? 'Zkus jiné jméno' : 'Zatím tu nejsou žádní klienti'}</Empty> : null}
+      {nothing ? <Empty nap={!query} title="Nikdo nenalezen">{query ? 'Zkus jiné jméno' : 'Zatím tu nejsou žádní klienti'}</Empty> : null}
       {section('Pozornost', groups.attention)}
       {section('Pracují', groups.working)}
       {section('Skvělí', groups.great)}
@@ -187,7 +193,7 @@ const KIND_LABEL: Record<TimelineItem['kind'], string> = {
 function SignalRow({ signal, onOpen }: { signal: Signal; onOpen: () => void }) {
   return (
     <button type="button" className="m-row m-signal" onClick={onOpen}>
-      <span className={`m-severity ${signal.severity}`} aria-hidden="true" />
+      <PixelState className="m-sev" kind={severityKind(signal.severity)} />
       <span className="m-link-text">
         <span className="m-row-title">{signal.title}</span>
         {signal.detail ? <span className="m-row-sub">{signal.detail}</span> : null}
@@ -388,6 +394,9 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
           <Initials name={title} size={72} data-land="face" />
           <h1 title={title}><span data-land="name">{title}</span></h1>
           {headLine ? <p>{headLine}</p> : null}
+          {client && !card?.beforeStart ? (
+            <ProgramBar week={client.programWeek} total={client.totalWeeks} per={(client.totalWeeks || 0) > 14 ? 1 : 3} />
+          ) : null}
           <div className="m-client-actions">
             <button
               type="button"
@@ -493,7 +502,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
                     ))}
                   </Section>
                 ) : (
-                  <Empty title="Zatím nic">Hovory a zprávy se objeví tady</Empty>
+                  <Empty nap title="Zatím nic">Hovory a zprávy se objeví tady</Empty>
                 )}
 
                 {forBrain.length ? (
@@ -565,7 +574,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
                 <Section>
                   {flags.map((flag) => (
                     <button type="button" className="m-row m-signal" key={flag.title} onClick={() => setOpenFlag(flag)}>
-                      <span className={`m-severity ${flag.severity}`} aria-hidden="true" />
+                      <PixelState className="m-sev" kind={severityKind(flag.severity)} />
                       <span className="m-link-text">
                         <span className="m-row-title">{flag.title}</span>
                         {flag.body ? <span className="m-row-sub">{glance(flag.body)}</span> : null}
@@ -575,7 +584,7 @@ export function ClientDetailScreen({ slug }: { slug: string }) {
                   ))}
                 </Section>
               ) : (
-                <Empty title="Žádné vlajky" />
+                <Empty nap title="Žádné vlajky" />
               )
             ) : null}
             </TabSlide>

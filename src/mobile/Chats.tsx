@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { SearchField } from 'glisse';
 
 import { api } from './api';
@@ -28,6 +28,7 @@ export function ChatsScreen() {
   const [loading, setLoading] = useState(!chats.length);
   const [query, setQuery] = useState('');
   const clients = tasks.data?.clients;
+  const reload = useRef<() => Promise<void>>(async () => undefined);
 
   // Chaty jsou po klientech v oddělených indexech, tady je jeden seznam podle času.
   useEffect(() => {
@@ -47,6 +48,7 @@ export function ChatsScreen() {
       setLoading(false);
       mutate<ChatSession[]>(CHATS_KEY, () => merged);
     };
+    reload.current = load;
     void load();
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
@@ -96,6 +98,7 @@ export function ChatsScreen() {
   return (
     <TabScreen
       title="Chaty"
+      onRefresh={() => reload.current()}
       action={
         <BarButton icon="compose" label="Nový chat" onClick={() => navigate('/m/chat/new')} />
       }
@@ -116,7 +119,7 @@ export function ChatsScreen() {
         </Section>
       ) : null}
       {loading && !chats.length ? <Skeleton rows={6} /> : null}
-      {!loading && !chats.length ? <Empty title="Zatím žádný chat">Začni tlačítkem vpravo nahoře</Empty> : null}
+      {!loading && !chats.length ? <Empty nap title="Zatím žádný chat">Začni tlačítkem vpravo nahoře</Empty> : null}
       {chats.length && !groups.length ? <Empty title="Nic nenalezeno">Zkus jiné slovo</Empty> : null}
       {groups.map(([label, list]) => (
         <Section key={label} title={label}>

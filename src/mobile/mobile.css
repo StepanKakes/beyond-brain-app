@@ -941,8 +941,64 @@ a {
   --lg-fill: var(--bb-ink);
 }
 
+/* Čtverečky v rohu a tažení seznamu dolů */
+.m-tabscreen > .bb-grid {
+  z-index: -1;
+}
+
+.m-pull {
+  display: grid;
+  place-items: center;
+  height: 0;
+  overflow: hidden;
+}
+
+.m-left {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.m-left::before {
+  content: '·';
+  margin: 0 1px 0 5px;
+}
+
+.m-left .bb-num {
+  color: var(--bb-ink);
+}
+
+.m-client .bb-prog {
+  margin: 5px 0 4px;
+}
+
+.m-client-head .bb-prog {
+  margin-top: 10px;
+}
+
+.m-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.m-empty .bb-nap {
+  margin-bottom: 16px;
+}
+
+.m-empty.bb-done {
+  font-size: 17px;
+}
+
+.m-chat-log .bb-thwait {
+  height: calc(100dvh - 44px - var(--m-top) - var(--m-composer-h, 110px) - 40px);
+}
+
 /* Přestavba: hierarchie, ovládání a nové obrazovky */
 .m-tabscreen {
+  position: relative;
+  isolation: isolate;
   padding-bottom: calc(112px + var(--m-bottom));
 }
 
@@ -1254,21 +1310,8 @@ a {
   color: var(--bb-p2);
 }
 
-.m-severity {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin-top: 6px;
-  border-radius: 50%;
-  background: var(--bb-ink3);
-}
-
-.m-severity.critical {
-  background: var(--bb-danger);
-}
-
-.m-severity.watch {
-  background: var(--bb-p2);
+.m-sev {
+  margin-top: 5px;
 }
 
 .m-signal {

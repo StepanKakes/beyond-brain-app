@@ -8,6 +8,7 @@ import { AlertTriangle, AlertCircle, CalendarClock, Hand } from '../icons';
 
 import { Card, Chip } from '../ui';
 import type { BoardClient } from './api';
+import { ProgramBar } from '../bits/PixelMarks';
 
 function weekLabel(c: BoardClient): string | null {
   if (!c.programWeek) return null;
@@ -27,9 +28,6 @@ export function ClientCard({
   const next = client.nextCall
     ? new Date(client.nextCall.startIso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })
     : null;
-  const pct = client.programWeek && client.totalWeeks
-    ? Math.max(0, Math.min(100, Math.round((client.programWeek / client.totalWeeks) * 100)))
-    : null;
   return (
     <Card onClick={onOpen} dragging={dragging} draggable onDragStart={onDragStart} onDragEnd={onDragEnd} className="bb-cc">
       <div className="bb-cc__top">
@@ -39,7 +37,7 @@ export function ClientCard({
       {weekLabel(client) && (
         <div className="bb-cc__wk">
           <span>{weekLabel(client)}</span>
-          {pct != null && <i><b style={{ width: `${pct}%` }} /></i>}
+          <ProgramBar week={client.programWeek} total={client.totalWeeks} />
         </div>
       )}
       {top && <p className="bb-cc__sig">{top.title}</p>}

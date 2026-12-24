@@ -7,6 +7,7 @@ import PixelField, { Px } from '../bits/PixelField';
 import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './api';
 import { Empty, formatDay, usePolled } from './bits';
 import { takeOff } from '../motion/flight';
+import { PixelState, ProgramBar, stavKind } from '../bits/PixelMarks';
 
 /**
  * Beyond Brain — klienti.
@@ -181,12 +182,13 @@ function ClientRow({ client: c, openSide, onOpen, onSide }: {
       <td>
         {etapaLabel(c.etapa) || <span className="dim">Bez etapy</span>}
         <small>{c.beforeStart ? 'před startem' : c.programWeek == null ? 'týden neznámý' : `týden ${c.programWeek}${c.totalWeeks ? ` z ${c.totalWeeks}` : ''}`}</small>
+        {!c.beforeStart && <ProgramBar week={c.programWeek} total={c.totalWeeks} />}
       </td>
       <td><When iso={c.lastCallIso} none="zatím žádný" /></td>
       <td><NextCall iso={c.nextCall?.startIso ?? null} /></td>
       <td className="num">{count('ours', c.openOurs, 'Dlužíme')}</td>
       <td className="num">{count('theirs', c.openTheirs, 'Dluží')}</td>
-      <td>{stav && <span className="bb-kl__stav" data-stav={stav.key}>{STAV[stav.key]}</span>}</td>
+      <td>{stav && <span className="bb-kl__stav" data-stav={stav.key}><PixelState kind={stavKind(stav.key)} />{STAV[stav.key]}</span>}</td>
     </tr>
   );
 }

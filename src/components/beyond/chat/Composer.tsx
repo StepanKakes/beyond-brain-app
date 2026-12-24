@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { Paperclip, Plug, Plus, Sparkles, Terminal, ChevronDown, Mic } from '../icons';
-import { SendGlyph } from '../bits/PromptBar';
+import PixelSend from '../bits/PixelSend';
 import GlideMenu, { type GlideMenuItem } from '../bits/GlideMenu';
 import { useBeyondConnectors } from '../useBeyondConnectors';
 import { czechNote, type BeyondModelOption } from '../beyondModels';
@@ -332,7 +332,7 @@ export default function Composer({
             onPointerLeave={() => setPressed(false)}
             onClick={() => (busy ? onStop() : onSend())}
           >
-            <SendGlyph busy={busy} morphDuration={240} squash={0.12} tilt={8} />
+            <PixelSend busy={busy} />
           </button>
         </div>
       </div>

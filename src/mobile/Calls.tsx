@@ -4,7 +4,7 @@ import { SegmentedControl } from 'glisse';
 import { zaJakDlouho } from '../hovory';
 
 import { navigate } from './router';
-import { useResource } from './store';
+import { refresh, useResource } from './store';
 import { CALLS_KEY, CALLS_PATH, TASKS_KEY, TASKS_PATH, meKey } from './Today';
 import type { Call, CallsResponse, TasksResponse } from './types';
 import { Empty, Section, Skeleton, TabScreen, timeOf } from './ui';
@@ -75,7 +75,10 @@ export function CallsScreen() {
   }, [data, scope, me]);
 
   return (
-    <TabScreen title="Hovory">
+    <TabScreen
+      title="Hovory"
+      onRefresh={() => Promise.all([refresh(CALLS_KEY, CALLS_PATH), refresh(TASKS_KEY, TASKS_PATH)])}
+    >
       <div className="m-scope m-scope-2">
         <SegmentedControl
           aria-label="Čí hovory"
@@ -91,7 +94,7 @@ export function CallsScreen() {
       {!data && !error ? <Skeleton kind="calls" rows={5} /> : null}
       {!data && error ? <Empty title="Hovory se nenačetly">{error}</Empty> : null}
       {data?.error ? <p className="m-hint">{data.error}</p> : null}
-      {data && !days.length ? <Empty title="Žádné hovory">Na příští tři týdny nic v kalendáři</Empty> : null}
+      {data && !days.length ? <Empty nap title="Žádné hovory">Na příští tři týdny nic v kalendáři</Empty> : null}
       {days.map((day) => (
         <Section key={day.day} title={dayLabel(day.day)} tone={dayLabel(day.day) === 'Dnes' ? 'today' : undefined}>
           {day.calls.map((call) => (

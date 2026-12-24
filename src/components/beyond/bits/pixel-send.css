@@ -1,0 +1,23 @@
+/* Kruh ořezává odlet, tlačítko samo ne: na mobilu má kolem sebe větší dotykovou plochu. */
+.bb-psend { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.bb-psend svg { display: block; width: 20px; height: 20px; overflow: visible; fill: currentColor; shape-rendering: crispEdges; }
+.bb-psend__s rect { opacity: 0; }
+
+.bb-psend[data-busy] .bb-psend__a rect { opacity: 0; }
+.bb-psend[data-busy][data-moved] .bb-psend__a rect { animation: bbSendOff .32s cubic-bezier(.5, 0, .9, .5) backwards; }
+.bb-psend[data-moved]:not([data-busy]) .bb-psend__a rect { animation: bbSendBack .3s cubic-bezier(.22, 1, .36, 1) calc(var(--n) * 60ms) backwards; }
+.bb-psend[data-busy] .bb-psend__s rect { opacity: .9; animation: bbSendWork 1.3s ease-in-out calc(.2s + var(--d) * 90ms) infinite backwards; }
+
+@keyframes bbSendOff {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(calc(-14px - var(--n) * 14px)); }
+}
+@keyframes bbSendBack { from { opacity: 0; transform: translateY(8px); } }
+@keyframes bbSendWork {
+  0%, 100% { opacity: .9; }
+  50% { opacity: .4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-psend rect { animation: none !important; }
+}
