@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import PixelField, { Px } from '../components/beyond/bits/PixelField';
 import { Icon } from '../mobile/icons';
 
 import { InstagramPublikace, NovyReel } from './Instagram';
@@ -87,6 +88,31 @@ function writeCached(value: PlannerResponse): void {
   } catch {
     /* cache je jen zrychlení */
   }
+}
+
+/** Než dorazí karty: skutečné sloupce s názvy, místo karet čtverečky. */
+function PlannerWaiting() {
+  return (
+    <PixelField className="pl-board" label="Načítám planner">
+      {SLOUPCE.map((sloupec, column) => (
+        <section key={sloupec.key} className="pl-col">
+          <header className="pl-col-head">
+            <Dot tone={sloupec.tone} />
+            <span className="pl-col-name">{sloupec.label}</span>
+          </header>
+          <div className="pl-col-cards">
+            {Array.from({ length: [3, 2, 3, 1, 2, 1, 3][column % 7] }, (_, i) => (
+              <div key={i} className="pl-card pl-card-wait">
+                <Px w="88%" />
+                <Px w={`${[52, 70, 38][(i + column) % 3]}%`} />
+                <Px w={47} h={5} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </PixelField>
+  );
 }
 
 function Dot({ tone }: { tone: string }) {
@@ -1140,11 +1166,7 @@ export function Planner({
         error ? (
           <p className="pl-state">Planner se nenačetl: {error}</p>
         ) : (
-          <div className="pl-skeleton" aria-busy="true">
-            {Array.from({ length: 5 }, (_, i) => (
-              <span key={i} />
-            ))}
-          </div>
+          <PlannerWaiting />
         )
       ) : !data.karty.length ? (
         <div className="pl-state">

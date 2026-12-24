@@ -4,6 +4,7 @@ import { authenticatedFetch } from '../../utils/api';
 
 import { Check, Copy } from './icons';
 import { Group, Row } from './settings/parts';
+import { RowsWaiting } from './settings/RowsWaiting';
 import { HoldToDelete } from './ui';
 
 /**
@@ -79,8 +80,10 @@ export default function BeyondConnectedApps() {
               <HoldToDelete onDelete={() => void disconnect(app.clientId)} doneLabel="Odpojeno">Podrž a odpoj</HoldToDelete>
             </Row>
           ))
+        ) : !data && !error ? (
+          <RowsWaiting control />
         ) : (
-          <div className="bb-sr"><span className="bb-sr__s">{data ? 'Zatím žádná' : error ? '' : 'Načítám'}</span></div>
+          <div className="bb-sr"><span className="bb-sr__s">{data ? 'Zatím žádná' : ''}</span></div>
         )}
       </Group>
       {error && <p className="bb-sg__err">{error}</p>}

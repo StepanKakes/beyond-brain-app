@@ -33,9 +33,30 @@
       href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Start: než dorazí balík, rozsvítí se mozek od středu. Stejné třídy používá AuthLoadingScreen, cesty jsou z startRings.ts -->
+    <style>
+      .bb-start { --start-bg: #f6f6f4; position: fixed; inset: 0; display: grid; place-items: center; background: var(--start-bg); color: #14161a; }
+      :root[data-start='dark'] .bb-start { --start-bg: #000; color: #f5f5f7; }
+      .bb-start svg { width: 150px; height: 128px; animation: bb-start-in 0.12s linear calc(0.2s + var(--start-at, 0ms)) both; }
+      .bb-start path { fill: currentColor; animation: bb-start-lit 0.5s linear calc(0.2s + var(--r) * 60ms + var(--start-at, 0ms)) both, bb-start-hum 2.4s ease-in-out calc(1.4s + var(--r) * 90ms + var(--start-at, 0ms)) infinite; }
+      @keyframes bb-start-in { from { opacity: 0; } }
+      @keyframes bb-start-lit { from { opacity: 0.13; } 35% { opacity: 1; } to { opacity: 0.66; } }
+      @keyframes bb-start-hum { 0%, 60%, 100% { opacity: 0.66; } 25% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .bb-start path { animation: none; opacity: 0.66; } }
+    </style>
+    <script>
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('theme'); } catch (e) { /* podle systému */ }
+        var forced = new URLSearchParams(location.search).get('theme');
+        if (forced === 'light' || forced === 'dark') saved = forced;
+        if (saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.start = 'dark';
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="bb-start" role="status" aria-label="Načítám"><svg viewBox="0 0 144 120" aria-hidden="true"><path style="--r:0" d="M56 40h5.5v5.5h-5.5zM72 48h5.5v5.5h-5.5zM56 48h5.5v5.5h-5.5zM72 56h5.5v5.5h-5.5zM64 56h5.5v5.5h-5.5zM56 56h5.5v5.5h-5.5z" /><path style="--r:1" d="M80 40h5.5v5.5h-5.5zM48 40h5.5v5.5h-5.5zM80 48h5.5v5.5h-5.5zM48 48h5.5v5.5h-5.5zM72 64h5.5v5.5h-5.5zM64 64h5.5v5.5h-5.5z" /><path style="--r:2" d="M72 24h5.5v5.5h-5.5zM64 24h5.5v5.5h-5.5zM56 24h5.5v5.5h-5.5zM80 32h5.5v5.5h-5.5zM48 32h5.5v5.5h-5.5zM88 40h5.5v5.5h-5.5zM40 40h5.5v5.5h-5.5zM88 48h5.5v5.5h-5.5zM40 48h5.5v5.5h-5.5zM40 56h5.5v5.5h-5.5zM80 64h5.5v5.5h-5.5zM48 64h5.5v5.5h-5.5zM72 72h5.5v5.5h-5.5zM64 72h5.5v5.5h-5.5zM56 72h5.5v5.5h-5.5z" /><path style="--r:3" d="M80 16h5.5v5.5h-5.5zM56 16h5.5v5.5h-5.5zM48 16h5.5v5.5h-5.5zM88 24h5.5v5.5h-5.5zM80 24h5.5v5.5h-5.5zM48 24h5.5v5.5h-5.5zM88 32h5.5v5.5h-5.5zM96 40h5.5v5.5h-5.5zM32 40h5.5v5.5h-5.5zM96 48h5.5v5.5h-5.5zM32 48h5.5v5.5h-5.5zM96 56h5.5v5.5h-5.5zM32 56h5.5v5.5h-5.5zM40 64h5.5v5.5h-5.5zM32 64h5.5v5.5h-5.5zM88 72h5.5v5.5h-5.5zM80 72h5.5v5.5h-5.5zM48 72h5.5v5.5h-5.5zM40 72h5.5v5.5h-5.5zM80 80h5.5v5.5h-5.5zM72 80h5.5v5.5h-5.5zM56 80h5.5v5.5h-5.5zM48 80h5.5v5.5h-5.5z" /><path style="--r:4" d="M72 8h5.5v5.5h-5.5zM64 8h5.5v5.5h-5.5zM56 8h5.5v5.5h-5.5zM88 16h5.5v5.5h-5.5zM40 16h5.5v5.5h-5.5zM96 24h5.5v5.5h-5.5zM32 24h5.5v5.5h-5.5zM24 32h5.5v5.5h-5.5zM24 40h5.5v5.5h-5.5zM104 48h5.5v5.5h-5.5zM24 48h5.5v5.5h-5.5zM104 56h5.5v5.5h-5.5zM24 56h5.5v5.5h-5.5zM104 64h5.5v5.5h-5.5zM24 64h5.5v5.5h-5.5zM88 80h5.5v5.5h-5.5zM80 88h5.5v5.5h-5.5z" /><path style="--r:5" d="M72 0h5.5v5.5h-5.5zM64 0h5.5v5.5h-5.5zM56 0h5.5v5.5h-5.5zM40 8h5.5v5.5h-5.5zM32 8h5.5v5.5h-5.5zM104 16h5.5v5.5h-5.5zM96 16h5.5v5.5h-5.5zM32 16h5.5v5.5h-5.5zM24 16h5.5v5.5h-5.5zM104 24h5.5v5.5h-5.5zM24 24h5.5v5.5h-5.5zM112 32h5.5v5.5h-5.5zM16 32h5.5v5.5h-5.5zM112 40h5.5v5.5h-5.5zM16 40h5.5v5.5h-5.5zM112 48h5.5v5.5h-5.5zM112 56h5.5v5.5h-5.5zM16 56h5.5v5.5h-5.5zM112 64h5.5v5.5h-5.5zM96 80h5.5v5.5h-5.5zM96 88h5.5v5.5h-5.5zM88 88h5.5v5.5h-5.5z" /><path style="--r:6" d="M24 8h5.5v5.5h-5.5zM112 16h5.5v5.5h-5.5zM16 16h5.5v5.5h-5.5zM112 24h5.5v5.5h-5.5zM16 24h5.5v5.5h-5.5zM120 32h5.5v5.5h-5.5zM8 32h5.5v5.5h-5.5zM120 40h5.5v5.5h-5.5zM8 40h5.5v5.5h-5.5zM120 48h5.5v5.5h-5.5zM8 48h5.5v5.5h-5.5zM120 56h5.5v5.5h-5.5zM8 56h5.5v5.5h-5.5zM120 64h5.5v5.5h-5.5zM112 72h5.5v5.5h-5.5zM96 96h5.5v5.5h-5.5zM88 96h5.5v5.5h-5.5z" /><path style="--r:7" d="M120 24h5.5v5.5h-5.5zM0 32h5.5v5.5h-5.5zM128 40h5.5v5.5h-5.5zM0 40h5.5v5.5h-5.5zM0 48h5.5v5.5h-5.5zM128 64h5.5v5.5h-5.5zM120 72h5.5v5.5h-5.5zM96 104h5.5v5.5h-5.5z" /><path style="--r:8" d="M136 40h5.5v5.5h-5.5zM136 48h5.5v5.5h-5.5zM136 56h5.5v5.5h-5.5zM136 64h5.5v5.5h-5.5zM128 72h5.5v5.5h-5.5zM96 112h5.5v5.5h-5.5z" /></svg></div></div>
     <script type="module" src="/src/main.jsx"></script>
 
     <!-- Service Worker Registration -->

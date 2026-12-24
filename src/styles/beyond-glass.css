@@ -392,6 +392,7 @@ button.bb-today__name:hover { text-decoration: underline; text-underline-offset:
 /* --- signal list ---------------------------------------------------------- */
 .bb-sig { display: flex; flex-direction: column; border: 1px solid var(--bb-card); border-radius: var(--bb-rc); background: var(--bb-raise); overflow: hidden; }
 .bb-sig__row { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 4px 11px; width: 100%; padding: 13px 15px; border-bottom: 1px solid var(--bb-line2); text-align: left; background: transparent; border-left: none; border-right: none; border-top: none; cursor: pointer; transition: background var(--bb-t-fast) ease; }
+.bb-cl__wtabs { display: flex; gap: 26px; padding: 9px 0; }
 .bb-sig__row:last-child { border-bottom: none; }
 .bb-sig__row:hover { background: var(--bb-hoverc); }
 .bb-sig__row:focus-visible { outline: 2px solid var(--bb-accent); outline-offset: -2px; }
@@ -508,6 +509,8 @@ button.bb-today__name:hover { text-decoration: underline; text-underline-offset:
 .bb-uk__row--done .bb-uk__t { text-decoration: line-through; color: var(--bb-ink3); }
 .bb-uk__row--done .bb-uk__meta, .bb-uk__row--done .bb-uk__due { color: var(--bb-ink3); }
 .bb-uk__chk { width: 19px; height: 19px; padding: 0; line-height: 0; margin-top: 2px; border-radius: 50%; border: 1.6px solid var(--bb-p4); background: var(--bb-p4-soft); display: grid; place-items: center; position: relative; cursor: pointer; --c: var(--bb-p4); transition: transform .2s var(--bb-spring), background .2s ease, border-color .2s ease; }
+.bb-uk__wait { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 5px; }
+.bb-uk__wchk { margin-top: 3px; }
 .bb-uk__chk--p1 { border-color: var(--bb-p1); background: var(--bb-p1-soft); --c: var(--bb-p1); }
 .bb-uk__chk--p2 { border-color: var(--bb-p2); background: var(--bb-p2-soft); --c: var(--bb-p2); }
 .bb-uk__chk--p3 { border-color: var(--bb-p3); background: var(--bb-p3-soft); --c: var(--bb-p3); }
@@ -624,6 +627,7 @@ button.bb-uk__who { display: block; max-width: 100%; overflow: hidden; text-over
 .bb-fx__hit-n { font-size: var(--bb-fs-s); color: var(--bb-ink); }
 .bb-fx__hit-d { font-size: var(--bb-fs-xs); color: var(--bb-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .bb-fx__empty { font-size: var(--bb-fs-s); color: var(--bb-ink3); padding: 8px 10px; margin: 0; }
+.bb-fx__wait { display: flex; flex-direction: column; gap: 13px; }
 .bb-fx__err { font-size: var(--bb-fs-s); color: var(--bb-danger); }
 
 .bb-fx__main { min-width: 0; min-height: 0; overflow-y: auto; }
@@ -902,6 +906,7 @@ button.bb-uk__who { display: block; max-width: 100%; overflow: hidden; text-over
 .bb-kpi__tt { font-size: var(--bb-fs-xs); color: var(--bb-ink2); font-variant-numeric: tabular-nums; }
 .bb-kpi__meter { display: block; height: 4px; border-radius: 999px; background: var(--bb-panel2); overflow: hidden; margin: 4px 0 2px; }
 .bb-kpi__meter > span { display: block; height: 100%; border-radius: 999px; background: var(--kpi-missing); }
+.bb-kpi__wait { gap: 11px; padding-top: 17px; padding-bottom: 17px; }
 .bb-kpi__tile[data-st="good"] .bb-kpi__meter > span { background: var(--kpi-good); }
 .bb-kpi__tile[data-st="warn"] .bb-kpi__meter > span { background: var(--kpi-warn); }
 .bb-kpi__tile[data-st="bad"] .bb-kpi__meter > span { background: var(--kpi-bad); }

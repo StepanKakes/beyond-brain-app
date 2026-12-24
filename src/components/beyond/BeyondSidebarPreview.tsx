@@ -5,6 +5,7 @@ import {
   PanelLeftClose, Sun, Moon,
   Gauge, Users, CalendarDays, MessageSquare, Bot, FolderTree, Clapperboard, Images, ChevronDown, TrendingUp, CalendarClock,
 } from './icons';
+import PixelField, { Px } from './bits/PixelField';
 import BeyondBrainMark from './BeyondBrainMark';
 import { useBeyondClients } from './useBeyondClients';
 import BeyondRepoStatus from './BeyondRepoStatus';
@@ -227,7 +228,7 @@ const RECENT_COUNT = 6;
  * the search box searches all of them instead.
  */
 function UniversalSessions({ onSwitch, query, openUuid }: { onSwitch?: (uuid: string) => void; query: string; openUuid: string | null }) {
-  const { sessions, activeUuid } = useBeyondSessions(UNIVERSAL_SLUG);
+  const { sessions, activeUuid, loading } = useBeyondSessions(UNIVERSAL_SLUG);
   const [all, setAll] = useState(false);
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => {
@@ -238,6 +239,13 @@ function UniversalSessions({ onSwitch, query, openUuid }: { onSwitch?: (uuid: st
     if (open && !head.includes(open)) head.push(open);
     return head;
   }, [sessions, q, all, openUuid]);
+  if (loading && sessions.length === 0) {
+    return (
+      <PixelField className="bb-subrail" label="Načítám chaty">
+        {[137, 101, 155, 119, 89, 143].map((w) => <div key={w} className="bb-subrow"><Px w={w} /></div>)}
+      </PixelField>
+    );
+  }
   if (sessions.length === 0) return null;
 
   const handleDelete = (s: BeyondSession) => {

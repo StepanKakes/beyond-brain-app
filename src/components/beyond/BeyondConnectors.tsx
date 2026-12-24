@@ -6,6 +6,7 @@ import { useBeyondConnectors } from './useBeyondConnectors';
 import { HoldToDelete, Spinner, Switch, Tabs } from './ui';
 import Dialog from './ui/Dialog';
 import { Group, Row } from './settings/parts';
+import { RowsWaiting } from './settings/RowsWaiting';
 import { applyToCurrentChat } from './beyondConnectorsApi';
 import type { Connector, ConnectorStatus, Preset } from './beyondConnectorsApi';
 
@@ -210,7 +211,7 @@ export default function BeyondConnectors() {
         )}
       >
         {loading && connectors.length === 0 ? (
-          <div className="bb-sr"><Spinner /></div>
+          <RowsWaiting rows={3} control />
         ) : error ? (
           <div className="bb-sr"><span className="bb-sg__err">{error}</span></div>
         ) : connectors.length === 0 ? (

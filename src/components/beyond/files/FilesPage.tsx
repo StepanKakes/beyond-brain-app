@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Clapperboard, Copy, ExternalLink, FileText, Folder, FolderOpen, Plus, Search } from '../icons';
 
 import { copyTextToClipboard } from '../../../utils/clipboard';
+import PixelField, { Px } from '../bits/PixelField';
 import FileEditor from '../editor/FileEditor';
 import { Switch, Tabs } from '../ui';
 import { classifyFile } from '../beyondFilePaths';
@@ -166,10 +167,15 @@ export default function FilesPage({ path, onOpen }: { path: string | null; onOpe
                 </li>
               ))}
             </ul>
+          ) : roots.length === 0 ? (
+            <PixelField label="Načítám strom">
+              {[83, 113, 65, 131, 95, 77, 119].map((w) => (
+                <div key={w} className="bb-fx__row"><Px w={11} /><Px w={w} /></div>
+              ))}
+            </PixelField>
           ) : (
             <ul className="bb-fx__list">
               {roots.map((n) => <Row key={n.path} node={n} depth={0} open={open} selected={path} onToggle={toggle} onSelect={select} />)}
-              {roots.length === 0 && <li className="bb-fx__empty">Načítám strom…</li>}
             </ul>
           )}
         </div>
@@ -433,7 +439,12 @@ function Reader({ path, onOpen, startInEdit }: { path: string; onOpen: (p: strin
           </div>
         )}
         {error && <p className="bb-fx__err">{error}</p>}
-        {textual && !payload && !error && <p className="bb-fx__empty">Načítám…</p>}
+        {textual && !payload && !error && (
+          <PixelField className="bb-fx__wait" label="Načítám soubor">
+            <Px w="46%" h={17} />
+            {[94, 88, 97, 61, 0, 91, 84, 40].map((w, i) => (w ? <Px key={i} w={`${w}%`} /> : <br key={i} />))}
+          </PixelField>
+        )}
         {payload && !payload.binary && (kind === 'markdown' || kind === 'text') && (
           <FileEditor
             key={path}

@@ -150,6 +150,8 @@
 .bb-kl td { padding-top: 13px; padding-bottom: 13px; white-space: nowrap; }
 .bb-kl td.who { max-width: 280px; overflow: hidden; text-overflow: ellipsis; font-size: var(--bb-fs-m); }
 .bb-kl small { display: block; margin-top: 2px; font-size: var(--bb-fs-xs); line-height: 1.35; color: var(--bb-ink3); }
+.bb-kl .bb-uk__wait { padding: 8px 0; }
+.bb-kl__wnum { margin-left: auto; }
 .bb-kl__stav { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--bb-fs-s); font-weight: 500; line-height: 1.5; }
 .bb-kl__stav[data-stav="pozornost"] { background: var(--bb-danger-soft); color: var(--bb-danger); }
 .bb-kl__stav[data-stav="pracuje"] { background: color-mix(in srgb, var(--bb-p3) 14%, transparent); color: var(--bb-ink); }

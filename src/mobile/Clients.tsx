@@ -149,7 +149,7 @@ export function ClientsScreen() {
           }, ticho v chatu se proto teď do stavu nepočítá`}
         </p>
       ) : null}
-      {!data && !error ? <Skeleton rows={6} /> : null}
+      {!data && !error ? <Skeleton kind="clients" rows={6} /> : null}
       {!data && error ? <Empty title="Klienti se nenačetli">{error}</Empty> : null}
       {nothing ? <Empty title="Nikdo nenalezen">{query ? 'Zkus jiné jméno' : 'Zatím tu nejsou žádní klienti'}</Empty> : null}
       {section('Pozornost', groups.attention)}

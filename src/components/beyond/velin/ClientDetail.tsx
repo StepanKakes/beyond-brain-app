@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import MarkdownDoc from '../editor/MarkdownDoc';
 import { ArrowLeft, ChevronDown, ExternalLink, MessageSquare } from '../icons';
+import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 
 import {
@@ -70,7 +71,32 @@ export default function ClientDetail({
     return (
       <div className="bb-vel">
         <div className="bb-vel__in">
-          <p className="bb-vel__sub">Čtu klienta</p>
+          <BackLink onBack={onBack} />
+          <PixelField className="bb-stack" label="Čtu klienta">
+            <div className="bb-vel__head">
+              <div className="bb-uk__wait">
+                <Px w={197} h={23} />
+                <Px w={263} />
+              </div>
+              <Px w={155} h={29} />
+            </div>
+            <div className="bb-cl__wtabs">{[59, 47, 53, 53, 53].map((w, i) => <Px key={i} w={w} />)}</div>
+            <div className="bb-sig">
+              {[[46, 78], [58, 64], [39, 83]].map(([title, detail]) => (
+                <div key={title} className="bb-sig__row">
+                  <Px w={11} />
+                  <div className="bb-uk__wait">
+                    <Px w={`${title}%`} />
+                    <Px w={`${detail}%`} h={5} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="bb-uk__wait">
+              <Px w={83} h={17} />
+              {[72, 54, 66, 48].map((w) => <Px key={w} w={`${w}%`} />)}
+            </div>
+          </PixelField>
         </div>
       </div>
     );

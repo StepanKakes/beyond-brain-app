@@ -826,8 +826,6 @@
   background: linear-gradient(to bottom, transparent, var(--pl-ig-bg) 16px);
 }
 .pl-ig-progress { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--bb-panel2); font-size: 14px; font-variant-numeric: tabular-nums; }
-.pl-ig-bar { display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--bb-line); }
-.pl-ig-bar > span { display: block; height: 100%; background: var(--bb-ink); transform-origin: left; transition: transform 0.2s linear; }
 .pl-ig-confirm { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--bb-panel2); }
 .pl-ig-confirm p { margin: 0 0 4px; color: var(--bb-ink2); font-size: 14px; line-height: 1.4; text-align: center; }
 
@@ -892,8 +890,7 @@
 .m-sheet .pl-ig-player img { height: min(420px, 50vh); }
 
 @media (prefers-reduced-motion: reduce) {
-  .pl-ig-chev,
-  .pl-ig-bar > span { transition: none; }
+  .pl-ig-chev { transition: none; }
 }
 
 /* Přidání karty */
@@ -930,9 +927,7 @@
 }
 .pl-state strong { color: var(--bb-ink); font-size: 16px; }
 .pl-state p { margin: 0; }
-.pl-skeleton { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
-.pl-skeleton span { height: 220px; border-radius: 14px; background: var(--bb-bg2); animation: pl-pulse 1.4s ease-in-out infinite; }
-@keyframes pl-pulse { 50% { opacity: 0.55; } }
+.pl-card-wait { padding: 15px 12px 14px; }
 
 .pl-notice {
   position: fixed;
@@ -1051,8 +1046,6 @@
 .pl-mobile .pl-col { padding: 8px; }
 .pl-mobile .pl-col-empty { padding: 8px; border: 0; text-align: left; }
 .pl-mobile .pl-proposals { margin: 0 calc(var(--m-gutter, 16px) * -1); }
-.pl-mobile .pl-skeleton { grid-template-columns: minmax(0, 1fr); }
-.pl-mobile .pl-skeleton span { height: 120px; }
 
 @media (max-width: 760px) {
   .pl-cal { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -1076,7 +1069,6 @@
 @media (prefers-reduced-motion: reduce) {
   .pl-panel,
   .pl-panel-scrim { animation-duration: 0.01s; }
-  .pl-skeleton span { animation: none; }
   .pl-card:active,
   .pl-btn:active { transform: none; }
 }

@@ -7,7 +7,7 @@ import { UNIVERSAL, navigate } from './router';
 import { mutate, readCache, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH } from './Today';
 import type { ChatSession, SessionIndex, TasksResponse } from './types';
-import { BarButton, Empty, LinkRow, Section, SwipeRow, TabScreen, ago, deleteWithUndo } from './ui';
+import { BarButton, Empty, LinkRow, Section, Skeleton, SwipeRow, TabScreen, ago, deleteWithUndo } from './ui';
 
 function groupOf(ms: number): string {
   const date = new Date(ms);
@@ -25,6 +25,7 @@ function groupOf(ms: number): string {
 export function ChatsScreen() {
   const tasks = useResource<TasksResponse>(TASKS_KEY, TASKS_PATH);
   const [chats, setChats] = useState<ChatSession[]>(() => readCache<ChatSession[]>(CHATS_KEY) || []);
+  const [loading, setLoading] = useState(!chats.length);
   const [query, setQuery] = useState('');
   const clients = tasks.data?.clients;
 
@@ -43,6 +44,7 @@ export function ChatsScreen() {
       if (!live) return;
       const merged = results.flat().sort((a, b) => b.lastUsedAt - a.lastUsedAt).slice(0, 200);
       setChats(merged);
+      setLoading(false);
       mutate<ChatSession[]>(CHATS_KEY, () => merged);
     };
     void load();
@@ -98,7 +100,7 @@ export function ChatsScreen() {
         <BarButton icon="compose" label="Nový chat" onClick={() => navigate('/m/chat/new')} />
       }
     >
-      {chats.length ? (
+      {chats.length || loading ? (
         <div className="m-search">
           <SearchField
             aria-label="Hledat v chatech"
@@ -113,7 +115,8 @@ export function ChatsScreen() {
           <LinkRow icon="clock" title="Rutiny" onClick={() => navigate('/m/rutiny')} />
         </Section>
       ) : null}
-      {!chats.length ? <Empty title="Zatím žádný chat">Začni tlačítkem vpravo nahoře</Empty> : null}
+      {loading && !chats.length ? <Skeleton rows={6} /> : null}
+      {!loading && !chats.length ? <Empty title="Zatím žádný chat">Začni tlačítkem vpravo nahoře</Empty> : null}
       {chats.length && !groups.length ? <Empty title="Nic nenalezeno">Zkus jiné slovo</Empty> : null}
       {groups.map(([label, list]) => (
         <Section key={label} title={label}>

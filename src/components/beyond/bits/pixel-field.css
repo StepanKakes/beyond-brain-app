@@ -1,0 +1,84 @@
+/* Kostra ze čtverečků, viz PixelField. Prvních 160 ms není vidět nic. */
+.bb-px {
+  position: relative;
+  pointer-events: none;
+  animation: bb-px-in 0.12s linear 0.16s both;
+}
+
+.bb-px__in {
+  display: contents;
+}
+
+.bb-px__m {
+  display: block;
+  flex: none;
+  max-width: 100%;
+}
+
+.bb-px__c,
+.bb-px__out {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--bb-ink);
+  pointer-events: none;
+}
+
+.bb-px__out {
+  position: fixed;
+  inset: auto;
+  z-index: 5;
+}
+
+@keyframes bb-px-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Obsah, na který se čekalo, dorovná krátkou vlnou shora dolů. */
+[data-arrive]
+  :is(
+    .bb-uk__row,
+    .bb-band__row,
+    .bb-today__row,
+    .bb-kl tbody tr,
+    .bb-kpi__tile,
+    .bb-kpi__row,
+    .bb-sig__row,
+    .bb-tc,
+    .bb-sr,
+    .bb-subrow,
+    .bb-fx__row,
+    .pl-card,
+    .m-group > *
+  ) {
+  animation: bb-px-arrive 0.28s cubic-bezier(0.22, 1, 0.36, 1) var(--bb-in, 0ms) both;
+}
+
+[data-arrive] :first-child { --bb-in: 0ms; }
+[data-arrive] :nth-child(2) { --bb-in: 28ms; }
+[data-arrive] :nth-child(3) { --bb-in: 56ms; }
+[data-arrive] :nth-child(4) { --bb-in: 84ms; }
+[data-arrive] :nth-child(5) { --bb-in: 112ms; }
+[data-arrive] :nth-child(n + 6) { --bb-in: 140ms; }
+
+@keyframes bb-px-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-arrive] * {
+    --bb-in: 0ms !important;
+  }
+
+  @keyframes bb-px-arrive {
+    from {
+      opacity: 0;
+    }
+  }
+}

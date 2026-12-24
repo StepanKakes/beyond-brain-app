@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { paceOfMonth, paceOfWeek, statusOf, type KpiStatus as Status } from '../../../kpi';
+import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 
 import { fetchKpi, type Kpi, type KpiArea, type KpiMetric, type KpiWeek } from './api';
@@ -78,9 +79,26 @@ export default function KpiPage() {
 
   if (loading && !data) {
     return (
-      <div className="bb-vel">
+      <div className="bb-vel bb-kpi">
         <div className="bb-vel__in">
-          <p className="bb-vel__sub">Počítám KPI…</p>
+          <div>
+            <h1 className="bb-vel__title">KPI</h1>
+            <p className="bb-vel__sub">&nbsp;</p>
+          </div>
+          <PixelField label="Počítám KPI">
+            <SectionHead title="Tento týden" />
+            <div className="bb-kpi__tiles">
+              {[71, 89, 59, 77, 95, 65, 83, 71, 47, 77].map((label, i) => (
+                <div key={i} className="bb-kpi__tile bb-kpi__wait">
+                  <Px w={label} h={5} />
+                  <Px w={i % 3 ? 65 : 89} h={23} />
+                  <Px w={83} h={5} />
+                  <Px w="100%" h={5} />
+                  <Px w={65} h={5} />
+                </div>
+              ))}
+            </div>
+          </PixelField>
         </div>
       </div>
     );
@@ -98,15 +116,19 @@ export default function KpiPage() {
   if (!data) return null;
 
   return (
-    <KpiBody
-      data={data}
-      mode={mode}
-      onMode={setMode}
-      onRefresh={() => {
-        // Forcing refills the server cache (Cal.com included), the reload then reads it.
-        void fetchKpi(true).then(() => reload(), () => reload());
-      }}
-    />
+    <div className="bb-vel bb-kpi">
+      <div className="bb-vel__in">
+        <KpiBody
+          data={data}
+          mode={mode}
+          onMode={setMode}
+          onRefresh={() => {
+            // Forcing refills the server cache (Cal.com included), the reload then reads it.
+            void fetchKpi(true).then(() => reload(), () => reload());
+          }}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -121,92 +143,90 @@ function KpiBody({ data, mode, onMode, onRefresh }: { data: Kpi; mode: Mode; onM
   const errors = [...data.errors, ...(current?.errors || [])];
 
   return (
-    <div className="bb-vel bb-kpi">
-      <div className="bb-vel__in">
-        <header className="bb-vel__head">
-          <div>
-            <h1 className="bb-vel__title">KPI</h1>
-            <p className="bb-vel__sub">
-              Q4 {formatDay(data.period.from)} až {formatDay(data.period.to)}
-              {current
-                ? ` · týden ${weekNo(current.week)} (${formatDay(current.from)} až ${formatDay(current.to)}), den ${dayOfWeek} ze 7`
-                : ' · mimo období'}
-              {current?.updatedAt ? ` · Beo ${new Date(current.updatedAt).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
-            </p>
-          </div>
-          <div className="bb-kpi__ctl">
-            <Tabs
-              items={[
-                { key: 'week', label: 'Týden' },
-                { key: 'month', label: 'Měsíc' },
-              ]}
-              value={mode}
-              onChange={(k) => onMode(k as Mode)}
-              label="Tržby a cally po týdnech nebo měsících"
-            />
-            <button type="button" className="bb-pill" onClick={onRefresh}>
-              Obnovit
-            </button>
-          </div>
-        </header>
+    <>
+      <header className="bb-vel__head">
+        <div>
+          <h1 className="bb-vel__title">KPI</h1>
+          <p className="bb-vel__sub">
+            Q4 {formatDay(data.period.from)} až {formatDay(data.period.to)}
+            {current
+              ? ` · týden ${weekNo(current.week)} (${formatDay(current.from)} až ${formatDay(current.to)}), den ${dayOfWeek} ze 7`
+              : ' · mimo období'}
+            {current?.updatedAt ? ` · Beo ${new Date(current.updatedAt).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+          </p>
+        </div>
+        <div className="bb-kpi__ctl">
+          <Tabs
+            items={[
+              { key: 'week', label: 'Týden' },
+              { key: 'month', label: 'Měsíc' },
+            ]}
+            value={mode}
+            onChange={(k) => onMode(k as Mode)}
+            label="Tržby a cally po týdnech nebo měsících"
+          />
+          <button type="button" className="bb-pill" onClick={onRefresh}>
+            Obnovit
+          </button>
+        </div>
+      </header>
 
-        {!data.configured && (
-          <Empty>
-            Chybí soubor s cíli <code>workspace/kpi/cile.json</code>. Čísla se ukážou, ale bez porovnání s cílem.
-          </Empty>
-        )}
-        {!data.hasWeekFiles && (
-          <Empty>
-            Data se stáhnou ráno úlohou kpi-raw. Do té doby tu jsou jen cally z Cal.com, zbytek je šedý.
-          </Empty>
-        )}
-        {!data.calcom.configured && <Empty>Cal.com není napojený (BEYOND_CALCOM_API_KEY), cally chybí.</Empty>}
+      {!data.configured && (
+        <Empty>
+          Chybí soubor s cíli <code>workspace/kpi/cile.json</code>. Čísla se ukážou, ale bez porovnání s cílem.
+        </Empty>
+      )}
+      {!data.hasWeekFiles && (
+        <Empty>
+          Data se stáhnou ráno úlohou kpi-raw. Do té doby tu jsou jen cally z Cal.com, zbytek je šedý.
+        </Empty>
+      )}
+      {!data.calcom.configured && <Empty>Cal.com není napojený (BEYOND_CALCOM_API_KEY), cally chybí.</Empty>}
 
-        {current && (
-          <section>
-            <SectionHead title={mode === 'month' && currentMonth ? `Tento týden, tržby a cally za ${monthLabel(currentMonth.month)}` : 'Tento týden'} />
-            <div className="bb-kpi__tiles">
-              {HEADLINE.map((key) => {
-                const m = metrics[key];
-                if (!m) return null;
-                const useMonth = mode === 'month' && currentMonth && monthAreas.has(m.area) && key in currentMonth.values;
-                const value = useMonth ? currentMonth.values[key] : current.values[key];
-                const target = useMonth ? currentMonth.targets[key] : current.targets[key];
-                const p = useMonth ? paceOfMonth(currentMonth.month) : pace;
-                return <Tile key={key} metric={m} value={value} target={target} status={statusOf(value, target, m, p)} running={p < 1 && m.agg === 'sum'} />;
-              })}
+      {current && (
+        <section>
+          <SectionHead title={mode === 'month' && currentMonth ? `Tento týden, tržby a cally za ${monthLabel(currentMonth.month)}` : 'Tento týden'} />
+          <div className="bb-kpi__tiles">
+            {HEADLINE.map((key) => {
+              const m = metrics[key];
+              if (!m) return null;
+              const useMonth = mode === 'month' && currentMonth && monthAreas.has(m.area) && key in currentMonth.values;
+              const value = useMonth ? currentMonth.values[key] : current.values[key];
+              const target = useMonth ? currentMonth.targets[key] : current.targets[key];
+              const p = useMonth ? paceOfMonth(currentMonth.month) : pace;
+              return <Tile key={key} metric={m} value={value} target={target} status={statusOf(value, target, m, p)} running={p < 1 && m.agg === 'sum'} />;
+            })}
+          </div>
+        </section>
+      )}
+
+      {errors.length > 0 && (
+        <div className="bb-kpi__errs">
+          <b>Co chybí:</b> {errors.join(' · ')}
+        </div>
+      )}
+
+      {AREAS.map((area) => {
+        const list = data.metrics.filter((m) => m.area === area.key);
+        const byMonth = mode === 'month' && area.monthly;
+        return (
+          <section key={area.key}>
+            <SectionHead title={area.title} count={byMonth ? 'po měsících' : `${data.weeks.length} týdnů`} />
+            <div className="bb-band">
+              {list.map((m) => (
+                <TrendRow key={m.key} metric={m} data={data} byMonth={byMonth} />
+              ))}
             </div>
+            {area.key === 'akvizice' && current && <SourceTable week={current} />}
           </section>
-        )}
+        );
+      })}
 
-        {errors.length > 0 && (
-          <div className="bb-kpi__errs">
-            <b>Co chybí:</b> {errors.join(' · ')}
-          </div>
-        )}
-
-        {AREAS.map((area) => {
-          const list = data.metrics.filter((m) => m.area === area.key);
-          const byMonth = mode === 'month' && area.monthly;
-          return (
-            <section key={area.key}>
-              <SectionHead title={area.title} count={byMonth ? 'po měsících' : `${data.weeks.length} týdnů`} />
-              <div className="bb-band">
-                {list.map((m) => (
-                  <TrendRow key={m.key} metric={m} data={data} byMonth={byMonth} />
-                ))}
-              </div>
-              {area.key === 'akvizice' && current && <SourceTable week={current} />}
-            </section>
-          );
-        })}
-
-        <p className="bb-vel__sub">
-          ICP cally = typy událostí {data.calcom.events.join(', ')}. No show jen když ho někdo v Cal.com označí. Spend na
-          proběhlý ICP call počítá s cally ze všech zdrojů. Cíle v workspace/kpi/cile.json.
-        </p>
-      </div>
-    </div>
+      <p className="bb-vel__sub">
+        ICP cally = typy událostí {data.calcom.events.join(', ')}. No show jen když ho někdo v Cal.com označí. Spend na
+        proběhlý ICP call počítá s cally ze všech zdrojů. Cíle v workspace/kpi/cile.json.
+      </p>
+    </>
   );
 }
 

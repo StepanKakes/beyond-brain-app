@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 
 import { authenticatedFetch } from '../../../utils/api';
+import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 import BoardPage from '../board/BoardPage';
 
@@ -240,6 +241,29 @@ function Linkify({ text, onOpenFile }: { text: string; onOpenFile?: (path: strin
   }
   if (last < text.length) out.push(text.slice(last));
   return <>{out}</>;
+}
+
+/** Než dorazí úkoly: stejná karta a řádky, jen místo textu čtverečky. */
+function TasksWaiting() {
+  return (
+    <PixelField label="Čtu úkoly">
+      <div className="bb-uk__group">
+        <div className="bb-uk__gh"><Px w={64} /></div>
+        <div className="bb-uk__box">
+          {[[62, 88], [44, 118], [71, 76], [53, 100], [38, 94], [66, 82]].map(([title, meta]) => (
+            <div key={title} className="bb-uk__row">
+              <Px w={17} h={17} className="bb-uk__wchk" />
+              <div className="bb-uk__wait">
+                <Px w={`${title}%`} />
+                <Px w={meta} h={5} />
+              </div>
+              <Px w={35} h={5} className="bb-uk__wchk" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </PixelField>
+  );
 }
 
 function TaskRow({ task, people, clients, me, onState, onRemove, onReload, onOpenFile, onOpenClient }: {
@@ -656,7 +680,7 @@ export default function VelinPage({ onOpenClient, onOpenCalls, onOpenChat }: Pro
             </div>
 
             {ukoly.error && !ukoly.data && <Empty>Úkoly se nenačetly: {ukoly.error}</Empty>}
-            {ukoly.loading && !ukoly.data && <p className="bb-vel__sub">Čtu úkoly</p>}
+            {ukoly.loading && !ukoly.data && <TasksWaiting />}
 
             {work.length > 0 && (
               <div className="bb-uk__group">

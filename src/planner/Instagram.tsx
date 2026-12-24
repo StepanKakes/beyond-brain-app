@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 
+import PixelStream from '../components/beyond/bits/PixelStream';
 import { Icon } from '../mobile/icons';
 
 import { IG_PATH, PLANNER_PATH, casLabel, denLabel, jinePasmo, kdyLabel, mistniCas, prahaDen, prahaDenZa, zPrahy, type IgPost, type PlannerCard, type Request } from './model';
@@ -494,9 +495,7 @@ function Formular({
         {prace ? (
           <div className="pl-ig-progress" role="status" aria-live="polite">
             <span>{prace.text}</span>
-            <span className="pl-ig-bar">
-              <span style={{ transform: `scaleX(${prace.podil ?? 0})` }} />
-            </span>
+            <PixelStream share={prace.podil ?? 0} />
           </div>
         ) : hned ? (
           <Potvrzeni text="Příspěvek vyjde do minuty a hned ho uvidí lidé" ano="Vydat hned" ne="Zpět" onAno={() => void odeslat(true)} onNe={() => setHned(false)} />

@@ -2140,27 +2140,20 @@ textarea.m-detail-title {
   opacity: 0.6;
 }
 
-/* Tiché řádky před načtením */
-.m-skeleton-row {
+/* Řádky před načtením, čtverečky kreslí PixelField */
+.m-row-wait {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 7px;
-  padding: 14px;
+  gap: 10px;
 }
 
-.m-skeleton-row span {
-  display: block;
-  height: 12px;
-  border-radius: 6px;
-  background: var(--bb-tint);
+.m-wait-time {
+  flex: none;
 }
 
-.m-skeleton-row span:first-child {
-  width: 62%;
-}
-
-.m-skeleton-row span:last-child {
-  width: 34%;
+.m-wait-check {
+  margin-top: 12px;
 }
 
 /* Popisek v detailu patří k tomu, co je pod ním, celá mezera je až nad ním. */

@@ -86,7 +86,7 @@ export function CallsScreen() {
           ]}
         />
       </div>
-      {!data && !error ? <Skeleton /> : null}
+      {!data && !error ? <Skeleton kind="calls" rows={5} /> : null}
       {!data && error ? <Empty title="Hovory se nenačetly">{error}</Empty> : null}
       {data?.error ? <p className="m-hint">{data.error}</p> : null}
       {data && !days.length ? <Empty title="Žádné hovory">Na příští tři týdny nic v kalendáři</Empty> : null}

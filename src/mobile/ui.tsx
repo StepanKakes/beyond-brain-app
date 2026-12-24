@@ -12,6 +12,8 @@ import {
 import { Button } from 'glisse';
 import { createPortal } from 'react-dom';
 
+import PixelField, { Px } from '../components/beyond/bits/PixelField';
+
 import { Icon, type IconName } from './icons';
 import { back, useRouter } from './router';
 
@@ -679,19 +681,42 @@ export function Initials({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-/** Než přijdou první data: tiché řádky místo prázdné stránky. */
-export function Skeleton({ rows = 4 }: { rows?: number }) {
+type SkeletonKind = 'rows' | 'tasks' | 'clients' | 'calls';
+
+/** Co stojí v řádku před textem: kolečko úkolu, iniciály klienta, nebo čas hovoru. */
+function SkeletonLead({ kind }: { kind: SkeletonKind }) {
+  if (kind === 'tasks') return <Px w={23} h={23} className="m-wait-check" />;
+  if (kind === 'clients') return <Px w={35} h={35} />;
+  if (kind === 'calls') {
+    return (
+      <div className="m-row-wait m-wait-time">
+        <Px w={35} />
+        <Px w={35} h={5} />
+      </div>
+    );
+  }
+  return null;
+}
+
+/** Než přijdou první data: stejné řádky jako hotový seznam, místo textu čtverečky. */
+export function Skeleton({ rows = 4, kind = 'rows' }: { rows?: number; kind?: SkeletonKind }) {
+  const lines = kind === 'clients' ? [125, 113, 131] : [107];
   return (
-    <div className="m-section" aria-hidden="true">
+    <PixelField className="m-section">
       <div className="m-group">
         {Array.from({ length: rows }, (_, index) => (
-          <div className="m-skeleton-row" key={index}>
-            <span />
-            <span />
+          <div className={`m-row${kind === 'tasks' ? ' m-task' : ''}`} key={index}>
+            <SkeletonLead kind={kind} />
+            <div className="m-row-main m-row-wait">
+              <Px w={`${[66, 48, 74, 57, 40, 69][index % 6]}%`} />
+              {lines.map((w) => (
+                <Px key={w} w={w - ((index * 18) % 42)} h={5} />
+              ))}
+            </div>
           </div>
         ))}
       </div>
-    </div>
+    </PixelField>
   );
 }
 

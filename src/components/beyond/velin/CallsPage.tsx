@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { zaJakDlouho } from '../../../hovory';
 
 import { fetchCalls, type Call, type CallsPage as CallsData } from './api';
+import PixelField, { Px } from '../bits/PixelField';
 import { Tabs } from '../ui';
 import { Empty, LiveCall, SectionHead, formatTime, usePolled } from './bits';
 
@@ -40,7 +41,33 @@ export default function CallsPage({ onOpenClient }: { onOpenClient: (slug: strin
     return (
       <div className="bb-vel">
         <div className="bb-vel__in">
-          <p className="bb-vel__sub">Čtu kalendář…</p>
+          <div>
+            <h1 className="bb-vel__title">Hovory</h1>
+            <p className="bb-vel__sub">&nbsp;</p>
+          </div>
+          <PixelField className="bb-stack" label="Čtu kalendář">
+            <div className="bb-today">
+              <Px w={53} h={17} />
+              {[137, 101].map((name) => (
+                <div key={name} className="bb-today__row">
+                  <Px w={53} h={17} />
+                  <div className="bb-today__main bb-uk__wait">
+                    <Px w={name} />
+                    <Px w={83} h={5} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="bb-band">
+              {[149, 113, 167, 125].map((name) => (
+                <div key={name} className="bb-band__row">
+                  <Px w={35} className="bb-band__n" />
+                  <span className="bb-band__t"><Px w={name} /></span>
+                  <Px w={77} h={5} />
+                </div>
+              ))}
+            </div>
+          </PixelField>
         </div>
       </div>
     );

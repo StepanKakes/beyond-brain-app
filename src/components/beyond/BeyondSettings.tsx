@@ -16,6 +16,7 @@ import { czechNote, fetchBeyondModels, fallbackModelOptions, type BeyondModelOpt
 import Calendars from './settings/Calendars';
 import EnvForm, { type SettingItem } from './settings/EnvForm';
 import { Group, Row } from './settings/parts';
+import { RowsWaiting } from './settings/RowsWaiting';
 import { Tabs } from './ui';
 import { useMe } from './useMe';
 import TeamSection from './velin/TeamSection';
@@ -225,7 +226,7 @@ function Body({ section, env, envError, onEnvSaved }: { section: Section; env: S
       {groups.length > 0 && !env && (
         envError
           ? <p className="bb-sg__err">Hodnoty se nenačetly <button type="button" className="bb-pill bb-pill--sm" onClick={onEnvSaved}>Zkusit znovu</button></p>
-          : <div className="bb-sg__card bb-skel" aria-hidden />
+          : <div className="bb-sg__card"><RowsWaiting rows={3} control /></div>
       )}
     </>
   );

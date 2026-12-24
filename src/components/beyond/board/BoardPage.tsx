@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 
+import PixelField, { Px } from '../bits/PixelField';
 import { Column, Empty, Avatar } from '../ui';
 import { TaskCard } from './TaskCard';
 import { ClientCard } from './ClientCard';
@@ -43,7 +44,7 @@ export default function BoardPage({ mode, onOpenClient }: { mode: 'lide' | 'stav
   }, [load]);
 
   if (err && !data) return <Empty>Nepovedlo se načíst: {err}</Empty>;
-  if (!data) return <Empty>Načítám</Empty>;
+  if (!data) return <BoardWaiting />;
 
   if (mode === 'klienti') return <ClientPipeline data={data} onReload={load} onOpenClient={onOpenClient} setBusy={setBusy} />;
 
@@ -70,6 +71,33 @@ export default function BoardPage({ mode, onOpenClient }: { mode: 'lide' | 'stav
 /* ------------------------------------------------------------------ */
 /* the team                                                            */
 /* ------------------------------------------------------------------ */
+
+/** Než dorazí nástěnka: sloupce a karty ve skutečných rozměrech. */
+function BoardWaiting() {
+  return (
+    <PixelField className="bb-board" label="Načítám nástěnku">
+      {[[2, 1, 2, 1], [1, 2, 1], [2, 1]].map((cards, column) => (
+        <div key={column} className="bb-col">
+          <div className="bb-col__h"><Px w={17} h={17} /><Px w={65} /></div>
+          <div className="bb-col__b">
+            {cards.map((lines, i) => (
+              <div key={i} className="bb-c bb-tc">
+                <div className="bb-tc__head"><Px w={71 + ((i * 24 + column * 18) % 48)} h={5} /></div>
+                <div className="bb-tc__top">
+                  <Px w={17} h={17} />
+                  <div className="bb-tc__wait">
+                    <Px w="92%" />
+                    {lines > 1 && <Px w="58%" />}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </PixelField>
+  );
+}
 
 const ORDER = (t: Task) => {
   const state = t.state === 'work' ? 0 : t.state === 'none' ? 1 : 2;

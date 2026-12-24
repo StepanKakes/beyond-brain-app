@@ -21,9 +21,11 @@ export type { BeyondSession };
 export function useBeyondSessions(slug: string | null): {
   sessions: BeyondSession[];
   activeUuid: string | null;
+  loading: boolean;
 } {
   const [sessions, setSessions] = useState<BeyondSession[]>([]);
   const [activeUuid, setActiveUuid] = useState<string | null>(null);
+  const [loading, setLoading] = useState(Boolean(slug));
 
   useEffect(() => {
     if (!slug) {
@@ -46,6 +48,8 @@ export function useBeyondSessions(slug: string | null): {
         if (cancelled) return;
         setSessions([]);
         setActiveUuid(null);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
 
@@ -63,5 +67,5 @@ export function useBeyondSessions(slug: string | null): {
     };
   }, [slug]);
 
-  return { sessions, activeUuid };
+  return { sessions, activeUuid, loading };
 }

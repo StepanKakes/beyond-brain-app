@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { UserPlus } from '../icons';
 import Dialog from '../ui/Dialog';
 import { Group, Row } from '../settings/parts';
+import { RowsWaiting } from '../settings/RowsWaiting';
 
 import { authenticatedFetch } from '../../../utils/api';
 
@@ -97,8 +98,10 @@ export default function TeamSection() {
               {m.isMe && <span className="bb-sr__ok">to jsi ty</span>}
             </Row>
           ))
+        ) : error ? (
+          <div className="bb-sr"><span className="bb-sr__s">{error}</span></div>
         ) : (
-          <div className="bb-sr"><span className="bb-sr__s">{error || 'Načítám'}</span></div>
+          <RowsWaiting rows={3} />
         )}
       </Group>
       <AnimatePresence>

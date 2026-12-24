@@ -509,7 +509,7 @@ export function TodayScreen() {
         />
       </div>
 
-      {!tasks.data && !tasks.error ? <Skeleton /> : null}
+      {!tasks.data && !tasks.error ? <Skeleton kind="tasks" rows={5} /> : null}
       {!tasks.data && tasks.error ? <Empty title="Úkoly se nenačetly">{tasks.error}</Empty> : null}
 
       {scope === 'dnes' ? (

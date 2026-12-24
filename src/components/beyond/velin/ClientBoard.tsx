@@ -2,6 +2,8 @@ import { Fragment, useCallback, useState, type MouseEvent } from 'react';
 
 import { byStav, denZ, etapaLabel, predDny, souhrnKlientu, useDluhy } from '../../../klienti';
 
+import PixelField, { Px } from '../bits/PixelField';
+
 import { fetchBoard, movePromise, type BoardClient, type PromiseSide } from './api';
 import { Empty, formatDay, usePolled } from './bits';
 
@@ -16,6 +18,20 @@ import { Empty, formatDay, usePolled } from './bits';
 
 const STAV = { pozornost: 'Pozornost', pracuje: 'Pracuje', skvely: 'Skvělý' } as const;
 
+const HEAD = (
+  <thead>
+    <tr>
+      <th scope="col">Klient</th>
+      <th scope="col">Etapa</th>
+      <th scope="col">Poslední call</th>
+      <th scope="col">Další call</th>
+      <th scope="col" className="num">Dlužíme</th>
+      <th scope="col" className="num">Dluží</th>
+      <th scope="col">Stav</th>
+    </tr>
+  </thead>
+);
+
 export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: string) => void }) {
   const load = useCallback(() => fetchBoard(), []);
   const { data, error, loading, reload } = usePolled(load, 180_000);
@@ -26,8 +42,11 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
     return (
       <div className="bb-vel">
         <div className="bb-vel__in">
-          <h1 className="bb-vel__title">Klienti</h1>
-          {loading ? <p className="bb-vel__sub">Načítám</p> : <Empty>Nepovedlo se načíst: {error}</Empty>}
+          <div>
+            <h1 className="bb-vel__title">Klienti</h1>
+            <p className="bb-vel__sub">&nbsp;</p>
+          </div>
+          {loading ? <ClientsWaiting /> : <Empty>Nepovedlo se načíst: {error}</Empty>}
         </div>
       </div>
     );
@@ -54,17 +73,7 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
 
         <div className="bb-tblwrap">
           <table className="bb-tbl bb-kl">
-            <thead>
-              <tr>
-                <th scope="col">Klient</th>
-                <th scope="col">Etapa</th>
-                <th scope="col">Poslední call</th>
-                <th scope="col">Další call</th>
-                <th scope="col" className="num">Dlužíme</th>
-                <th scope="col" className="num">Dluží</th>
-                <th scope="col">Stav</th>
-              </tr>
-            </thead>
+            {HEAD}
             <tbody>
               {clients.map((c) => (
                 <Fragment key={c.slug}>
@@ -105,6 +114,30 @@ export default function ClientBoard({ onOpenClient }: { onOpenClient: (slug: str
         )}
       </div>
     </div>
+  );
+}
+
+/** Než dorazí klienti: skutečná tabulka s hlavičkou, v buňkách čtverečky. */
+function ClientsWaiting() {
+  return (
+    <PixelField className="bb-tblwrap" label="Načítám klienty">
+      <table className="bb-tbl bb-kl">
+        {HEAD}
+        <tbody>
+          {[112, 88, 130, 96, 120, 76, 104].map((name) => (
+            <tr key={name}>
+              <td className="who"><Px w={name} /></td>
+              <td><div className="bb-uk__wait"><Px w={95} /><Px w={71} h={5} /></div></td>
+              <td><Px w={59} /></td>
+              <td><Px w={83} /></td>
+              <td className="num"><Px w={11} className="bb-kl__wnum" /></td>
+              <td className="num"><Px w={11} className="bb-kl__wnum" /></td>
+              <td><Px w={65} h={17} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </PixelField>
   );
 }
 
