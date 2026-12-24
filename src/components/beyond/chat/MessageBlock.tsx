@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight } from '../icons';
-import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { remarkBeyondFilePaths, parseBeyondFileHref, BEYOND_FILE_SCHEME } from '../beyondFilePaths';
 import BeyondCodeBlock from '../BeyondCodeBlock';
 import StoryViewer from '../velin/StoryViewer';
+import { rehypeWords } from './rehypeWords';
 import { describeTool, formatInput } from './toolDisplay';
 import type { ChatMessage, ToolStep } from './types';
 
@@ -15,11 +16,12 @@ import type { ChatMessage, ToolStep } from './types';
  * Beyond Brain chat — one row of the transcript.
  *
  * Three shapes: a user bubble, a collapsed list of tool steps, or assistant
- * prose rendered as markdown. Prose arrives whole, see useRevealPhase. Rows do not animate on mount:
+ * prose rendered as markdown. Prose arrives whole, see useRevealPhase, and
+ * `arriving` lets its words spring in. Rows do not animate on mount:
  * a chat coming back must look like it never left.
  */
 
-export default function MessageBlock({ message }: { message: ChatMessage }) {
+export default memo(function MessageBlock({ message, arriving = false }: { message: ChatMessage; arriving?: boolean }) {
   if (message.role === 'user') {
     return (
       <div className="bb-user">
@@ -36,8 +38,10 @@ export default function MessageBlock({ message }: { message: ChatMessage }) {
     return <StepList steps={message.steps} />;
   }
 
-  return <AssistantText message={message} />;
-}
+  return <AssistantText message={message} arriving={arriving} />;
+});
+
+const WORDS = [rehypeWords];
 
 const IMAGE_RE = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
 
@@ -48,10 +52,83 @@ function imagesIn(text: string): string[] {
   return out;
 }
 
-function AssistantText({ message }: { message: ChatMessage }) {
+function AssistantText({ message, arriving }: { message: ChatMessage; arriving: boolean }) {
   const text = 'text' in message ? message.text : '';
   const [viewAt, setViewAt] = useState<number | null>(null);
-  const images = imagesIn(text);
+  const images = useMemo(() => imagesIn(text), [text]);
+  // Stálé komponenty: nové by při každém překreslení chatu znovu postavily odkazy a kód.
+  const components = useMemo<Components>(
+    () => ({
+      a: ({ href, children, ...rest }) => {
+        const filePath = parseBeyondFileHref(href);
+        if (filePath) {
+          // A bare file path the agent mentioned — open the preview sheet
+          // instead of navigating away.
+          return (
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent('beyond:open-file', { detail: { path: filePath } }),
+                )
+              }
+              title={`Otevřít ${filePath}`}
+              className="bb-fileref inline rounded px-1 py-0.5 font-mono text-[0.85em] underline underline-offset-2 transition-colors"
+            >
+              {children}
+            </button>
+          );
+        }
+        return (
+          <a
+            {...rest}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-beyond-ink underline decoration-beyond-ink/20 underline-offset-2 hover:decoration-beyond-ink/50"
+          >
+            {children}
+          </a>
+        );
+      },
+      // Pictures the agent made (rendered stories) sit in the chat at a
+      // story's proportions and open in the story viewer, all slides of
+      // the message in a row, instead of a bare image in a new tab.
+      img: ({ src, alt }) => {
+        const url = typeof src === 'string' ? src : '';
+        return (
+          <button
+            type="button"
+            className="bb-md__img"
+            onClick={() => setViewAt(Math.max(0, images.indexOf(url)))}
+            aria-label={alt ? `Otevřít ${alt}` : 'Otevřít náhled'}
+          >
+            <img src={url || undefined} alt={alt || ''} loading="lazy" />
+          </button>
+        );
+      },
+      code: ({ className, children }) => {
+        const raw = String(children ?? '');
+        const isBlock = /\n/.test(raw);
+        if (isBlock) {
+          return <BeyondCodeBlock code={raw.replace(/\n$/, '')} className={className} />;
+        }
+        return (
+          <code className="bb-inlinecode rounded-md px-1.5 py-0.5 font-mono text-[0.9em]">
+            {children}
+          </code>
+        );
+      },
+      // GFM tables — wrap in a rounded, horizontally-scrollable card so wide
+      // tables never blow out the chat column.
+      table: ({ children, className, style }) => (
+        <div className={`my-3 overflow-x-auto rounded-[12px] border border-beyond-ink/[0.07] ${className ?? ''}`} style={style}>
+          <table className="w-full border-collapse text-left">{children}</table>
+        </div>
+      ),
+    }),
+    [images],
+  );
 
   return (
     <div
@@ -67,75 +144,8 @@ function AssistantText({ message }: { message: ChatMessage }) {
             urlTransform={(url) =>
               url.startsWith(BEYOND_FILE_SCHEME) ? url : defaultUrlTransform(url)
             }
-            components={{
-              a: ({ href, children, ...rest }) => {
-                const filePath = parseBeyondFileHref(href);
-                if (filePath) {
-                  // A bare file path the agent mentioned — open the preview sheet
-                  // instead of navigating away.
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent('beyond:open-file', { detail: { path: filePath } }),
-                        )
-                      }
-                      title={`Otevřít ${filePath}`}
-                      className="bb-fileref inline rounded px-1 py-0.5 font-mono text-[0.85em] underline underline-offset-2 transition-colors"
-                    >
-                      {children}
-                    </button>
-                  );
-                }
-                return (
-                  <a
-                    {...rest}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-beyond-ink underline decoration-beyond-ink/20 underline-offset-2 hover:decoration-beyond-ink/50"
-                  >
-                    {children}
-                  </a>
-                );
-              },
-              // Pictures the agent made (rendered stories) sit in the chat at a
-              // story's proportions and open in the story viewer, all slides of
-              // the message in a row, instead of a bare image in a new tab.
-              img: ({ src, alt }) => {
-                const url = typeof src === 'string' ? src : '';
-                return (
-                  <button
-                    type="button"
-                    className="bb-md__img"
-                    onClick={() => setViewAt(Math.max(0, images.indexOf(url)))}
-                    aria-label={alt ? `Otevřít ${alt}` : 'Otevřít náhled'}
-                  >
-                    <img src={url || undefined} alt={alt || ''} loading="lazy" />
-                  </button>
-                );
-              },
-              code: ({ className, children }) => {
-                const raw = String(children ?? '');
-                const isBlock = /\n/.test(raw);
-                if (isBlock) {
-                  return <BeyondCodeBlock code={raw.replace(/\n$/, '')} className={className} />;
-                }
-                return (
-                  <code className="bb-inlinecode rounded-md px-1.5 py-0.5 font-mono text-[0.9em]">
-                    {children}
-                  </code>
-                );
-              },
-              // GFM tables — wrap in a rounded, horizontally-scrollable card so wide
-              // tables never blow out the chat column.
-              table: ({ children }) => (
-                <div className="my-3 overflow-x-auto rounded-[12px] border border-beyond-ink/[0.07]">
-                  <table className="w-full border-collapse text-left">{children}</table>
-                </div>
-              ),
-            }}
+            rehypePlugins={arriving ? WORDS : undefined}
+            components={components}
           >
             {text}
           </ReactMarkdown>

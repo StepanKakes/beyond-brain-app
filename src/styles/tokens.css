@@ -96,12 +96,7 @@
   --bb-t-mid:  .28s;
   --bb-t-slow: .42s;
 
-  /* transitions.dev tokens — dotted-brain matrix loader, streaming text,
-     thinking states. Kept on the monochrome ink scale, not the demo greys. */
-  --matrix-cycle: 1200ms;
-  --matrix-ease:  ease-in-out;
-  --matrix-base:   var(--bb-ink);   /* rest = dark → the whole brain stays visible */
-  --matrix-active: var(--bb-ink3);  /* the pulse highlight (transitions.dev matrix) */
+  /* transitions.dev tokens — streaming text and thinking states. */
   --stream-fade:  350ms;
   --stream-blur:  2px;
   --stream-ease:  cubic-bezier(.22, 1, .36, 1);

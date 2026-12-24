@@ -1748,7 +1748,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
                 data-last-user={i === lastUser ? '' : undefined}
                 style={arriving ? ({ '--bb-row': i - lastUser - 1 } as CSSProperties) : undefined}
               >
-                <MessageBlock message={m} />
+                <MessageBlock message={m} arriving={arriving} />
               </div>
             );
           })}

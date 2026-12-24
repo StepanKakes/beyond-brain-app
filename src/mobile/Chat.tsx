@@ -95,22 +95,22 @@ type PermissionRequest = { requestId: string; toolName: string; input: unknown }
 // Markdown se chce mít hned, jinak první věty blikají jako prostý text.
 void import('./Markdown');
 
-function Answer({ text }: { text: string }) {
+function Answer({ text, arriving }: { text: string; arriving: boolean }) {
   return (
     <div className="m-answer">
-      <Markdown text={text} />
+      <Markdown text={text} arriving={arriving} />
     </div>
   );
 }
 
-const Row = memo(function Row({ message }: { message: ChatMessage }) {
+const Row = memo(function Row({ message, arriving }: { message: ChatMessage; arriving: boolean }) {
   if (message.kind === 'steps') return <Steps steps={message.steps} />;
   if (message.role === 'user') {
     return <div className="m-msg-user">{message.text}</div>;
   }
   return (
     <div className="m-msg-ai">
-      <Answer text={message.text} />
+      <Answer text={message.text} arriving={arriving} />
       <button
         type="button"
         className="m-msg-copy"
@@ -873,7 +873,7 @@ export function ChatScreen({
                 data-last-user={index === lastUser ? '' : undefined}
                 style={arriving ? ({ '--bb-row': index - lastUser - 1 } as CSSProperties) : undefined}
               >
-                <Row message={message} />
+                <Row message={message} arriving={arriving} />
               </div>
             );
           })}

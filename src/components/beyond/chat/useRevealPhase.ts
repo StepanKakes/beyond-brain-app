@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /**
- * Odpověď se během práce neukazuje, přijde najednou jako u Siri: stav zmizí za
- * 0,25 s, 0,3 s je klid a pak po blocích naběhne text (časy změřené z videa).
+ * Odpověď se během práce neukazuje, přijde najednou jako u Siri: stav rychle
+ * zmizí a hned po něm naskáče text po slovech.
  */
 export type RevealPhase = 'idle' | 'leaving' | 'gap' | 'reveal';
 
-const STATUS_OUT_MS = 250;
-const REVEAL_GAP_MS = 300;
-const REVEAL_MS = 1500;
+const STATUS_OUT_MS = 140;
+const REVEAL_GAP_MS = 40;
+const REVEAL_MS = 1400;
 
 export function useRevealPhase(running: boolean) {
   const [phase, setPhase] = useState<RevealPhase>('idle');

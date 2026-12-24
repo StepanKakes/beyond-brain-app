@@ -18,10 +18,10 @@ import { back, useRouter } from './router';
 const MarkdownBody = lazy(() => import('./Markdown'));
 
 /** Dokud se Markdown nedonačte, je vidět prostý text, nic neproblikne prázdné. */
-export function Markdown({ text, path }: { text: string; path?: string }) {
+export function Markdown({ text, path, arriving }: { text: string; path?: string; arriving?: boolean }) {
   return (
     <Suspense fallback={<div className="m-md m-md-plain">{text}</div>}>
-      <MarkdownBody text={text} path={path} />
+      <MarkdownBody text={text} path={path} arriving={arriving} />
     </Suspense>
   );
 }
