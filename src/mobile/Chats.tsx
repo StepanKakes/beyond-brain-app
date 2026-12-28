@@ -4,6 +4,7 @@ import { SearchField } from 'glisse';
 import { api } from './api';
 import { CHATS_KEY } from './Chat';
 import { UNIVERSAL, navigate } from './router';
+import { onSocket } from './socket';
 import { mutate, readCache, useResource } from './store';
 import { TASKS_KEY, TASKS_PATH } from './Today';
 import type { ChatSession, SessionIndex, TasksResponse } from './types';
@@ -54,8 +55,17 @@ export function ChatsScreen() {
       if (document.visibilityState === 'visible') void load();
     };
     document.addEventListener('visibilitychange', onVisible);
+    // Nový nebo přejmenovaný chat na počítači se ukáže i tady.
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const off = onSocket((m) => {
+      if (m.type !== 'sessions-changed' && m.type !== 'websocket-reconnected') return;
+      clearTimeout(soon);
+      soon = setTimeout(() => void load(), 400);
+    });
     return () => {
       live = false;
+      clearTimeout(soon);
+      off();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [clients]);

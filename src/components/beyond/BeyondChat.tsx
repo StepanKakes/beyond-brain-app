@@ -73,6 +73,18 @@ import {
 } from './chat/prefs';
 import { isWhatsAppSendTool } from './chat/toolDisplay';
 import {
+  CUT_OFF_ID,
+  CUT_OFF_TEXT,
+  foldRun,
+  followRun,
+  knowsBefore,
+  layHistory,
+  layRun,
+  noPosition,
+  readSnapshot,
+  type RunPosition,
+} from './chat/runSync';
+import {
   appendAssistantTextById,
   appendStep,
   mergeHistory,
@@ -126,6 +138,16 @@ type Props = {
 /** Which connectors the last chat used, so the next one starts the same way. */
 const CONNECTORS_KEY = 'beyond:chat-connectors';
 
+/** The saved transcript, without the long tool outputs. Null when it cannot be read. */
+const fetchTranscript = async (uuid: string): Promise<unknown[] | null> => {
+  try {
+    const res = await authenticatedFetch(`/api/providers/sessions/${encodeURIComponent(uuid)}/messages?slim=1`);
+    return res.ok ? ((await res.json()).messages ?? []) : null;
+  } catch {
+    return null;
+  }
+};
+
 /** A failed turn that says the login lapsed gets a button to renew it. */
 function offerClaudeLogin(text: string) {
   if (!/authenticat|OAuth session|přihlášení Claude/i.test(text)) return;
@@ -170,6 +192,18 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   const expectingNewSessionRef = useRef<boolean>(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  // How far this window is in the current run, and the transcript as last read.
+  const positionRef = useRef<RunPosition>(noPosition());
+  const rawRef = useRef<unknown[] | null>(null);
+  const askedAtRef = useRef(0);
+  const clientRunIdRef = useRef<string | null>(null);
+  const forgetRun = useCallback(() => {
+    positionRef.current = noPosition();
+    rawRef.current = null;
+    clientRunIdRef.current = null;
+  }, []);
   const [thinking, setThinking] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
   const turnSpaceRef = useRef<HTMLDivElement>(null);
@@ -184,6 +218,30 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   thinkingRef.current = thinking;
   const isConnectedRef = useRef(isConnected);
   isConnectedRef.current = isConnected;
+  // Ask the server where the chat stands. It answers with whatever this window
+  // is missing, and from then on sends it everything that happens in the chat.
+  const askStatus = useCallback(() => {
+    if (!sessionIdRef.current) return;
+    askedAtRef.current = Date.now();
+    sendMessage({
+      type: 'check-session-status',
+      sessionId: sessionIdRef.current,
+      provider: 'claude',
+      asked: sendsRef.current,
+      run: positionRef.current.run,
+      seq: positionRef.current.seq,
+    });
+  }, [sendMessage]);
+  // A short dropout nobody needs to know about; a longer one has to be said.
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (isConnected) {
+      setOffline(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setOffline(true), 2500);
+    return () => clearTimeout(timer);
+  }, [isConnected]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   // Until the session list says otherwise, an opened chat has a past to wait for.
   const [opening, setOpening] = useState(sessionOverride === undefined || Boolean(sessionOverride.uuid));
@@ -294,6 +352,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     // SDK session and capture its new UUID via session_created. Server still
     // keeps the old session in the list so it can be switched back to.
     openSession(null);
+    forgetRun();
     writeLocalActive(client.slug, null);
     streamBubbleIdRef.current = null;
     setStreamingId(null);
@@ -309,7 +368,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       return prev;
     });
     requestAnimationFrame(() => textareaRef.current?.focus());
-  }, [client.slug, openSession]);
+  }, [client.slug, openSession, forgetRun]);
 
   const switchToSession = useCallback(
     (uuid: string) => {
@@ -319,6 +378,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         return;
       }
       openSession(uuid);
+      forgetRun();
+      expectingNewSessionRef.current = false;
       writeLocalActive(client.slug, uuid);
       streamBubbleIdRef.current = null;
       setStreamingId(null);
@@ -330,23 +391,24 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       setSessionsOpen(false);
       setLoadingHistory(true);
 
-      authenticatedFetch(`/api/providers/sessions/${encodeURIComponent(uuid)}/messages`)
+      authenticatedFetch(`/api/providers/sessions/${encodeURIComponent(uuid)}/messages?slim=1`)
         .then(async (r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (!data) return;
+          if (!data || sessionIdRef.current !== uuid) return;
+          rawRef.current = data.messages || [];
           setMessages(rebuildHistory(data.messages || []));
         })
         .catch(() => {
           /* silent */
         })
         .finally(() => {
+          if (sessionIdRef.current !== uuid) return;
           setLoadingHistory(false);
           // A turn may still be running server side (the chat was opened
           // from another screen, or the page was reloaded mid-reply). Ask,
           // and re-attach: the spinner comes back and the rest streams in.
           // Before the socket is open the question waits in its queue.
-          recoveredRef.current = true;
-          sendMessage({ type: 'check-session-status', sessionId: uuid, provider: 'claude' });
+          askStatus();
         });
 
       // Backfill context budget from JSONL so the chip shows the resumed size
@@ -375,7 +437,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         return next;
       });
     },
-    [client.slug, openSession],
+    [client.slug, openSession, forgetRun, askStatus],
   );
 
   // Re-pull the persisted transcript for the current session. Used by the
@@ -383,28 +445,24 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   // down (or the tab was backgrounded) shows up, and any broken live stream is
   // replaced by the authoritative on-disk history.
   const historyLoadedAtRef = useRef(0);
-  const clientRunIdRef = useRef<string | null>(null);
   const adoptingRef = useRef(false);
   const [liveTool, setLiveTool] = useState<{ name: string } | null>(null);
   // A socket that went to sleep can lose events without knowing. While a turn
   // runs, keep asking for its state, so the screen can never get stuck on it.
   useEffect(() => {
     if (!thinking) return undefined;
-    const timer = setInterval(() => {
-      if (sessionIdRef.current) {
-        sendMessage({ type: 'check-session-status', sessionId: sessionIdRef.current, provider: 'claude' });
-      }
-    }, 15000);
+    const timer = setInterval(askStatus, 15000);
     return () => clearInterval(timer);
-  }, [thinking, sendMessage]);
+  }, [thinking, askStatus]);
 
   const reloadHistory = useCallback((uuid: string) => {
     if (!uuid) return Promise.resolve();
     return authenticatedFetch(`/api/providers/sessions/${encodeURIComponent(uuid)}/messages?slim=1`)
       .then(async (r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!data) return;
+        if (!data || sessionIdRef.current !== uuid) return;
         historyLoadedAtRef.current = Date.now();
+        rawRef.current = data.messages || [];
         // A reload must not touch the bubble still being written, and rows that
         // did not change keep their keys, so nothing on screen blinks.
         const live = thinkingRef.current ? streamBubbleIdRef.current : null;
@@ -654,6 +712,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
   useEffect(() => {
     let cancelled = false;
     openSession(null);
+    forgetRun();
     expectingNewSessionRef.current = false;
     streamBubbleIdRef.current = null;
     setStreamingId(null);
@@ -701,15 +760,20 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
 
         setLoadingHistory(true);
         const res = await authenticatedFetch(
-          `/api/providers/sessions/${encodeURIComponent(resumeUuid)}/messages`,
+          `/api/providers/sessions/${encodeURIComponent(resumeUuid)}/messages?slim=1`,
         );
-        if (!res.ok) return;
+        if (cancelled || sessionIdRef.current !== resumeUuid) return;
+        // Even a chat whose transcript cannot be read may be running.
+        if (!res.ok) {
+          askStatus();
+          return;
+        }
         const data = await res.json();
-        if (cancelled) return;
+        if (cancelled || sessionIdRef.current !== resumeUuid) return;
+        rawRef.current = data.messages || [];
         setMessages(rebuildHistory(data.messages || []));
         historyLoadedAtRef.current = Date.now();
-        recoveredRef.current = true;
-        sendMessage({ type: 'check-session-status', sessionId: resumeUuid, provider: 'claude' });
+        askStatus();
 
         // Same backfill as in loadSession: fetch the last JSONL usage so the
         // chip shows real numbers immediately on resume.
@@ -759,9 +823,9 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       (m.sessionId as string | undefined) ||
       (m.newSessionId as string | undefined) ||
       null;
-    if (sid && sid === sessionIdRef.current) return true;
-    if (sessionIdRef.current == null && expectingNewSessionRef.current) return true;
-    return false;
+    if (sid) return sid === sessionIdRef.current;
+    if (sessionIdRef.current != null || !expectingNewSessionRef.current) return false;
+    return !m.clientRunId || m.clientRunId === clientRunIdRef.current;
   }, []);
 
   // Claim a freshly-minted session id SYNCHRONOUSLY (via the raw subscription,
@@ -773,6 +837,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     return subscribeMessages((m) => {
       if (!m || m.kind !== 'session_created') return;
       if (!expectingNewSessionRef.current || sessionIdRef.current) return;
+      if (m.clientRunId && m.clientRunId !== clientRunIdRef.current) return;
       const newId =
         (m.newSessionId as string | undefined) ||
         (m.sessionId as string | undefined) ||
@@ -782,7 +847,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       openSession(newId);
       if (adoptingRef.current) {
         adoptingRef.current = false;
-        sendMessage({ type: 'check-session-status', sessionId: newId, provider: 'claude' });
+        askStatus();
       }
       writeLocalActive(client.slug, newId);
       // The raw first message — used both for the instant snippet title and to
@@ -825,7 +890,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         });
       }
     });
-  }, [subscribeMessages, client.slug, openSession]);
+  }, [subscribeMessages, client.slug, openSession, askStatus]);
 
   // Direct subscription for token_budget — bypasses React state batching.
   // The latestMessage effect below would otherwise miss this event whenever
@@ -874,11 +939,29 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     const kind = String(m.kind ?? '');
     if (!kind) return;
 
+    // Drop anything that isn't for the session this chat is showing.
+    if (!belongsToThisChat(m)) return;
+
+    // Every event of a run counts, shown or not: a missing number means this
+    // window lost something, and the server fills it in.
+    const place = followRun(positionRef.current, m);
+    if (place === 'gap' && Date.now() - askedAtRef.current > 1500) askStatus();
+    if (place !== 'next') return;
+
     // Handled synchronously in the subscription above (immune to batching).
     if (kind === 'session_created') return;
 
-    // Drop anything that isn't for the session this chat is showing.
-    if (!belongsToThisChat(m)) return;
+    if (kind === 'user_turn') {
+      // Our own prompt is on the screen since it was sent; this one may come
+      // from another window or from the phone.
+      const id = String(m.mid ?? uid());
+      const text = String(m.display || m.text || '');
+      setMessages((prev) => (prev.some((x) => x.id === id) ? prev : [...prev, { id, role: 'user', kind: 'text', text }]));
+      streamBubbleIdRef.current = null;
+      setStreamingId(null);
+      setThinking(true);
+      return;
+    }
 
     // Anything live from the turn means it is still running. After the window
     // comes back, a status check can report the turn as finished while steps
@@ -1097,8 +1180,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     if (m.type === 'websocket-reconnected') {
       // Ask the server to re-attach us to any live turn and tell us its state.
       if (sessionIdRef.current) {
-        recoveredRef.current = true;
-        sendMessage({ type: 'check-session-status', sessionId: sessionIdRef.current, provider: 'claude' });
+        askStatus();
       } else if (expectingNewSessionRef.current && clientRunIdRef.current) {
         // The socket dropped before we learned this chat's id.
         adoptingRef.current = true;
@@ -1107,8 +1189,52 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       return;
     }
 
+    if (m.type === 'run-unknown' && m.clientRunId === clientRunIdRef.current && expectingNewSessionRef.current && !sessionIdRef.current) {
+      adoptingRef.current = false;
+      expectingNewSessionRef.current = false;
+      setThinking(false);
+      setMessages((prev) => [...prev, { id: uid(), role: 'assistant', kind: 'text', text: 'Server se restartoval dřív, než stihl odpovědět. Pošli zprávu znovu' }]);
+      return;
+    }
+
     if (m.type === 'session-status' && m.sessionId && m.sessionId === sessionIdRef.current) {
-      if (m.turnActive) {
+      askedAtRef.current = 0;
+      if (typeof m.asked === 'number' && m.asked !== sendsRef.current) {
+        // Older than the prompt just sent, it knows nothing about it.
+        askStatus();
+        return;
+      }
+      const active = Boolean(m.turnActive);
+      const snapshot = readSnapshot(m);
+      positionRef.current = typeof m.run === 'string' ? { run: m.run, seq: Number(m.seq) } : noPosition();
+      if (snapshot || m.inSync) {
+        recoveredRef.current = false;
+        if (snapshot) {
+          const raw = rawRef.current;
+          const sid = sessionIdRef.current;
+          const { liveId } = foldRun(snapshot);
+          streamBubbleIdRef.current = active ? liveId : null;
+          setStreamingId(active ? liveId : null);
+          const known = knowsBefore(messagesRef.current, raw, snapshot);
+          setMessages((prev) => layRun(prev, raw, snapshot));
+          if (!known) {
+            void fetchTranscript(sid).then((fresh) => {
+              if (!fresh || sessionIdRef.current !== sid) return;
+              rawRef.current = fresh;
+              setMessages((prev) => layHistory(prev, fresh, snapshot));
+            });
+          }
+        } else if (!active) {
+          streamBubbleIdRef.current = null;
+          setStreamingId(null);
+        }
+        setThinking(active);
+        thinkingRef.current = active;
+        setLiveTool(active ? (m.activity as { name: string } | null | undefined) || null : null);
+        if (!active) setThinkingNote(null);
+      } else if (m.turnActive) {
+        // The run is too long to be sent whole: the transcript from disk and
+        // the message being written.
         // Still generating server-side — we've been re-attached. Show the
         // transcript up to now; the reattached stream delivers the rest and the
         // final `complete` triggers an authoritative reload.
@@ -1144,8 +1270,13 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         setStreamingId(null);
         // The status stays until the answer is here, so nothing looks empty.
         const turn = sendsRef.current;
+        const cutOff = Boolean(m.interrupted);
         void reloadHistory(sessionIdRef.current).finally(() => {
-          if (sendsRef.current === turn) setThinking(false);
+          if (sendsRef.current !== turn) return;
+          setThinking(false);
+          if (cutOff) {
+            setMessages((prev) => (prev.some((x) => x.id === CUT_OFF_ID) ? prev : [...prev, { id: CUT_OFF_ID, role: 'assistant', kind: 'text', text: CUT_OFF_TEXT }]));
+          }
         });
       }
       // A question or approval sent while we were away never reached this
@@ -1188,12 +1319,12 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
 
   // Re-check on tab refocus / becoming visible (covers a silently-dead socket
   // that never fired an explicit reconnect, the classic "left the window and it
-  // froze"). Only acts when a turn is in-flight for this chat.
+  // froze"), and a turn started meanwhile on another device. In sync it costs
+  // one small message.
   useEffect(() => {
     const recover = () => {
-      if (!sessionIdRef.current || !isConnectedRef.current || !thinkingRef.current) return;
-      recoveredRef.current = true;
-      sendMessage({ type: 'check-session-status', sessionId: sessionIdRef.current, provider: 'claude' });
+      if (!sessionIdRef.current || !isConnectedRef.current) return;
+      askStatus();
     };
     const onVis = () => { if (document.visibilityState === 'visible') recover(); };
     window.addEventListener('focus', recover);
@@ -1202,7 +1333,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       window.removeEventListener('focus', recover);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [sendMessage]);
+  }, [askStatus]);
 
   const lastUser = messages.reduce((found, message, index) => (message.role === 'user' ? index : found), -1);
   const usersCount = messages.reduce((count, message) => (message.role === 'user' ? count + 1 : count), 0);
@@ -1273,7 +1404,6 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
     (text: string) => {
       const trimmed = text.trim();
       if (!trimmed && attachments.length === 0) return;
-      if (!isConnected) return;
 
       // Build the user-visible bubble. We render attachment chips below it so
       // the prompt stays readable even after we inline text-file contents.
@@ -1286,7 +1416,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         : userPreview;
       const brain = emptyBrainRef.current?.getBoundingClientRect();
       launchRef.current = brain && dockRef.current ? { brain, dock: dockRef.current.getBoundingClientRect().top } : null;
-      setMessages((prev) => [...prev, { id: uid(), role: 'user', kind: 'text', text: userBubble }]);
+      const mid = uid();
+      setMessages((prev) => [...prev, { id: mid, role: 'user', kind: 'text', text: userBubble }]);
 
       // Compose the full prompt: text + inlined text-file contents. Images
       // are sent separately as data URLs so the server can save them and
@@ -1305,15 +1436,8 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       }
       if (!composedCommand) composedCommand = '(uživatel poslal přílohy bez textu)';
 
-      // Guard: if the socket is down (server restart, or an expired login the
-      // self-heal is about to reload on), don't clear the input and spin on
-      // "thinking" forever — sendMessage would silently drop the message. Keep
-      // the text and tell the user.
-      if (!isConnected) {
-        toast('Není spojení se serverem', 'Text tu zůstal. Zkus to za chvíli, nebo obnov stránku');
-        return;
-      }
-
+      // No connection is no reason to refuse: the socket keeps the message and
+      // delivers it once, as soon as there is somebody to deliver it to.
       setValue('');
       setAttachments([]);
       setThinking(true);
@@ -1344,8 +1468,10 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
       }
       sendMessage({
         type: 'claude-command',
+        mid,
         command: composedCommand,
         options: {
+          displayText: userBubble,
           // Omitted while the config request is still in flight — the server
           // falls back to its own resolved brain path, which is the same value.
           ...(brainPathRef.current
@@ -1355,7 +1481,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           connectors: connectorsRef.current,
           ...(resumeId
             ? { sessionId: resumeId, resume: true }
-            : { clientRunId: (clientRunIdRef.current = uid()), chatSlug: client.slug, chatTitle: shortTitle(text) }),
+            : { clientRunId: (clientRunIdRef.current ??= uid()), chatSlug: client.slug, chatTitle: shortTitle(text) }),
           sessionSummary: `Beyond · ${client.name}`,
           ...(images.length > 0 ? { images } : {}),
           toolsSettings: {
@@ -1369,8 +1495,30 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
         },
       });
     },
-    [attachments, bypassPermissions, client.name, client.slug, isConnected, sendMessage],
+    [attachments, bypassPermissions, client.name, client.slug, sendMessage],
   );
+
+  // The first letter gets the process ready while the rest is being written.
+  const writing = value.trim().length > 0;
+  useEffect(() => {
+    if (!writing || !isConnected || thinkingRef.current) return;
+    const resumeId = sessionIdRef.current;
+    sendMessage({
+      type: 'warm-chat',
+      options: {
+        ...(brainPathRef.current ? { projectPath: brainPathRef.current, cwd: brainPathRef.current } : {}),
+        model: modelRef.current,
+        connectors: connectorsRef.current,
+        ...(resumeId ? { sessionId: resumeId, resume: true } : { clientRunId: (clientRunIdRef.current ??= uid()) }),
+        sessionSummary: `Beyond · ${client.name}`,
+        toolsSettings: {
+          allowedTools: allowedToolsRef.current.filter((e) => !e.endsWith('*')),
+          disallowedTools: [],
+          skipPermissions: bypassPermissions,
+        },
+      },
+    });
+  }, [writing, isConnected, bypassPermissions, client.name, sendMessage]);
 
   const stop = useCallback(() => {
     const sid = sessionIdRef.current;
@@ -1778,7 +1926,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
 
           {statusVisible && !askRequest && !permRequest && (
             <BeyondLoader
-              label={thinkingNote || (liveTool ? statusLabel(liveTool.name) : 'Přemýšlím')}
+              label={(offline ? 'Čekám na spojení' : thinkingNote) || (liveTool ? statusLabel(liveTool.name) : 'Přemýšlím')}
               leaving={leaving}
             />
           )}
@@ -1835,7 +1983,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           )}
           </div>
 
-          {!isConnected && (
+          {offline && (
             <p className="text-center text-[13px] text-beyond-faint">
               Spojuju se…
             </p>
@@ -1901,7 +2049,7 @@ export default function BeyondChat({ client, initialPrompt, sessionOverride }: P
           listening={speech.listening}
           onToggleDictation={speech.toggle}
           busy={thinking}
-          canSend={(value.trim().length > 0 || attachments.length > 0) && isConnected}
+          canSend={value.trim().length > 0 || attachments.length > 0}
           onSend={() => submit(value)}
           onStop={stop}
           model={model}

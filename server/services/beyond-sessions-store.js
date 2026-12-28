@@ -31,6 +31,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
+import { WS_OPEN_STATE, connectedClients } from '../modules/websocket/services/websocket-state.service.js';
 import { writeFileAtomic } from '../utils/atomic-write.js';
 
 export const BEYOND_SESSIONS_FILE = path.join(
@@ -55,6 +56,14 @@ export async function readSessionsStore() {
     if (err && err.code === 'ENOENT') return {};
     console.error('[beyond-sessions] read failed', err);
     return {};
+  }
+}
+
+/** Every open window and device keeps the same list of chats. */
+function announceSessions(slug) {
+  const payload = JSON.stringify({ type: 'sessions-changed', slug });
+  for (const client of connectedClients) {
+    if (client.readyState === WS_OPEN_STATE) client.send(payload);
   }
 }
 
@@ -146,6 +155,7 @@ export function setSessionIndex(slug, { activeUuid, sessions }) {
       store[slug] = { activeUuid: active, sessions: normalized };
     }
     await writeSessionsStore(store);
+    announceSessions(slug);
     return { activeUuid: active, sessions: normalized };
   });
 }
@@ -184,6 +194,7 @@ export function mergeSessionIndex(slug, { activeUuid, sessions, deletedUuids } =
       store[slug] = { activeUuid: active, sessions: merged };
     }
     await writeSessionsStore(store);
+    announceSessions(slug);
     return { activeUuid: active, sessions: merged };
   });
 }
@@ -201,6 +212,7 @@ export function recordNewSession(slug, uuid, title) {
       // Already known — just bump active.
       store[slug] = { activeUuid: uuid, sessions: current };
       await writeSessionsStore(store);
+      announceSessions(slug);
       return;
     }
     const entry = {
@@ -211,6 +223,7 @@ export function recordNewSession(slug, uuid, title) {
     const merged = normalizeSessions([entry, ...current]);
     store[slug] = { activeUuid: uuid, sessions: merged };
     await writeSessionsStore(store);
+    announceSessions(slug);
   });
 }
 
@@ -230,5 +243,6 @@ export function touchSession(slug, uuid) {
     const merged = normalizeSessions(next);
     store[slug] = { activeUuid: uuid, sessions: merged };
     await writeSessionsStore(store);
+    announceSessions(slug);
   });
 }

@@ -30,10 +30,14 @@ import {
     reconnectSessionWriter,
     isBeyondTurnActive,
     getBeyondTurnLive,
-    findBeyondRun,
+    warmBeyondChat,
+    watchBeyondChat,
+    adoptBeyondRun,
+    detachEverywhere,
     countActiveBeyondTurns,
     describeBeyondStreams,
 } from './claude-sdk.js';
+import { firstTimeSeen, loadInterruptedRuns } from './services/chat-hub.js';
 import {
     spawnCursor,
     abortCursorSession,
@@ -109,6 +113,9 @@ const app = express();
 const server = http.createServer(app);
 
 // Single WebSocket server that handles chat, shell, and plugin proxy paths.
+// Before the first window connects: which answers did the last stop cut off.
+loadInterruptedRuns();
+
 const wss = createWebSocketServer(server, {
     verifyClient: {
         isPlatform: IS_PLATFORM,
@@ -133,7 +140,11 @@ const wss = createWebSocketServer(server, {
         reconnectSessionWriter,
         isBeyondTurnActive,
         getBeyondTurnLive,
-        findBeyondRun,
+        warmBeyondChat,
+        watchBeyondChat,
+        adoptBeyondRun,
+        detachChatViewer: detachEverywhere,
+        firstTimeSeen,
         getPendingApprovalsForSession,
         getActiveClaudeSDKSessions,
         getActiveCursorSessions,

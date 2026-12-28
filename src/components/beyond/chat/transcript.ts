@@ -93,7 +93,7 @@ export function statusLabel(tool: string): string {
   return 'Pracuju na tom';
 }
 
-function sameMessage(a: ChatMessage, b: ChatMessage): boolean {
+export function sameMessage(a: ChatMessage, b: ChatMessage): boolean {
   if (a.role !== b.role || a.kind !== b.kind) return false;
   if (a.kind === 'steps' && b.kind === 'steps') {
     return (

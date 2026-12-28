@@ -40,6 +40,15 @@ import { promptBlock as memoryPromptBlock } from './services/beyond-memory.js';
 import { record as recordHistory, touchSession as touchHistorySession } from './services/beyond-history.js';
 import { recordUsage } from './services/beyond-usage.js';
 import { altCost, altEnv, usesAlt } from './services/beyond-alt-model.js';
+import {
+  detachEverywhere,
+  findHubByRunId,
+  hubFor,
+  markIdle,
+  markRunning,
+  pruneHubs,
+  wasInterrupted,
+} from './services/chat-hub.js';
 
 const activeSessions = new Map();
 const pendingToolApprovals = new Map();
@@ -85,15 +94,17 @@ function autoCompactThreshold() {
 //
 // Session entries live in `beyondStreamSessions`, keyed by the SDK-assigned
 // session UUID (or a temp key during the very first turn before the UUID is
-// known). Entries die on WS disconnect or after `BEYOND_SESSION_IDLE_MS` of
-// no activity.
+// known). A chat has one process, whoever has it open and in how many windows.
+// Entries never depend on a window: idle ones are ended by `sweepBeyondStreams`.
 const beyondStreamSessions = new Map();
 const BEYOND_SESSION_IDLE_MS = parseInt(process.env.BEYOND_SESSION_IDLE_MS, 10) || 30 * 60 * 1000;
+// Nobody has the chat open: the next message can wait for a fresh process.
+const BEYOND_UNWATCHED_IDLE_MS = 10 * 60 * 1000;
+// Each process holds hundreds of MB on the box.
+const BEYOND_MAX_IDLE = parseInt(process.env.BEYOND_MAX_IDLE_CHATS, 10) || 6;
+// An approval nobody answered. Long enough to come back from lunch to it.
+const BEYOND_APPROVAL_TIMEOUT_MS = parseInt(process.env.BEYOND_APPROVAL_TIMEOUT_MS, 10) || 2 * 60 * 60 * 1000;
 let beyondTempKeyCounter = 0;
-
-function beyondChatKey(userId, sessionId) {
-  return `${userId || 'anon'}::${sessionId}`;
-}
 
 /** Tiny manual AsyncIterable. `push` enqueues a value; `end` closes the
  *  iterator. Used to feed the streaming-input prompt of `query()` over the
@@ -951,62 +962,36 @@ async function queryClaudeSDK(command, options = {}, ws) {
  * the iterable that the SDK consumes as the conversation, so the process
  * never restarts and Anthropic's prompt cache stays warm across turns.
  */
-// How long to keep a streaming session (and its claude.exe) alive after the
-// browser's WebSocket drops, so a backgrounded tab / flaky network doesn't kill
-// an in-flight answer. The turn keeps running and persists to the transcript;
-// when the browser reconnects it re-attaches (see reconnectSessionWriter) and
-// reloads history. Override with BEYOND_WS_GRACE_MS.
-const BEYOND_WS_GRACE_MS =
-  process.env.BEYOND_WS_GRACE_MS !== undefined
-    ? parseInt(process.env.BEYOND_WS_GRACE_MS, 10)
-    : 5 * 60 * 1000;
-
 // A turn with no message from the SDK for this long is treated as dead.
 // Long tool calls send tool events, a retry sends api_retry, so silence of
 // this length means the process is stuck.
 const BEYOND_TURN_STALL_MS = parseInt(process.env.BEYOND_TURN_STALL_MS, 10) || 8 * 60 * 1000;
 
-/** End a detached streaming session after the grace window, unless it
- *  reconnected or already finished in the meantime. */
-function scheduleBeyondGraceEnd(entry) {
-  if (entry.graceTimer) clearTimeout(entry.graceTimer);
-  entry.graceTimer = setTimeout(() => {
-    entry.graceTimer = null;
-    if (!entry.wsAlive && !entry.ended) {
-      // Nobody is watching, but the answer must still get finished and saved.
-      if (isBeyondEntryBusy(entry)) {
-        scheduleBeyondGraceEnd(entry);
-        return;
-      }
-      console.log('[beyond-stream] grace expired, ending session:', entry.sdkSessionId || entry.chatKey);
-      try { entry.inputQueue.end(); } catch { /* already ended */ }
-    }
-  }, BEYOND_WS_GRACE_MS);
-  // Don't let the timer keep the process alive on shutdown.
-  if (entry.graceTimer && typeof entry.graceTimer.unref === 'function') entry.graceTimer.unref();
+/** Is the person being asked something right now? Then silence is theirs, not the model's. */
+function isWaitingForPerson(entry) {
+  return Boolean(entry.sdkSessionId) && getPendingApprovalsForSession(entry.sdkSessionId).length > 0;
 }
 
-/** Point a streaming session at a (new) browser WebSocket and (re)arm the
- *  detach-on-close grace. Used at spawn, on every turn, and on reconnect —
- *  so a dropped socket detaches (grace) instead of killing the turn. */
-function attachWsToBeyondEntry(entry, ws) {
-  // A status check from the socket already attached changes nothing.
-  if (ws && entry.ws === ws && entry.wsAlive) return;
-  entry.ws = ws || null;
-  entry.wsAlive = Boolean(ws);
-  if (entry.graceTimer) { clearTimeout(entry.graceTimer); entry.graceTimer = null; }
-  if (ws && typeof ws.on === 'function') {
-    ws.on('close', () => {
-      // Only react if this exact socket is still the attached one (a later
-      // reconnect may have already swapped in a fresh ws).
-      if (entry.ws === ws) {
-        entry.ws = null;
-        entry.wsAlive = false;
-        scheduleBeyondGraceEnd(entry);
-      }
-    });
+/** End processes of quiet chats. The chat itself loses nothing, its next
+ *  message resumes the transcript in a new process. */
+function sweepBeyondStreams(now = Date.now()) {
+  const idle = [];
+  for (const entry of beyondStreamSessions.values()) {
+    if (entry.ended || entry.inputQueue.closed || isBeyondEntryBusy(entry)) continue;
+    idle.push({ entry, quiet: now - Math.max(entry.lastMessageAt || 0, entry.lastActivity || 0) });
   }
+  idle.sort((a, b) => a.quiet - b.quiet);
+  idle.forEach(({ entry, quiet }, index) => {
+    const limit = entry.ws?.watched ? BEYOND_SESSION_IDLE_MS : BEYOND_UNWATCHED_IDLE_MS;
+    if (quiet < limit && index < BEYOND_MAX_IDLE) return;
+    console.log('[beyond-stream] quiet chat, ending its process:', entry.sdkSessionId || entry.chatKey);
+    entry.inputQueue.end();
+  });
+  pruneHubs((sessionId) => beyondStreamSessions.has(sessionId));
 }
+
+const beyondSweepTimer = setInterval(sweepBeyondStreams, 60_000);
+if (typeof beyondSweepTimer.unref === 'function') beyondSweepTimer.unref();
 
 // A background task that never reported back stops counting after this long.
 const BEYOND_TASK_STALE_MS = 30 * 60 * 1000;
@@ -1016,41 +1001,46 @@ const BEYOND_TASK_STALE_MS = 30 * 60 * 1000;
  *  on our side, so waiting for a `result` alone would call it finished too early. */
 function isBeyondEntryBusy(entry) {
   if (!entry || entry.ended) return false;
-  if (entry.pendingTurnResolves.length > 0) return true;
+  if (entry.pendingTurnResolves.length > 0 || isWaitingForPerson(entry)) return true;
   const silent = Date.now() - (entry.lastMessageAt || 0);
   if (entry.midTurn && silent < BEYOND_TURN_STALL_MS) return true;
   return Boolean(entry.runningTasks?.size) && silent < BEYOND_TASK_STALE_MS;
 }
 
-/** Is a Beyond streaming turn still in-flight for this (user, session)? Lets a
- *  reconnecting browser tell "answer still generating" from "already finished
- *  while I was away" so it clears its spinner correctly. */
-function isBeyondTurnActive(sessionId, userId = null) {
+/** Is an answer still being worked on in this chat? Lets a window that comes
+ *  back tell "still generating" from "finished while I was away". */
+function isBeyondTurnActive(sessionId) {
   if (!sessionId) return false;
-  return isBeyondEntryBusy(beyondStreamSessions.get(beyondChatKey(userId, sessionId)));
+  return isBeyondEntryBusy(beyondStreamSessions.get(sessionId));
 }
 
 /** What a browser coming back mid-turn has missed: the message being written
  *  right now (finished ones are on disk) and the tool at work. */
-function getBeyondTurnLive(sessionId, userId = null) {
-  const entry = sessionId ? beyondStreamSessions.get(beyondChatKey(userId, sessionId)) : null;
+function getBeyondTurnLive(sessionId) {
+  const entry = sessionId ? beyondStreamSessions.get(sessionId) : null;
   if (!isBeyondEntryBusy(entry)) return { partial: '', activity: null };
   const activity = entry.activityTool || (entry.runningTasks?.size ? { name: 'background' } : null);
   return { partial: entry.partialText || '', activity };
 }
 
-// A browser that lost its socket before `session_created` has no session id to
-// come back to. It knows only the run id it sent with the first message.
-const beyondRunSessions = new Map();
-
-function rememberBeyondRun(userId, runId, sessionId) {
-  if (!runId) return;
-  beyondRunSessions.set(`${userId || ''}:${runId}`, sessionId);
-  if (beyondRunSessions.size > 200) beyondRunSessions.delete(beyondRunSessions.keys().next().value);
+/** A window opened this chat (or came back to it): from now on it gets
+ *  everything, and right away whatever it does not have yet. */
+function watchBeyondChat(viewer, sessionId, have = {}) {
+  const hub = hubFor(sessionId);
+  hub.attach(viewer);
+  return { ...hub.snapshot(have), interrupted: wasInterrupted(sessionId) };
 }
 
-function findBeyondRun(runId, userId = null) {
-  return beyondRunSessions.get(`${userId || ''}:${runId}`) || null;
+/** A window that lost its socket before `session_created` has no session id to
+ *  come back to, only the run id it sent with the first message. Returns the
+ *  session id, '' while the chat is still being created, null when unknown. */
+function adoptBeyondRun(viewer, clientRunId) {
+  const hub = clientRunId ? findHubByRunId(clientRunId) : null;
+  if (!hub) return null;
+  hub.attach(viewer);
+  if (hub.getSessionId()) return hub.getSessionId();
+  // Its process never came up, so no id will ever arrive.
+  return findBeyondEntry(null, clientRunId) ? '' : null;
 }
 
 /** How many chat turns are in flight right now, across all people. A deploy
@@ -1063,7 +1053,7 @@ function describeBeyondStreams() {
       session: entry.sdkSessionId || entry.chatKey,
       turns: entry.pendingTurnResolves.length,
       ended: Boolean(entry.ended),
-      wsAlive: Boolean(entry.wsAlive),
+      windows: entry.ws?.watched ? entry.ws.viewers.size : 0,
       idleSec: Math.round((Date.now() - (entry.lastMessageAt || entry.lastActivity || Date.now())) / 1000),
     });
   }
@@ -1078,38 +1068,56 @@ function countActiveBeyondTurns() {
   return n;
 }
 
-/** Re-attach a reconnected browser to its live streaming session, if any.
- *  Returns true when a Beyond stream entry was found and re-pointed. */
-function reattachBeyondStream(sessionId, newWs) {
-  if (!sessionId) return false;
-  const key = beyondChatKey(newWs?.userId || null, sessionId);
-  const entry = beyondStreamSessions.get(key);
-  if (!entry || entry.ended) return false;
-  attachWsToBeyondEntry(entry, newWs);
-  if (newWs?.setSessionId && typeof newWs.setSessionId === 'function') {
-    newWs.setSessionId(sessionId);
+/** The live process of a chat. A new chat being warmed up has no session id yet. */
+function findBeyondEntry(sessionId, clientRunId) {
+  const known = sessionId || (clientRunId && findHubByRunId(clientRunId)?.getSessionId());
+  const entry = beyondStreamSessions.get(known) || (clientRunId && beyondStreamSessions.get(`run:${clientRunId}`));
+  return entry && !entry.ended && !entry.inputQueue.closed ? entry : null;
+}
+
+/** The person started writing: have the process ready, so that the answer does
+ *  not wait for it. Costs no tokens, the model hears nothing until the prompt. */
+async function warmBeyondChat(options = {}, ws) {
+  const { sessionId, clientRunId } = options;
+  if (process.env.BEYOND_STREAMING_INPUT === '0' || process.env.BEYOND_WARM_CHATS === '0') return;
+  if ((!sessionId && !clientRunId) || findBeyondEntry(sessionId, clientRunId)) return;
+  const hub = hubFor(sessionId, clientRunId);
+  hub.attach(ws, { userId: ws?.userId ?? null, username: ws?.username ?? null });
+  try {
+    await startNewBeyondStream(null, options, hub);
+  } catch (err) {
+    // Only a head start. The prompt will try again and say what is wrong.
+    console.warn('[beyond-stream] warm up failed:', err?.message || err);
   }
-  console.log('[beyond-stream] re-attached browser to live session:', sessionId);
-  return true;
 }
 
 async function queryClaudeSDKStreaming(command, options = {}, ws) {
-  const userId = ws?.userId || null;
-  const { sessionId } = options;
+  const { sessionId, clientRunId } = options;
+  // Everything the chat says goes to the hub, and from there to every window.
+  const hub = hubFor(sessionId, clientRunId);
+  hub.attach(ws, { userId: ws?.userId ?? null, username: ws?.username ?? null });
 
-  // If we have an existing streaming entry for this chat, push the new user
-  // message to its iterable and await the next `result` event.
-  if (sessionId) {
-    const key = beyondChatKey(userId, sessionId);
-    const existing = beyondStreamSessions.get(key);
-    if (existing && !existing.ended && !existing.inputQueue.closed) {
-      return runTurnOnBeyondStream(existing, command, options, ws);
+  try {
+    // If we have an existing streaming entry for this chat, push the new user
+    // message to its iterable and await the next `result` event. Otherwise
+    // spawn the long-running process that later turns of the chat will reuse.
+    const existing = findBeyondEntry(sessionId, clientRunId);
+    if (existing) {
+      return await runTurnOnBeyondStream(existing, command, options, hub);
     }
+    return await startNewBeyondStream(command, options, hub);
+  } catch (err) {
+    console.error('[beyond-stream] turn failed to start:', err);
+    markIdle(sessionId);
+    hub.send(createNormalizedMessage({
+      kind: 'error',
+      content: err?.message || 'Zprávu se nepodařilo zpracovat',
+      sessionId: hub.getSessionId(),
+      clientRunId,
+      provider: 'claude',
+    }));
+    return undefined;
   }
-
-  // Otherwise spawn a new streaming session — this becomes the long-running
-  // process that subsequent turns of the same chat will reuse.
-  return startNewBeyondStream(command, options, ws);
 }
 
 /**
@@ -1151,18 +1159,50 @@ async function applyTurnModel(entry, model) {
   }
 }
 
+/** Show the prompt in every window of the chat, and remember it is being answered. */
+function announcePrompt(entry, command, options, hub, fresh) {
+  if (!hub?.isChatHub) return;
+  hub.prompt({ mid: options.clientMessageId, text: command, display: options.displayText, clientRunId: options.clientRunId, fresh });
+  if (entry.sdkSessionId) markRunning(entry.sdkSessionId);
+  entry.stopped = false;
+  entry.prompted = true;
+  // A process that slept may look stuck to the stall timer.
+  entry.lastMessageAt = Date.now();
+}
+
+/**
+ * What the person allows can change while the process lives (or since it was
+ * warmed up), and what they took back must stop applying with the next prompt.
+ */
+async function applyTurnPermissions(entry, options) {
+  const wanted = options.toolsSettings;
+  if (!wanted || !entry.sdkOptions) return;
+  const allowed = entry.sdkOptions.allowedTools || [];
+  entry.sdkOptions.allowedTools = [...new Set([...allowed, ...(wanted.allowedTools || [])])];
+  const mode = mapCliOptionsToSDK(options).permissionMode || 'default';
+  const current = entry.sdkOptions.permissionMode || 'default';
+  if (mode === current) return;
+  // Loosening is decided in `canUseTool`; a process started without any checks
+  // would never ask it, so tightening has to reach the process itself.
+  if (current === 'bypassPermissions') await entry.queryInstance.setPermissionMode(mode);
+  entry.sdkOptions.permissionMode = mode;
+}
+
 /**
  * Push a single user turn onto an already-running streaming session and
  * resolve when the SDK emits the `result` event marking the end of that turn.
  */
 function runTurnOnBeyondStream(entry, command, options, ws) {
   return new Promise((resolve, reject) => {
-    // Update the entry's ws reference — between turns the browser may have
-    // reconnected, in which case hooks/canUseTool/sends should target the
-    // newest writer. Same for sessionSummary in case the chat was renamed.
-    attachWsToBeyondEntry(entry, ws);
+    // The hub outlives processes, so an entry always speaks through the current
+    // one. Same for sessionSummary in case the chat was renamed.
+    if (ws) entry.ws = ws;
+    entry.historyUser = ws?.username || entry.historyUser;
     entry.lastActivity = Date.now();
+    announcePrompt(entry, command, options, ws, !isBeyondEntryBusy(entry));
     if (options.sessionSummary) entry.sessionSummary = options.sessionSummary;
+    // A warmed up chat learns its name and place only with the first prompt.
+    if (!entry.sessionCreatedSent) entry.initialOptions = { ...entry.initialOptions, ...options };
 
     // Track this turn's completion. The background iteration loop will pop
     // and resolve from `pendingTurnResolves` when the next `result` arrives.
@@ -1190,6 +1230,7 @@ function runTurnOnBeyondStream(entry, command, options, ws) {
     Promise.resolve(entry.started)
       .then(() => refreshLiveMcpIfNeeded(entry))
       .then(() => applyTurnModel(entry, options.model))
+      .then(() => applyTurnPermissions(entry, options))
       .then(() => buildBeyondUserMessage(command, options, entry))
       .then((msg) => {
         if (entry.sdkSessionId) recordSdkMessage(entry.sdkSessionId, msg);
@@ -1287,12 +1328,11 @@ function recordSdkMessage(sessionId, message) {
  * `claude-command` handler unblocks at the same point as in legacy mode).
  */
 async function startNewBeyondStream(command, options, ws) {
-  const userId = ws?.userId || null;
   const tempKey = `temp:${++beyondTempKeyCounter}:${Date.now()}`;
+  let markStarted;
 
   const entry = {
-    chatKey: options.sessionId ? beyondChatKey(userId, options.sessionId) : tempKey,
-    userId,
+    chatKey: options.sessionId || (options.clientRunId ? `run:${options.clientRunId}` : tempKey),
     inputQueue: createBeyondMessageQueue(),
     queryInstance: null,
     sdkSessionId: options.sessionId || null,
@@ -1307,8 +1347,31 @@ async function startNewBeyondStream(command, options, ws) {
     pendingTurnResolves: [],
     sdkOptions: null,
     iterationDone: null,
+    // A second message sent while the process is starting waits for the first.
+    started: new Promise((resolve) => { markStarted = resolve; }),
   };
   beyondStreamSessions.set(entry.chatKey, entry);
+  if (command !== null) announcePrompt(entry, command, options, ws, true);
+  try {
+    return await spawnBeyondStream(entry, command, options, ws, tempKey, markStarted);
+  } catch (err) {
+    // Left in the registry, a chat that never started would swallow every later message.
+    entry.ended = true;
+    entry.inputQueue.end();
+    if (entry.stallTimer) clearInterval(entry.stallTimer);
+    forgetBeyondEntry(entry);
+    markStarted();
+    throw err;
+  }
+}
+
+/** Only if the chat has not moved on to a newer process in the meantime. */
+function forgetBeyondEntry(entry) {
+  if (beyondStreamSessions.get(entry.chatKey) === entry) beyondStreamSessions.delete(entry.chatKey);
+  if (entry.sdkSessionId && getSession(entry.sdkSessionId)?.beyond === entry) removeSession(entry.sdkSessionId);
+}
+
+async function spawnBeyondStream(entry, command, options, ws, tempKey, markStarted) {
 
   // Build sdkOptions. Hooks + canUseTool close over `entry` so they always
   // read the latest ws / sdkSessionId on each invocation.
@@ -1391,7 +1454,7 @@ async function startNewBeyondStream(command, options, ws) {
       provider: 'claude',
     }));
     const decision = await waitForToolApproval(requestId, {
-      timeoutMs: requiresInteraction ? 0 : undefined,
+      timeoutMs: requiresInteraction ? 0 : BEYOND_APPROVAL_TIMEOUT_MS,
       signal: context?.signal,
       // Lets a browser that comes back later ask for this prompt again; the
       // original permission_request may have gone to a socket that was dead.
@@ -1406,6 +1469,17 @@ async function startNewBeyondStream(command, options, ws) {
         }));
       },
     });
+    entry.lastMessageAt = Date.now();
+    // Answered in one window: the question goes away in the others too.
+    if (decision && !decision.cancelled) {
+      entry.ws?.send(createNormalizedMessage({
+        kind: 'permission_cancelled',
+        requestId,
+        reason: 'answered',
+        sessionId: entry.sdkSessionId,
+        provider: 'claude',
+      }));
+    }
     if (!decision) return { behavior: 'deny', message: 'Permission request timed out' };
     if (decision.cancelled) return { behavior: 'deny', message: 'Permission request cancelled' };
     if (decision.allow) {
@@ -1422,8 +1496,8 @@ async function startNewBeyondStream(command, options, ws) {
     return { behavior: 'deny', message: decision.message ?? 'User denied tool use' };
   };
 
-  const firstUserMsg = await buildBeyondUserMessage(command, options, entry);
-  entry.pendingHistoryUser.push(firstUserMsg);
+  const firstUserMsg = command === null ? null : await buildBeyondUserMessage(command, options, entry);
+  if (firstUserMsg) entry.pendingHistoryUser.push(firstUserMsg);
 
   // Spawn the SDK in streaming-input mode by passing the iterable as prompt.
   const prevStreamTimeout = process.env.CLAUDE_CODE_STREAM_CLOSE_TIMEOUT;
@@ -1448,16 +1522,10 @@ async function startNewBeyondStream(command, options, ws) {
     addSession(entry.sdkSessionId, entry.queryInstance, entry.tempImagePaths, entry.tempDir, ws, entry);
   }
 
-  // Attach the browser ws with a detach-on-close GRACE window: a dropped socket
-  // (backgrounded tab, flaky network) no longer kills the in-flight turn — the
-  // answer keeps generating + persisting, and a reconnect re-attaches. The
-  // session is only torn down if nobody reconnects within BEYOND_WS_GRACE_MS.
-  attachWsToBeyondEntry(entry, ws);
-
   // The first turn's promise — resolves when SDK emits the first `result`.
-  const firstTurnPromise = new Promise((resolve, reject) => {
-    entry.pendingTurnResolves.push(resolve);
-    entry.firstTurnReject = reject;
+  const firstTurnPromise = command === null ? undefined : new Promise((resolve) => {
+    // Before anything a second window may have queued in the meantime.
+    entry.pendingTurnResolves.unshift(resolve);
   });
 
   // A turn that stays silent for too long is over, whatever the process
@@ -1465,7 +1533,7 @@ async function startNewBeyondStream(command, options, ws) {
   // message starts a fresh process instead of queueing behind a stuck one.
   entry.lastMessageAt = Date.now();
   entry.stallTimer = setInterval(() => {
-    if (entry.ended || entry.pendingTurnResolves.length === 0) return;
+    if (entry.ended || entry.pendingTurnResolves.length === 0 || isWaitingForPerson(entry)) return;
     if (Date.now() - entry.lastMessageAt < BEYOND_TURN_STALL_MS) return;
     console.warn('[beyond-stream] turn stalled, ending session:', entry.sdkSessionId || entry.chatKey);
     try {
@@ -1480,11 +1548,16 @@ async function startNewBeyondStream(command, options, ws) {
     pending.forEach((res) => res(undefined));
     try { entry.inputQueue.end(); } catch { /* already ended */ }
     entry.queryInstance?.interrupt?.().catch?.(() => {});
+    // A process that ignores even that would hang on the box for ever.
+    setTimeout(() => { if (!entry.ended) entry.queryInstance?.close?.(); }, 10_000).unref();
   }, 15_000);
   if (typeof entry.stallTimer.unref === 'function') entry.stallTimer.unref();
 
   // The first message waits for the connectors, so its turn already has them.
-  entry.started = connectStartingMcp(entry, mcpServers).then(() => entry.inputQueue.push(firstUserMsg));
+  void connectStartingMcp(entry, mcpServers).then(() => {
+    if (firstUserMsg) entry.inputQueue.push(firstUserMsg);
+    markStarted();
+  });
 
   // Background iteration loop — runs for the lifetime of the chat session.
   entry.iterationDone = (async () => {
@@ -1498,7 +1571,7 @@ async function startNewBeyondStream(command, options, ws) {
       try {
         entry.ws?.send(createNormalizedMessage({
           kind: 'error',
-          content: err?.message || 'Streaming session error',
+          content: /exited with code|terminated by signal/i.test(err?.message || '') ? CLAUDE_DIED_TEXT : err?.message || CLAUDE_DIED_TEXT,
           sessionId: entry.sdkSessionId,
           provider: 'claude',
         }));
@@ -1509,12 +1582,22 @@ async function startNewBeyondStream(command, options, ws) {
       pending.forEach((res) => res(undefined)); // resolve undefined so WS handler unblocks
       void turnErr;
     } finally {
+      // The process went away with a prompt still open and said nothing.
+      const cutOff = !entry.ended && !entry.stopped && entry.pendingTurnResolves.length > 0;
       entry.ended = true;
       if (entry.stallTimer) { clearInterval(entry.stallTimer); entry.stallTimer = null; }
-      if (entry.graceTimer) { clearTimeout(entry.graceTimer); entry.graceTimer = null; }
-      beyondStreamSessions.delete(entry.chatKey);
+      forgetBeyondEntry(entry);
       rememberEndedChatMcp(entry);
-      if (entry.sdkSessionId) removeSession(entry.sdkSessionId);
+      markIdle(entry.sdkSessionId);
+      if (cutOff) {
+        entry.ws?.send(createNormalizedMessage({
+          kind: 'error',
+          content: CLAUDE_DIED_TEXT,
+          sessionId: entry.sdkSessionId,
+          provider: 'claude',
+        }));
+      }
+      entry.pendingTurnResolves.splice(0).forEach((res) => res(undefined));
       await cleanupTempFiles(entry.tempImagePaths, entry.tempDir);
       console.log('[beyond-stream] iteration ended for session:', entry.sdkSessionId || tempKey);
     }
@@ -1522,6 +1605,8 @@ async function startNewBeyondStream(command, options, ws) {
 
   return firstTurnPromise;
 }
+
+const CLAUDE_DIED_TEXT = 'Claude na serveru skončil uprostřed odpovědi. Pošli zprávu znovu.';
 
 /** What to tell the person when the model side failed, in their words. */
 const SDK_ERROR_TEXT = {
@@ -1587,7 +1672,7 @@ async function handleBeyondStreamMessage(entry, message) {
   if (message.session_id && !entry.sdkSessionId) {
     entry.sdkSessionId = message.session_id;
     // Re-key the registry under the SDK UUID (was a temp key).
-    const newKey = beyondChatKey(entry.userId, entry.sdkSessionId);
+    const newKey = entry.sdkSessionId;
     if (newKey !== entry.chatKey) {
       beyondStreamSessions.delete(entry.chatKey);
       entry.chatKey = newKey;
@@ -1597,10 +1682,13 @@ async function handleBeyondStreamMessage(entry, message) {
     if (entry.ws?.setSessionId && typeof entry.ws.setSessionId === 'function') {
       entry.ws.setSessionId(entry.sdkSessionId);
     }
+  }
+  // Not before the prompt: a warmed up process nobody wrote to is not a chat.
+  if (entry.sdkSessionId && entry.prompted) {
+    if (isBeyondEntryBusy(entry)) markRunning(entry.sdkSessionId);
     if (!entry.sessionCreatedSent) {
       entry.sessionCreatedSent = true;
-      const { clientRunId, chatSlug, chatTitle } = entry.initialOptions || {};
-      rememberBeyondRun(entry.userId, clientRunId, entry.sdkSessionId);
+      const { chatSlug, chatTitle } = entry.initialOptions || {};
       // The chat exists from now on, even if the person has already left.
       if (chatSlug) {
         import('./services/beyond-sessions-store.js')
@@ -1613,11 +1701,12 @@ async function handleBeyondStreamMessage(entry, message) {
         kind: 'session_created',
         newSessionId: entry.sdkSessionId,
         sessionId: entry.sdkSessionId,
+        clientRunId: entry.initialOptions?.clientRunId,
         provider: 'claude',
       }));
     }
   }
-  if (entry.sdkSessionId && !entry.historyTouched) {
+  if (entry.sdkSessionId && entry.prompted && !entry.historyTouched) {
     entry.historyTouched = true;
     try {
       touchHistorySession({ id: entry.sdkSessionId, source: 'chat', label: entry.sessionSummary || null, user: entry.historyUser });
@@ -1635,11 +1724,16 @@ async function handleBeyondStreamMessage(entry, message) {
     // The SDK's own word that the turn and its background agents are over.
     entry.runningTasks?.clear();
     entry.midTurn = false;
+    if (entry.backgroundOpen && !isBeyondEntryBusy(entry)) {
+      entry.backgroundOpen = false;
+      markIdle(entry.sdkSessionId);
+      entry.ws?.send(createNormalizedMessage({ kind: 'complete', exitCode: 0, sessionId: entry.sdkSessionId, provider: 'claude' }));
+    }
   }
   if (message.type === 'assistant' || message.type === 'stream_event') entry.midTurn = true;
 
   // Normalize + forward to client.
-  for (const msg of [...normalizeForBrowser(message, entry.sdkSessionId), ...explainSdkTrouble(message, entry.sdkSessionId)]) {
+  for (const msg of [...normalizeForBrowser(message, entry.sdkSessionId), ...(entry.stopped ? [] : explainSdkTrouble(message, entry.sdkSessionId))]) {
     if (msg.kind === 'stream_delta') {
       entry.partialText = (entry.partialText || '') + (msg.content || '');
     } else if (msg.kind === 'text' && msg.role !== 'user') {
@@ -1711,6 +1805,8 @@ async function handleBeyondStreamMessage(entry, message) {
     // Resolve the oldest pending turn — the corresponding WS handler can return.
     const resolver = entry.pendingTurnResolves.shift();
     if (resolver) resolver();
+    entry.backgroundOpen = isBeyondEntryBusy(entry);
+    if (!entry.backgroundOpen) markIdle(entry.sdkSessionId);
   }
 }
 
@@ -2033,6 +2129,25 @@ async function queryClaudeSDKOneShot(command, options = {}, ws) {
   }
 }
 
+/** The CLI confirms a stop with a `result`. If it stays silent, the turn is
+ *  closed here, so no window keeps waiting for it. */
+function settleStoppedTurn(entry) {
+  const stoppedAt = Date.now();
+  const timer = setTimeout(() => {
+    if (entry.ended || !entry.stopped || entry.lastMessageAt > stoppedAt) return;
+    entry.pendingTurnResolves.splice(0).forEach((res) => res(undefined));
+    markIdle(entry.sdkSessionId);
+    entry.ws?.send(createNormalizedMessage({
+      kind: 'complete',
+      exitCode: 0,
+      aborted: true,
+      sessionId: entry.sdkSessionId,
+      provider: 'claude',
+    }));
+  }, 3000);
+  if (typeof timer.unref === 'function') timer.unref();
+}
+
 /**
  * Aborts an active SDK session
  * @param {string} sessionId - Session identifier
@@ -2054,6 +2169,8 @@ async function abortClaudeSDKSession(sessionId) {
       if (entry.sdkSessionId !== sessionId) continue;
       entry.runningTasks?.clear();
       entry.midTurn = false;
+      entry.stopped = true;
+      settleStoppedTurn(entry);
     }
 
     // Call interrupt() on the query instance
@@ -2065,8 +2182,9 @@ async function abortClaudeSDKSession(sessionId) {
     // Clean up temporary image files
     await cleanupTempFiles(session.tempImagePaths, session.tempDir);
 
-    // Clean up session
-    removeSession(sessionId);
+    // A Beyond process lives on for the next message, which must be stoppable too.
+    if (session.beyond) session.status = 'active';
+    else removeSession(sessionId);
 
     return true;
   } catch (error) {
@@ -2249,18 +2367,10 @@ function getPendingApprovalsForSession(sessionId) {
  * @returns {boolean} True if writer was successfully reconnected
  */
 function reconnectSessionWriter(sessionId, newRawWs) {
-  // Beyond streaming sessions send via `entry.ws` (not the legacy writer), so
-  // re-point that first — this is what makes a reconnected browser resume
-  // receiving a live answer after a socket drop.
-  const beyondReattached = reattachBeyondStream(sessionId, newRawWs);
-
   const session = getSession(sessionId);
-  if (session?.writer?.updateWebSocket) {
-    session.writer.updateWebSocket(newRawWs);
-    console.log(`[RECONNECT] Writer swapped for session ${sessionId}`);
-    return true;
-  }
-  return beyondReattached;
+  if (!session?.writer?.updateWebSocket) return false;
+  session.writer.updateWebSocket(newRawWs);
+  return true;
 }
 
 /**
@@ -2500,7 +2610,11 @@ export {
   reconnectSessionWriter,
   isBeyondTurnActive,
   getBeyondTurnLive,
-  findBeyondRun,
+  warmBeyondChat,
+  watchBeyondChat,
+  adoptBeyondRun,
+  detachEverywhere,
+  sweepBeyondStreams,
   countActiveBeyondTurns,
   describeBeyondStreams,
   runSdkOneShot,

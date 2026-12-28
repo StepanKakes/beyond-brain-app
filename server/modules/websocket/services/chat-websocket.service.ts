@@ -54,9 +54,13 @@ type ChatWebSocketDependencies = {
   isCodexSessionActive: (sessionId: string) => boolean;
   isGeminiSessionActive: (sessionId: string) => boolean;
   reconnectSessionWriter: (sessionId: string, ws: WebSocket) => boolean;
-  isBeyondTurnActive: (sessionId: string, userId?: string | null) => boolean;
-  getBeyondTurnLive: (sessionId: string, userId?: string | null) => { partial: string; activity: unknown };
-  findBeyondRun: (runId: string, userId?: string | null) => string | null;
+  isBeyondTurnActive: (sessionId: string) => boolean;
+  getBeyondTurnLive: (sessionId: string) => { partial: string; activity: unknown };
+  watchBeyondChat: (viewer: WebSocketWriter, sessionId: string, have: { run?: unknown; seq?: unknown }) => AnyRecord;
+  warmBeyondChat: (options: AnyRecord, writer: WebSocketWriter) => Promise<void>;
+  adoptBeyondRun: (viewer: WebSocketWriter, clientRunId: string) => string | null;
+  detachChatViewer: (viewer: WebSocketWriter) => void;
+  firstTimeSeen: (mid: string) => boolean;
   getPendingApprovalsForSession: (sessionId: string) => unknown[];
   getActiveClaudeSDKSessions: () => unknown;
   getActiveCursorSessions: () => unknown;
@@ -111,6 +115,23 @@ export function handleChatConnection(
 
   const writer = new WebSocketWriter(ws, readRequestUserId(request));
 
+  // The browser repeats a message until it is confirmed, but only to a server
+  // that says it confirms. During a deploy a new page can meet an old server.
+  writer.send({ type: 'hello', acks: true });
+
+  // A laptop that fell asleep never closes its socket. Browsers answer a ping
+  // on their own, so one that does not is gone and must stop counting as a window.
+  let alive = true;
+  ws.on('pong', () => { alive = true; });
+  const heartbeat = setInterval(() => {
+    if (!alive) {
+      ws.terminate();
+      return;
+    }
+    alive = false;
+    ws.ping();
+  }, 30_000);
+
   ws.on('message', async (rawMessage) => {
     try {
       const parsed = parseIncomingJsonObject(rawMessage);
@@ -130,8 +151,24 @@ export function handleChatConnection(
         return;
       }
 
+      if (typeof data.mid === 'string' && data.mid) {
+        const first = dependencies.firstTimeSeen(data.mid);
+        writer.send({ type: 'ack', mid: data.mid });
+        if (!first) return;
+      }
+
       if (messageType === 'claude-command') {
-        await dependencies.queryClaudeSDK(data.command ?? '', data.options, writer);
+        await dependencies.queryClaudeSDK(
+          data.command ?? '',
+          { ...data.options, clientMessageId: data.mid },
+          writer
+        );
+        return;
+      }
+
+      // Somebody began to write. No answer, nothing to confirm.
+      if (messageType === 'warm-chat') {
+        await dependencies.warmBeyondChat(data.options ?? {}, writer);
         return;
       }
 
@@ -264,9 +301,12 @@ export function handleChatConnection(
 
       if (messageType === 'adopt-run') {
         const runId = typeof data.clientRunId === 'string' ? data.clientRunId : '';
-        const found = runId ? dependencies.findBeyondRun(runId, (ws as { userId?: string | null }).userId ?? null) : null;
+        const found = dependencies.adoptBeyondRun(writer, runId);
         if (found) {
-          writer.send({ kind: 'session_created', newSessionId: found, sessionId: found, provider: 'claude' });
+          writer.send({ kind: 'session_created', newSessionId: found, sessionId: found, clientRunId: runId, provider: 'claude' });
+        } else if (found === null) {
+          // The server restarted before the chat got its id.
+          writer.send({ type: 'run-unknown', clientRunId: runId });
         }
         return;
       }
@@ -294,18 +334,23 @@ export function handleChatConnection(
         // still coming" from "finished while I was away" and clear its spinner.
         const turnActive =
           provider === 'claude'
-            ? dependencies.isBeyondTurnActive(sessionId, (ws as { userId?: string | null }).userId ?? null)
+            ? dependencies.isBeyondTurnActive(sessionId)
             : false;
 
         writer.send({
           type: 'session-status',
+          // Lets the window recognise an answer older than its last prompt.
+          asked: data.asked,
           sessionId,
           provider,
           isProcessing: isActive,
           turnActive,
           ...(turnActive
-            ? dependencies.getBeyondTurnLive(sessionId, (ws as { userId?: string | null }).userId ?? null)
+            ? dependencies.getBeyondTurnLive(sessionId)
             : { partial: '', activity: null }),
+          ...(provider === 'claude' && sessionId
+            ? dependencies.watchBeyondChat(writer, sessionId, { run: data.run, seq: data.seq })
+            : {}),
           // Questions and approvals still waiting for an answer, so a browser
           // that was away when they were sent can show them again.
           pendingPermissions:
@@ -350,6 +395,8 @@ export function handleChatConnection(
 
   ws.on('close', () => {
     console.log('[INFO] Chat client disconnected');
+    clearInterval(heartbeat);
+    dependencies.detachChatViewer(writer);
     connectedClients.delete(ws);
   });
 }

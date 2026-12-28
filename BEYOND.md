@@ -830,15 +830,30 @@ Kopie požadavků v transkriptu: Claude Code zapisuje do JSONL i řádky `api-re
 
 Práce na pozadí: kolo může skončit `result`, zatímco agenti běží dál, a model je probudí až za několik minut bez čekajícího kola. Server počítá běžící úlohy (`runningTasks`) a práci po výsledku (`midTurn`), `isBeyondEntryBusy` je základ pro `turnActive`, ochranu při nasazení i odpojení, `complete` nese `backgroundTasks`. Workflow Chat structure ukáže tvar transkriptu podle hashe začátku zprávy a nevypisuje text, protože logy repozitáře jsou veřejné.
 
-Odpověď nezávisí na otevřeném okně, stejně jako u ChatGPT.
+Odpověď nezávisí na otevřeném okně, stejně jako u ChatGPT. Přestavěno 28.12.2026.
 
-- **Server:** běh přežije odpojení, grace timer ho během kola neukončí. `entry.partialText`
-  a `entry.activityTool` drží rozepsanou zprávu a běžící nástroj, `session-status` je pošle
-  vracejícímu se klientovi, hotové zprávy jsou na disku. Chat se zapíše do indexu při vzniku
-  (`chatSlug`, `chatTitle`), i když člověk mezitím odešel. Spojení spadlé před
-  `session_created` obnoví `adopt-run` s `clientRunId`.
-- **Klient:** `mergeHistory` v `chat/transcript.ts` položí přepis z disku na obrazovku a
-  nechá klíče řádků, stejný přepis nic nepřekreslí. Řádky se při vzniku neanimují.
+- **Chat patří serveru, ne oknu** (`server/services/chat-hub.js`). Každý chat má hub, který
+  drží události aktuálního běhu a posílá je všem oknům, která mají chat otevřený. Proces
+  Clauda je jeden na chat, bez ohledu na okno a na to, kdo píše. Do `entry.ws` se nikdy nedává
+  socket, vždycky hub.
+- **Číslované události.** Každá nese `run` a `seq`. Okno si drží, kam došlo, a při mezeře,
+  návratu nebo každých 15 s během běhu pošle `check-session-status`. Dostane `inSync`, nebo
+  celý běh v `events`, který `layRun` v `chat/runSync.ts` položí na obrazovku pod to, co
+  bylo před ním. Klíče řádků zůstanou, nic neblikne. Web i mobil mají stejný kód.
+- **Zpráva dojde právě jednou** (`src/lib/chatSocket.ts`). Má `mid`, server ji potvrdí `ack`
+  a opakovanou zahodí. Bez potvrzení do 4 s si okno vezme nové spojení a pošle ji znovu.
+  Psát jde i bez spojení. Potvrzování zapne server zprávou `hello`, během nasazení se totiž
+  nová stránka potká se starým serverem.
+- **Mrtvé spojení:** klient pingá po 20 s a po návratu do okna hned, server po 30 s.
+- **Předehřátí:** první písmeno pošle `warm-chat` a proces startuje, zatímco se píše. Tokeny
+  nestojí nic. Vypínač `BEYOND_WARM_CHATS=0`.
+- **Úklid procesů** (`sweepBeyondStreams`): 10 min bez okna, 30 min s oknem, nejvýš
+  `BEYOND_MAX_IDLE_CHATS` (6) nečinných. Další zpráva chat obnoví z přepisu.
+- **Povolení a otázky** čekají na odpověď (povolení 2 h, `BEYOND_APPROVAL_TIMEOUT_MS`),
+  odpověď v jednom okně je zavře i v ostatních.
+- **Restart uprostřed odpovědi:** rozepsané chaty jsou v `~/.cloudcli/beyond-running-chats.json`,
+  po startu to okno řekne a napsáním „pokračuj“ se naváže.
+- **Nasazení** nemaže staré soubory z `dist/assets` 14 dní, otevřená okna je ještě potřebují.
 - **Cizí bubliny:** soubory podagentů nesou sessionId rodiče. Synchronizer je přeskakuje
   (`isSubagentTranscript`), `getSessionMessages` opraví staré záznamy, filtruje `isSidechain`
   a duplicitní `uuid`. „Tool loaded.“ je zpráva SDK, ne člověka. `withoutReplays` schová

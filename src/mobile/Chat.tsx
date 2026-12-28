@@ -7,6 +7,17 @@ import BeyondBrainMark from '../components/beyond/BeyondBrainMark';
 import BeyondLoader from '../components/beyond/BeyondLoader';
 import PixelSend from '../components/beyond/bits/PixelSend';
 import { MAX_ZIP_BYTES, isZipFile } from '../components/beyond/chat/attachments';
+import {
+  CUT_OFF_ID,
+  CUT_OFF_TEXT,
+  foldRun,
+  followRun,
+  knowsBefore,
+  layHistory,
+  layRun,
+  noPosition,
+  readSnapshot,
+} from '../components/beyond/chat/runSync';
 import { mergeHistory, rebuildHistory, statusLabel, uid } from '../components/beyond/chat/transcript';
 import ThreadWaiting from '../components/beyond/chat/ThreadWaiting';
 import { useRevealPhase } from '../components/beyond/chat/useRevealPhase';
@@ -339,6 +350,14 @@ export function ChatScreen({
   const runId = useRef<string | null>(null);
   const adopting = useRef(false);
   const loadedAt = useRef(0);
+  // Kam až tahle obrazovka v běhu došla a přepis, jak byl naposledy na disku.
+  const position = useRef(noPosition());
+  const raw = useRef<unknown[] | null>(null);
+  const shown = useRef(messages);
+  shown.current = messages;
+  const sends = useRef(0);
+  const askedAt = useRef(0);
+  const [offline, setOffline] = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
   const titleRef = useRef(title);
   // Z notifikace se chat otevře dřív, než se načte seznam. Název se doptá sám.
@@ -367,7 +386,6 @@ export function ChatScreen({
   const spacer = useRef<HTMLDivElement>(null);
   // Kolo začalo tady na obrazovce: dotaz pak drží nahoře a odpověď roste pod ním.
   const pinned = useRef(false);
-  const sends = useRef(0);
   const seenUsers = useRef<number | null>(null);
 
   const setBusy = (value: boolean) => {
@@ -399,6 +417,7 @@ export function ChatScreen({
       );
       flush();
       loadedAt.current = Date.now();
+      raw.current = data.messages || [];
       const live = runningRef.current ? bubble.current : null;
       setMessages((prev) => mergeHistory(prev, rebuildHistory(data.messages || []), live));
       if (!runningRef.current) {
@@ -410,10 +429,27 @@ export function ChatScreen({
     }
   }, [flush]);
 
+  /** Server odpoví tím, co obrazovce chybí, a od té chvíle posílá všechno, co se v chatu děje. */
+  const askStatus = useCallback(() => {
+    if (!uuidRef.current) return;
+    askedAt.current = Date.now();
+    sendSocket({
+      type: 'check-session-status',
+      sessionId: uuidRef.current,
+      provider: 'claude',
+      asked: sends.current,
+      run: position.current.run,
+      seq: position.current.seq,
+    });
+  }, []);
+
   useEffect(() => {
     if (!initial) return;
-    void reload(initial).finally(() => setOpening(false));
-    sendSocket({ type: 'check-session-status', sessionId: initial, provider: 'claude' });
+    // Nejdřív přepis, pak stav: běh se pokládá pod to, co bylo před ním.
+    void reload(initial).finally(() => {
+      setOpening(false);
+      askStatus();
+    });
     // jen při otevření obrazovky
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -493,11 +529,9 @@ export function ChatScreen({
   // appka se sama ptá na stav, takže se nikdy nezasekne na staré obrazovce.
   useEffect(() => {
     if (!running || !uuid || UKAZKA) return undefined;
-    const timer = setInterval(() => {
-      sendSocket({ type: 'check-session-status', sessionId: uuid, provider: 'claude' });
-    }, 15000);
+    const timer = setInterval(askStatus, 15000);
     return () => clearInterval(timer);
-  }, [running, uuid]);
+  }, [running, uuid, askStatus]);
 
   useEffect(() => {
     api<{ models?: ModelInfo[] }>('/api/beyond/models')
@@ -539,11 +573,23 @@ export function ChatScreen({
         setUuid(id);
         if (adopting.current) {
           adopting.current = false;
-          sendSocket({ type: 'check-session-status', sessionId: id, provider: 'claude' });
+          askStatus();
         }
         if (active) replaceTop(`/m/chat/${id}?k=${encodeURIComponent(slug)}`);
         remember(id);
       }
+      return;
+    }
+
+    if (kind === 'user_turn') {
+      // Vlastní dotaz je na obrazovce od odeslání, tenhle mohl přijít z počítače.
+      const id = String(m.mid || uid());
+      const said = String(m.display || m.text || '');
+      flush();
+      bubble.current = null;
+      setStreamingId(null);
+      setMessages((prev) => (prev.some((x) => x.id === id) ? prev : [...prev, { id, role: 'user', kind: 'text', text: said }]));
+      setBusy(true);
       return;
     }
 
@@ -627,7 +673,8 @@ export function ChatScreen({
         setAsk({ requestId, input: m.input as AskRequest['input'] });
         return;
       }
-      if (allowedTools().includes(toolName)) {
+      // Zpráva skutečnému člověku se po návratu do chatu nikdy nepovolí sama.
+      if (allowedTools().includes(toolName) && !(m.replayed && toolName.startsWith('mcp__waha__send-'))) {
         sendSocket({ type: 'claude-permission-response', requestId, allow: true, updatedInput: m.input });
         return;
       }
@@ -648,7 +695,6 @@ export function ChatScreen({
       bubble.current = null;
       setStreamingId(null);
       setBusy(background);
-      if (uuidRef.current && !UKAZKA) void reload(uuidRef.current);
       return;
     }
 
@@ -659,23 +705,94 @@ export function ChatScreen({
       setBusy(false);
       toast(String(m.content || 'Chat se přerušil'));
     }
-  }, [active, flush, reload, remember, slug]);
+  }, [active, askStatus, flush, remember, slug]);
+
+  const noteCutOff = () =>
+    setMessages((prev) =>
+      prev.some((x) => x.id === CUT_OFF_ID)
+        ? prev
+        : [...prev, { id: CUT_OFF_ID, role: 'assistant', kind: 'text', text: CUT_OFF_TEXT }],
+    );
+
+  // Krátký výpadek nikoho nezajímá, delší je potřeba říct.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onSocket((m) => {
+      if (m.type !== 'socket-status') return;
+      clearTimeout(timer);
+      if (m.open) setOffline(false);
+      else timer = setTimeout(() => setOffline(true), 2500);
+    });
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, []);
 
   useEffect(
     () =>
       onSocket((m) => {
         if (m.type === 'websocket-reconnected') {
-          if (uuidRef.current) {
-            sendSocket({ type: 'check-session-status', sessionId: uuidRef.current, provider: 'claude' });
-          } else if (adoptNext.current && runId.current) {
+          if (uuidRef.current) askStatus();
+          else if (adoptNext.current && runId.current) {
             // Spojení spadlo dřív, než appka dostala id chatu.
             adopting.current = true;
             sendSocket({ type: 'adopt-run', clientRunId: runId.current });
           }
           return;
         }
+        if (m.type === 'run-unknown') {
+          if (uuidRef.current || m.clientRunId !== runId.current) return;
+          adopting.current = false;
+          setBusy(false);
+          toast('Server se mezitím restartoval, pošli zprávu znovu');
+          return;
+        }
         if (m.type === 'session-status') {
           if (m.sessionId !== uuidRef.current) return;
+          askedAt.current = 0;
+          if (typeof m.asked === 'number' && m.asked !== sends.current) {
+            // Starší než právě odeslaný dotaz, nic o něm neví.
+            askStatus();
+            return;
+          }
+          const pending = (m.pendingPermissions || []) as { requestId: string; toolName: string; input: unknown }[];
+          const waiting = new Set(pending.map((p) => p.requestId));
+          setAsk((current) => (current && !waiting.has(current.requestId) ? null : current));
+          setPermission((current) => (current && !waiting.has(current.requestId) ? null : current));
+
+          const snapshot = readSnapshot(m);
+          position.current = typeof m.run === 'string' ? { run: m.run, seq: Number(m.seq) } : noPosition();
+          if (snapshot || m.inSync) {
+            const busy = Boolean(m.turnActive);
+            flush();
+            if (snapshot) {
+              const saved = raw.current;
+              const id = uuidRef.current || '';
+              const { liveId } = foldRun(snapshot);
+              bubble.current = busy ? liveId : null;
+              setStreamingId(bubble.current);
+              const known = knowsBefore(shown.current, saved, snapshot);
+              setMessages((prev) => layRun(prev, saved, snapshot));
+              if (!known) {
+                void api<{ messages: unknown[] }>(
+                  `/api/providers/sessions/${encodeURIComponent(id)}/messages?limit=120&offset=0&slim=1`,
+                )
+                  .then((data) => {
+                    raw.current = data.messages || [];
+                    setMessages((prev) => layHistory(prev, data.messages || [], snapshot));
+                  })
+                  .catch(() => undefined);
+              }
+            } else if (!busy) {
+              bubble.current = null;
+              setStreamingId(null);
+            }
+            setBusy(busy);
+            setActivity(busy ? (m.activity as { name?: string } | null)?.name ?? null : null);
+            pending.forEach((p) => handleKind({ kind: 'permission_request', replayed: true, ...p }));
+            return;
+          }
           // Doběhlo to, dokud appka spala: načítání zůstane, dokud není odpověď tady.
           const finishedAway = !m.turnActive && runningRef.current && Boolean(uuidRef.current);
           if (!finishedAway) setBusy(Boolean(m.turnActive));
@@ -709,10 +826,11 @@ export function ChatScreen({
             const turn = sends.current;
             void reload(uuidRef.current || '').finally(() => {
               if (sends.current === turn) setBusy(false);
+              if (sends.current === turn && m.interrupted) noteCutOff();
             });
           } else if (uuidRef.current && Date.now() - loadedAt.current > 2000) void reload(uuidRef.current);
-          const pending = (m.pendingPermissions || []) as { requestId: string; toolName: string; input: unknown }[];
-          pending.forEach((p) => handleKind({ kind: 'permission_request', ...p }));
+          if (!finishedAway && m.interrupted) noteCutOff();
+          pending.forEach((p) => handleKind({ kind: 'permission_request', replayed: true, ...p }));
           return;
         }
         if (m.type === 'error' && adoptNext.current) {
@@ -724,24 +842,28 @@ export function ChatScreen({
         // Ostatní chaty běží vedle a do tohohle nepatří.
         const owner = uuidRef.current;
         const created = m.kind === 'session_created';
-        if (owner && m.sessionId && m.sessionId !== owner && !created) return;
-        if (!owner && !adoptNext.current) return;
+        // Bez id chatu chodí jen začátek nového, a ten už tenhle má za sebou.
+        if (owner && (m.sessionId ? m.sessionId !== owner : m.clientRunId)) return;
+        if (!owner && (!adoptNext.current || (m.sessionId && !created))) return;
+        if (!owner && m.clientRunId && m.clientRunId !== runId.current) return;
+        // Chybějící číslo znamená, že se cestou něco ztratilo. Server to doplní.
+        const place = followRun(position.current, m);
+        if (place === 'gap' && Date.now() - askedAt.current > 1500) askStatus();
+        if (place !== 'next') return;
         if (created && !adoptNext.current) return;
         handleKind(m);
       }),
-    [handleKind, reload],
+    [askStatus, flush, handleKind, reload],
   );
 
   // Návrat do popředí: stream mohl mezitím skončit, přepis se dotáhne.
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && uuidRef.current) {
-        sendSocket({ type: 'check-session-status', sessionId: uuidRef.current, provider: 'claude' });
-      }
+      if (document.visibilityState === 'visible') askStatus();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, []);
+  }, [askStatus]);
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -780,12 +902,13 @@ export function ChatScreen({
       .map((a) => ({ data: a.data, mimeType: a.mimeType, name: a.name }));
     const block = textFiles.map((f) => `\n\n=== Přiložený soubor: ${f.name} ===\n${f.data}\n=== /soubor ===`).join('');
     const command = (typed + block).trim() || 'Podívej se na přílohu';
-    const shown = [typed, ...attachments.map((a) => `Příloha: ${a.name}`)].filter(Boolean).join('\n');
+    const typedRow = [typed, ...attachments.map((a) => `Příloha: ${a.name}`)].filter(Boolean).join('\n');
 
     setText('');
     setAttachments([]);
     brainFrom.current = emptyBrain.current?.getBoundingClientRect() ?? null;
-    setMessages((prev) => [...prev, { id: uid(), role: 'user', kind: 'text', text: shown }]);
+    const mid = uid();
+    setMessages((prev) => [...prev, { id: mid, role: 'user', kind: 'text', text: typedRow }]);
     setBusy(true);
     sends.current += 1;
     scroller.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -802,19 +925,38 @@ export function ChatScreen({
     }
     sendSocket({
       type: 'claude-command',
+      mid,
       command,
       options: {
+        displayText: typedRow,
         model,
         // Pole connectors se neposílá: prázdné by vypnulo to, co je v chatu zapnuté na webu.
         ...(images.length ? { images } : {}),
         ...(uuidRef.current
           ? { sessionId: uuidRef.current, resume: true }
-          : { clientRunId: (runId.current = uid()), chatSlug: slug, chatTitle: titleRef.current }),
+          : { clientRunId: (runId.current ??= uid()), chatSlug: slug, chatTitle: titleRef.current }),
         sessionSummary: 'Beyond · mobil',
         toolsSettings: { allowedTools: allowedTools(), disallowedTools: [], skipPermissions: false },
       },
     });
   };
+
+  // První písmeno připraví proces, než se dopíše zbytek.
+  const writing = Boolean(text.trim());
+  useEffect(() => {
+    if (!writing || UKAZKA || runningRef.current) return;
+    sendSocket({
+      type: 'warm-chat',
+      options: {
+        model,
+        ...(uuidRef.current ? { sessionId: uuidRef.current, resume: true } : { clientRunId: (runId.current ??= uid()) }),
+        sessionSummary: 'Beyond · mobil',
+        toolsSettings: { allowedTools: allowedTools(), disallowedTools: [], skipPermissions: false },
+      },
+    });
+    // Změna modelu za psaní se srovná při odeslání.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writing]);
 
   const stop = () => {
     if (uuidRef.current) {
@@ -898,7 +1040,7 @@ export function ChatScreen({
           })}
           {statusVisible ? (
             <div className="m-status-slot">
-              <BeyondLoader label={activity ? statusLabel(activity) : 'Přemýšlím'} leaving={leaving} />
+              <BeyondLoader label={offline ? 'Čekám na spojení' : activity ? statusLabel(activity) : 'Přemýšlím'} leaving={leaving} />
             </div>
           ) : null}
           <div ref={spacer} aria-hidden="true" />

@@ -20,7 +20,8 @@ export function verifyWebSocketClient(
   dependencies: WebSocketAuthDependencies
 ): boolean {
   const request = info.req as AuthenticatedWebSocketRequest;
-  console.log('WebSocket connection attempt to:', request.url);
+  // The path only: the query carries the login token, which must not reach the log.
+  console.log('WebSocket connection attempt to:', (request.url ?? '/').split('?')[0]);
 
   // Platform mode: use the first DB user and skip token checks.
   if (dependencies.isPlatform) {
