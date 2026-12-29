@@ -783,6 +783,8 @@ změn a může rozbít `npm ci` na Windows. Novou závislost do něj dopisuj cí
 
 PWA nemůže mít vlastní widget, proto úkoly na dnešek ukazuje skript `public/brain-widget.js` v appce Scriptable. Návod a klíč jsou v appce (Více > Widget na plochu, `/m/widget`). Klíč je osobní, ukáže se jednou a v `widget_keys` je jen jeho hash. API `/api/widget` umí jen číst, přidat a odškrtnout úkoly dané osoby a stojí mimo přihlášení. Klepnutí na kolečko spustí skript, ten úkol odškrtne a zavře se; widget se překreslí, až mu to dovolí iOS.
 
+Klientská appka (repo beyond-klient) se přes `POST /api/klient/call` ptá na nejbližší call klienta podle jeho e-mailu. Má vlastní klíč `BEYOND_KLIENT_KEY` (Přístupy, Kalendář) a dostane jen začátek, konec a odkaz. Klíče ke kalendářům zůstávají tady.
+
 ## MCP server: brain v Claudu a ChatGPT
 
 Adresa `https://brain.growbeyond.cz/mcp` se v Claudu nebo ChatGPT přidá jako vlastní konektor. Každý se přihlásí svým účtem do brainu a appka pak jedná jeho jménem: bez udaného vlastníka čte a zakládá jeho úkoly, úkoly ostatních vidí a upravuje stejně jako ve Velíně. Účet, který není v rosteru (`beyond-people.js`), připojit nejde.

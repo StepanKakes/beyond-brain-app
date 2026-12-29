@@ -58,6 +58,8 @@ export const CATALOG = [
   { group: 'Kalendář', key: 'BEYOND_GOOGLE_REFRESH_TOKEN', label: 'Google přístup', hint: 'Doplní se samo po kliknutí na Povolit nahoře.', secret: true },
   { group: 'Kalendář', key: 'BEYOND_GOOGLE_ACCOUNT', label: 'Připojený Google účet', hint: 'Doplní se samo po kliknutí na Povolit nahoře.' },
 
+  { group: 'Kalendář', key: 'BEYOND_KLIENT_KEY', label: 'Klíč klientské appky', hint: 'Klientská appka se jím ptá na nejbližší call klienta a nic jiného s ním nejde. Stejná hodnota je v ní jako BRAIN_KLIC. Prázdné = appka se nedozví nic.', secret: true },
+
   { group: 'Události', key: 'BEYOND_EVENT_SECRET_WAHA', label: 'Secret cesty waha', hint: 'Stejná hodnota jako WHATSAPP_HOOK_HMAC_KEY ve WAHA.', secret: true },
   { group: 'Události', key: 'BEYOND_EVENT_SECRET_CALCOM', label: 'Secret cesty calcom', hint: 'Secret webhooku v Cal.com.', secret: true },
   { group: 'Události', key: 'BEYOND_EVENT_SECRET_N8N', label: 'Secret cesty n8n a fathom', hint: 'Hlavička X-Beyond-Secret z n8n.', secret: true },

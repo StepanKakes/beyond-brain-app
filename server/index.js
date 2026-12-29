@@ -81,6 +81,7 @@ import beyondRoutes from './routes/beyond.js';
 import beyondVelinRoutes from './routes/beyond-velin.js';
 import beyondMcpServerRoutes from './routes/beyond-mcp-server.js';
 import beyondWidgetRoutes from './routes/beyond-widget.js';
+import beyondKlientRoutes from './routes/beyond-klient.js';
 import beyondGoogleRoutes from './routes/beyond-google.js';
 import { startScheduler, schedulerStatus } from './services/beyond-scheduler.js';
 import { importOnFirstStart as importPlannerOnFirstStart } from './services/beyond-planner.js';
@@ -254,6 +255,8 @@ app.use('/api/beyond/mcp', authenticateToken, beyondMcpRoutes);
 // Velín — dashboards over the brain index + Cal.com. Also before the catch-all.
 // The phone widget has its own key, which reaches the task list and nothing else.
 app.use('/api/widget', beyondWidgetRoutes);
+// The client app asks for one client's next call and nothing else, with its own key.
+app.use('/api/klient', beyondKlientRoutes);
 
 app.use('/api/beyond/velin', authenticateToken, beyondVelinRoutes);
 // OAuth redirect target for MCP connectors — NO JWT (the provider redirects the
