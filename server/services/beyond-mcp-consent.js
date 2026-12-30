@@ -72,7 +72,7 @@ const SCRIPT = `
   $('no').addEventListener('click', function () { location.href = C.deny; });
   $('yes').addEventListener('click', function () {
     fail(''); $('yes').disabled = true;
-    call('/oauth/approve', { method: 'POST', body: Object.assign({}, C.request, { cteni: $('cteni').checked }) }).then(function (r) {
+    call('/oauth/approve', { method: 'POST', body: Object.assign({}, C.request, { cteni: $('cteni').checked, klientum: $('klientum').checked }) }).then(function (r) {
       if (r.ok && r.data.redirect) { location.href = r.data.redirect; return; }
       if (r.status === 401) { token = null; show('login'); return; }
       fail(r.data.error_description || 'Připojení se nepovedlo'); $('yes').disabled = false;
@@ -107,6 +107,7 @@ export function consentPage({ clientName, redirectHost, request, deny, nonce, re
   <section id="ask" hidden>
     <p>Bude číst, zakládat, upravovat a mazat úkoly týmu jménem <strong id="who"></strong></p>
     <label class="pick"><input id="cteni" type="checkbox"${read ? ' checked' : ''} /><span>Číst i klienty, hovory a dokumenty v brainu, bez možnosti je měnit</span></label>
+    <label class="pick"><input id="klientum" type="checkbox" /><span>Zadávat klientům úkoly do jejich appky, klient je hned uvidí</span></label>
     <p>Odpověď půjde na <strong>${escapeHtml(redirectHost)}</strong>, povol to jen když připojení právě zakládáš</p>
     <button class="link" id="other" type="button">Použít jiný účet</button>
     <div class="row"><button id="no" type="button">Zrušit</button><button class="main" id="yes" type="button">Povolit</button></div>

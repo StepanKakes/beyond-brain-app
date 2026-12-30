@@ -3,7 +3,8 @@
  *
  * The client app (repo beyond-klient) lives apart from the brain on purpose
  * and must not hold the calendar keys. It asks here instead, with its own key
- * (`x-beyond-klient`), and gets a start, an end and a link to join. No titles,
+ * (`x-beyond-klient`), and gets a start, an end, a link to join and, for a
+ * Cal.com booking, its uid so the client can move or cancel it. No titles,
  * no other attendees, no other client. The agent token is not accepted: that
  * one can start the agent, this one can only read a time.
  *
@@ -27,7 +28,7 @@ export function nextCallFor(email, { configured, error, calendarErrors, calls },
     && c.attendees.some((a) => String(a.email || '').trim().toLowerCase() === email));
   return {
     call: mine
-      ? { start: mine.startIso, konec: mine.endIso, odkaz: /^https:\/\//.test(mine.meetingUrl || '') ? mine.meetingUrl : null }
+      ? { start: mine.startIso, konec: mine.endIso, odkaz: /^https:\/\//.test(mine.meetingUrl || '') ? mine.meetingUrl : null, ...(mine.source === 'calcom' && mine.uid ? { uid: mine.uid } : {}) }
       : null,
     // With a source missing, "no call" would be a guess.
     jisty: Boolean(configured && !error && !Object.keys(calendarErrors || {}).length),

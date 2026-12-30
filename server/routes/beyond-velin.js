@@ -10,6 +10,7 @@ import express from 'express';
 
 import { getBrainIndex, invalidateBrainIndex, daysSince } from '../services/brain-index.js';
 import { inbox, signalsForClient } from '../services/brain-signals.js';
+import { clientAppState } from '../services/beyond-klient-app.js';
 import { getCalls, isConfigured as callsConfigured, invalidateCallsCache } from '../services/beyond-calls.js';
 import { getKpi } from '../services/beyond-kpi.js';
 import { getEtapy, setEtapa } from '../services/beyond-etapy.js';
@@ -227,6 +228,7 @@ router.get('/client/:slug', async (req, res) => {
     res.json({
       client: {
         ...client,
+        appUrl: clientAppState(client.slug)?.odkaz || null,
         daysSinceLastCall: client.calls[0] ? daysSince(client.calls[0].dateIso, now) : null,
       },
       signals: sig.signals,

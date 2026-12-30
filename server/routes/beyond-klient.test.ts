@@ -23,6 +23,10 @@ test('only this client\'s next call, and nothing but its time and link', () => {
     jisty: true,
   });
   assert.deepEqual(nextCallFor('nikdo@vzor.cz', data(calls), now), { call: null, jisty: true });
+  // only a Cal.com booking can be moved from the client app
+  const uid = (source: string) => nextCallFor('petr@vzor.cz', data([call('2026-12-30T08:00:00Z', '2026-12-30T09:00:00Z', 'petr@vzor.cz', { uid: 'abc123', source })]), now).call?.uid;
+  assert.equal(uid('calcom'), 'abc123');
+  assert.equal(uid('google'), undefined);
   assert.equal(nextCallFor('petr@vzor.cz', data([call('2026-12-30T08:00:00Z', '2026-12-30T09:00:00Z', 'petr@vzor.cz', { meetingUrl: 'Praha 1' })]), now).call?.odkaz, null);
 });
 

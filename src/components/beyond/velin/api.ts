@@ -100,6 +100,7 @@ export type BoardClient = {
   endIso: string | null;
   priceCzk: number | null;
   notionUrl: string | null;
+  appUrl?: string | null;
   spine: string[];
   latestWeek: { isoWeek: string; range: string | null; values: MetricValues } | null;
   history: { isoWeek: string; values: MetricValues }[];

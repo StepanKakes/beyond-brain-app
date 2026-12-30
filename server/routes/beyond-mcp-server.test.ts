@@ -77,11 +77,11 @@ async function register(extra: object = {}) {
   return (await res.json()) as { client_id: string; client_secret?: string };
 }
 
-async function approve(username: string, clientId: string, cteni = false) {
+async function approve(username: string, clientId: string, cteni = false, klientum = false) {
   const verifier = randomBytes(32).toString('base64url');
   const request = {
     client_id: clientId, redirect_uri: REDIRECT, state: 's1', response_type: 'code',
-    code_challenge: s256(verifier), code_challenge_method: 'S256', cteni,
+    code_challenge: s256(verifier), code_challenge_method: 'S256', cteni, klientum,
   };
   const res = await post('/oauth/approve', request, { Authorization: `Bearer ${jwtFor(username)}` });
   return { res, verifier, request };
@@ -210,7 +210,7 @@ test('consent holds only for a known app, its own address and someone from the t
   assert.equal((await post('/oauth/approve', request)).status, 401, 'no login');
   assert.equal((await post('/oauth/approve', { ...request, redirect_uri: 'https://evil.example/' }, { Authorization: `Bearer ${jwtFor('tim')}` })).status, 400);
 
-  const { cteni: _cteni, ...asked } = request;
+  const { cteni: _cteni, klientum: _klientum, ...asked } = request;
   const open = (q: Record<string, string>) => fetch(`${base}/oauth/authorize?${new URLSearchParams(q)}`, { redirect: 'manual' });
   assert.equal((await open({ ...asked, redirect_uri: 'https://evil.example/' })).status, 400);
   const noPkce = await open({ ...asked, code_challenge: '' });
@@ -310,6 +310,52 @@ test('reading needs its own yes and stays inside the open folders', async () => 
     'clients/aktivni/pavel-novak/smlouva/2026-01-01-podpis.md', 'clients/aktivni/pavel-novak/odkaz.md', 'system/provoz.md',
     'knowledge/../system/provoz.md', '../auth.db', 'workspace/ukoly.json', '/etc/passwd', 'clients\\aktivni\\..\\..\\system\\provoz.md',
   ]) assert.equal((await tim.call('read_document', { path: p })).error, true, p);
+});
+
+test('tasks for a client need their own yes and go to the client app under the person', async () => {
+  const { refreshClientApp, clientAppState } = await import('@/services/beyond-klient-app.js');
+  const { signalsForClient } = await import('@/services/brain-signals.js');
+  const reader = await connect((await login('tim', true)).access_token);
+  assert.ok(!(await reader.client.listTools()).tools.some((t) => t.name === 'assign_client_tasks'));
+
+  const { client_id } = await register();
+  const { res, verifier } = await approve('stepan', client_id, true, true);
+  const code = new URL(((await res.json()) as { redirect: string }).redirect).searchParams.get('code')!;
+  const got = (await (await form('/oauth/token', { grant_type: 'authorization_code', client_id, code, redirect_uri: REDIRECT, code_verifier: verifier })).json()) as { access_token: string; scope: string };
+  assert.equal(got.scope, 'ukoly cteni klientum');
+  const stepan = await connect(got.access_token);
+  const args = { client: 'novák', tasks: [{ title: 'Nahrát VSL', description: 'Podle osnovy', week: 4 }] };
+  assert.equal((await stepan.call('assign_client_tasks', args)).error, true, 'without the key it says so');
+
+  const seen: { method?: string; key: unknown; body: unknown }[] = [];
+  const app = express().use(express.json()).all('/api/brain', (req, answer) => {
+    seen.push({ method: req.method, key: req.headers['x-beyond-klient'], body: req.body });
+    if (req.method === 'POST') return void answer.json({ ok: true, zalozeno: [{ id: 'ukol-1', nazev: 'Nahrát VSL', tyden: 4, odkaz: 'https://appka.test/tim/pavel-novak/ukol/ukol-1' }], uzByly: [] });
+    answer.json({ ok: true, chybi: [], klienti: [{ slug: 'pavel-novak', odkaz: 'https://appka.test/tim/pavel-novak', naposledy: daysAgo(9), otevrene: [{ nazev: 'Nahrát VSL', tyden: 4, poTerminu: false }], ceka: [{ id: 'u1', nazev: 'Ceník', duvod: 'nový komentář', odpoved: 'Hotovo' }] }] });
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  Object.assign(process.env, { BEYOND_KLIENT_KEY: 'zkouska', BEYOND_KLIENT_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+  try {
+    const made = (await stepan.call('assign_client_tasks', args)).data;
+    assert.equal(made.client, 'pavel-novak');
+    assert.equal(made.created[0].id, 'ukol-1');
+    assert.equal(seen[0].key, 'zkouska');
+    assert.deepEqual(seen[0].body, { slug: 'pavel-novak', kdo: 'Štěpán', ukoly: [{ nazev: 'Nahrát VSL', popis: 'Podle osnovy', tyden: 4, druh: 'ukol' }] });
+    assert.equal((await stepan.call('assign_client_tasks', { client: 'novák', tasks: [{ title: 'Pozdě', due: '2020-01-01' }] })).error, true);
+
+    await refreshClientApp();
+    assert.equal(clientAppState('nikdo'), null);
+    assert.equal((await stepan.call('client_overview', { client: 'novák' })).data.client_app.waits_for_us[0].message, 'Hotovo');
+    const { getBrainIndex } = await import('@/services/brain-index.js');
+    const pavel = (await getBrainIndex()).clients.find((c: { slug: string }) => c.slug === 'pavel-novak');
+    const types = signalsForClient(pavel).signals.map((s) => s.type);
+    assert.ok(types.includes('app-waiting') && types.includes('app-away'), types.join());
+  } finally {
+    delete process.env.BEYOND_KLIENT_KEY;
+    server.close();
+  }
+  assert.equal(clientAppState('pavel-novak'), null, 'without the key nothing is claimed');
 });
 
 test('guessing passwords stops after ten tries from one address', async () => {

@@ -161,6 +161,11 @@ export default function ClientDetail({
             <button type="button" className="bb-pill" onClick={() => onOpenChat(c.slug)}>
               <MessageSquare size={13} strokeWidth={1.8} /> Chat
             </button>
+            {c.appUrl && (
+              <a href={c.appUrl} target="_blank" rel="noopener noreferrer" className="bb-pill" style={{ textDecoration: 'none' }}>
+                Klientská appka <ExternalLink size={13} strokeWidth={1.8} />
+              </a>
+            )}
             {c.notionUrl && (
               <a
                 href={c.notionUrl}

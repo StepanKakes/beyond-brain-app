@@ -28,7 +28,9 @@ const APP_ROOT = findAppRoot(getModuleDir(import.meta.url));
 /** Tasks come with every connection; reading clients, calls and documents is the person's choice. */
 const TASKS = 'ukoly';
 const READING = 'cteni';
-const SCOPES = [TASKS, READING];
+/** Writing to a client's own app reaches them at once, so it is asked for separately. */
+const ASSIGNING = 'klientum';
+const SCOPES = [TASKS, READING, ASSIGNING];
 const registrations = attemptLimit({ max: 60, windowMs: 60 * 60 * 1000 });
 const AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'];
 
@@ -188,7 +190,7 @@ router.post('/oauth/approve', authenticateToken, (req, res) => {
     userId: req.user.id,
     redirectUri: r.redirectUri,
     codeChallenge: r.codeChallenge,
-    scope: req.body?.cteni === true ? SCOPES.join(' ') : TASKS,
+    scope: [TASKS, req.body?.cteni === true && READING, req.body?.klientum === true && ASSIGNING].filter(Boolean).join(' '),
   });
   res.set('Cache-Control', 'no-store').json({ redirect: backTo(r.redirectUri, { code, state: r.state }) });
 });
@@ -282,6 +284,7 @@ router.all('/mcp', async (req, res) => {
     person,
     appUrl: mcpBase(),
     canRead: access.scope.split(' ').includes(READING),
+    canAssign: access.scope.split(' ').includes(ASSIGNING),
   });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {

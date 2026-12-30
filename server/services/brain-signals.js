@@ -18,7 +18,10 @@
 
 import { daysSince, truncateWords } from './brain-index.js';
 import { hiddenBecause } from './beyond-hlidani.js';
+import { clientAppState } from './beyond-klient-app.js';
 
+/** Client has open tasks in their app and has not been there for this long. */
+const APP_AWAY_DAYS = 7;
 /** Client has said nothing for this long (and no call is booked). */
 const QUIET_WATCH_DAYS = 5;
 const QUIET_CRITICAL_DAYS = 10;
@@ -98,6 +101,35 @@ function quiet(client, now, hasUpcomingCall) {
     // Handled once, it comes back after the client writes again and goes quiet,
     // or when a quiet week turns into a critical silence.
     { days: d, stopa: [`${raw.lastInboundIso}:${d >= QUIET_CRITICAL_DAYS ? 'critical' : 'watch'}`] },
+  );
+}
+
+/** The client handed something in or answered in their app, and nobody has looked. */
+function appWaiting(app) {
+  if (!app?.ceka?.length) return null;
+  const list = app.ceka.slice(0, 3).map((c) => `${c.nazev} (${c.duvod})`).join(', ');
+  const rest = app.ceka.length - 3;
+  return signal(
+    'app-waiting',
+    'watch',
+    'Čeká na nás v klientské appce',
+    rest > 0 ? `${list} a ${rest} další` : list,
+    'Klient udělal svoji část a stojí na nás. Projít a schválit, nebo vrátit s komentářem',
+    { actor: 'us', stopa: app.ceka.map((c) => `${c.id}:${c.duvod}`) },
+  );
+}
+
+/** Tasks are open and the client has stopped opening the app. Never opened is about the invitation, not about drift. */
+function appAway(app, now) {
+  const d = ageInDays(app?.naposledy, now);
+  if (d == null || d < APP_AWAY_DAYS || !app.otevrene?.length) return null;
+  return signal(
+    'app-away',
+    'watch',
+    'Nechodí do klientské appky',
+    `Naposledy před ${daysAgo(d)}, otevřených úkolů má ${app.otevrene.length}`,
+    'Úkoly leží a klient o nich možná neví. Připomenout se na WhatsAppu nebo na callu',
+    { days: d, stopa: [app.naposledy] },
   );
 }
 
@@ -311,6 +343,8 @@ function actionFor(signal, client) {
     case 'program-overdue':
     case 'program-ending':
       return { label: 'Rozhodnout s brainem', prompt: `${name}: ${signal.detail}. Shrň, jak na tom program je, a doporuč, jestli prodloužit, nebo uzavřít. Nic neměň, dokud neřeknu.` };
+    case 'app-away':
+      return { label: 'Navrhnout zprávu', prompt: `${name}: ${signal.detail.toLowerCase()}. Navrhni krátkou zprávu, která klienta k úkolům vrátí. Zatím nic neposílej.` };
     case 'wa-pipeline':
       return { label: 'Zjistit proč', prompt: `${name}: ${signal.detail}. Zjisti, proč WhatsApp nic nevrací, a řekni mi, co opravit.` };
     default:
@@ -333,8 +367,12 @@ export function signalsForClient(client, { now = Date.now(), upcomingCalls = [] 
 
   const hasUpcomingCall = upcomingCalls.some((c) => c.clientSlug === client.slug);
 
+  const app = clientAppState(client.slug, now);
+
   const all = [
     programEnd(client),
+    appWaiting(app),
+    appAway(app, now),
     funnelJam(client),
     ourDebt(client, now),
     quiet(client, now, hasUpcomingCall),
@@ -416,6 +454,14 @@ const SYSTEMIC_COPY = {
   quiet: {
     title: 'Ticho',
     meaning: 'Klienti se neozvali. Ozvat se dřív, než se z toho stane zvyk',
+  },
+  'app-waiting': {
+    title: 'Klientská appka čeká na nás',
+    meaning: 'Odevzdané úkoly a komentáře u víc klientů najednou. Vyhradit si půl hodiny a projít je',
+  },
+  'app-away': {
+    title: 'Klienti nechodí do appky',
+    meaning: 'Není to jeden klient, ale zvyk. Připomínat appku na callech',
   },
   'their-overdue': {
     title: 'Sliby po termínu',
